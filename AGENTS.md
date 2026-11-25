@@ -28,6 +28,7 @@ py scripts/pipeline.py plan --feature N
 py scripts/pipeline.py traceability --feature N [--strict] [--waive AC-1,AC-2]
 py scripts/pipeline.py push [--range R] [--strict]
 py scripts/pipeline.py guard-adr            # hook helper: reads the hook JSON on stdin
+py scripts/pipeline.py guard-selftest       # ADR-008: checks the guard runs and its two hook files are enabled (a failing hook lets commands run, so run this at session start)
 # every command except guard-adr also takes --json
 py -m unittest discover -s scripts/tests    # tests for the pipeline tools
 ```
