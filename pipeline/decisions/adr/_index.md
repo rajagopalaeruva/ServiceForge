@@ -20,6 +20,7 @@ Every new ADR goes through design review (Reviewer agent, design mode) before a 
 | [ADR-005](ADR-005-parse-quantity-strictly-on-the-reservation-request-only.md) | Parse the reservation quantity strictly, on that request only | Strict whole-number parsing on the reservation quantity field only; Jackson's default leniency stays on for Feature 1. | accepted | 2 | FR-5, NFR-7, NFR-8, AC-9, EC-1, EC-2, EC-3 |
 | [ADR-006](ADR-006-write-pipeline-tools-in-python.md) | Write the pipeline check tools in Python with JSON output | Python, standard library only, one `pipeline.py` command per check with `--json`; the `.ps1` scripts stay until retired. | accepted | all | Process |
 | [ADR-007](ADR-007-separate-product-pipeline-documents-and-tools.md) | Keep pipeline documents, pipeline commands and standalone tools in separate folders | `tools/` for standalone projects (memory pipeline, MCP server); `scripts/` keeps pipeline commands; `pipeline/` keeps documents only; the no-database rule covers the application. | accepted | all | Process |
+| [ADR-008](ADR-008-guard-irreversible-agent-actions-with-a-pretooluse-hook.md) | Guard irreversible agent actions with a PreToolUse hook | A parsed three-tier guard (allow, ask, deny) on the shell tool, plus an ask on edits to hook, guard and steering files; deny by exit code 2, ask by JSON; fail-safe on guard errors. | accepted | all | Process |
 
 ## Features without ADRs
 
