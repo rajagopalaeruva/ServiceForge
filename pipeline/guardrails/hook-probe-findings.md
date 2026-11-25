@@ -18,6 +18,11 @@ Checked 2026-11-25 on Kiro CLI 3.5.0, Windows, in one live session. A temporary 
 | Can a hook tell which agent made the call? | No. The sub-agent's calls carry the parent's `session_id`, and no agent field exists. | Observed |
 | Are hook files read mid-session? | Yes, in both directions. A new file took effect on the next call, and deleting it stopped it on the next call. | Observed |
 | Is the tool's start and end time available? | Only by comparing the hook's own timestamps for `PreToolUse` and `PostToolUse`. The payload has no timestamp. | Observed |
+| What happens when a `PreToolUse` hook script exits 1 (a script error)? | The command runs. Fail open. | Observed 2026-11-25, Kiro CLI 3.5.0 |
+| What happens when the hook's executable does not exist? | The command runs. Fail open. | Observed 2026-11-25 |
+| What happens when a hook exceeds its timeout (3 s limit, 20 s sleep)? | The command runs. Fail open. | Observed 2026-11-25 |
+| Does the file-tool guard (`guard-protected`) see the file path? | Yes. An edit of `.kiro/hooks/guard-shell.json` through `str_replace` raised the IR-8 confirmation prompt, so the path is in the `path` field of `tool_input`. | Observed; owner confirmed the prompt |
+| Does the shell guard ask and deny in a live session? | Yes. `git commit --dry-run` raised the IR-7 prompt (owner confirmed). `git push origin main` was denied with rule IR-1, in the main session and inside a sub-agent. `git status` ran with no prompt. | Observed 2026-11-25 |
 
 ## What this means for the guardrails and logging
 
@@ -29,8 +34,12 @@ Checked 2026-11-25 on Kiro CLI 3.5.0, Windows, in one live session. A temporary 
 - **Output status.** The exit code is text inside `tool_response`. A log should store the length and the last lines, not rely on a parsed code.
 - **Sensitive data.** `tool_input` holds the full command and file content, and `tool_response` holds the output. A run log must store sizes and short previews, with secrets scrubbed, not the full payloads.
 
+## Consequence of the fail-open results
+
+- **A broken guard is invisible.** If `py` is removed from PATH, the script is moved, or the hook file has a typo in the command, every shell command runs unguarded and Kiro shows no error. ADR-008 accepted this risk; it is now confirmed. The try/except inside the script only helps for errors inside the script.
+- **Suggested follow-up (not built, needs the owner's decision):** a self-test command (`py scripts/pipeline.py guard-selftest`) that feeds a known-bad command to `guard-shell` and checks for exit code 2, run at session start or by `pipeline-status`. It would show the guard is alive. It cannot show that Kiro is calling it, so a periodic live check (one denied command) stays useful.
+
 ## Not tested
 
-- What happens when a hook fails, times out or its script is missing (fail open or closed). A guard should be tested for this before it is relied on.
 - The `fs_write` and `str_replace` payloads (expected to hold the path and the content), MCP tools, and the `Stop` payload in 3.5.0.
 - Behaviour in Claude Code or Copilot. These findings are Kiro CLI only; the pre-push git hook remains the backstop.
