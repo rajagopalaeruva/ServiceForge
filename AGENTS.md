@@ -58,7 +58,7 @@ Bug fixing is owned by the **bug agent** (`.claude/agents/bug-agent.md`) and fol
 
 - **Backend (Java/Spring Boot):** package-by-layer (`model`, `data`, `service`, `controller`, `dto`); constructor injection, no field injection; REST endpoints return `ResponseEntity<T>`; validation errors return `400` with an `ApiError` body; not-found returns `404` with an `ApiError` body.
 - **Frontend (Angular):** one component per screen area under `src/app/`; HTTP calls isolated in `services/`; no business logic in components — components render and delegate.
-- **Both:** no real database, no external services — mock/in-memory data only, seeded at startup. Do not introduce a database dependency without an explicit decision recorded in `pipeline/decisions/`.
+- **Both:** no real database, no external services — mock/in-memory data only, seeded at startup. Do not introduce a database dependency without an explicit decision recorded in `pipeline/decisions/`. This rule applies to the application (`backend/`, `frontend/`); tooling under `scripts/` and `tools/` may use local files and the stores decided in MEM-ADR-001 (ADR-007).
 
 ## Cross-tool notes
 
