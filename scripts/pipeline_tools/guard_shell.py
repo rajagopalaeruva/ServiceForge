@@ -47,7 +47,16 @@ WRAPPER_PATTERNS = [
 CMD_C_BARE = re.compile(r"""cmd(?:\.exe)?\s+/c\s+([^"'\n].*)""", re.I)
 PROTECTED = [re.compile(p, re.I) for p in (
     r"(^|/)\.kiro/hooks(/|$)", r"(^|/)\.githooks(/|$)", r"(^|/)scripts/pipeline_tools/guard[^/]*$",
-    r"(^|/)(AGENTS|CLAUDE)\.md$", r"(^|/)\.kiro/steering(/|$)")]
+    r"^(AGENTS|CLAUDE)\.md$", r"(^|/)\.kiro/steering(/|$)")]
+
+
+def is_protected(path: str) -> bool:
+    """True for the protected files. AGENTS.md and CLAUDE.md count only at the repo root."""
+    p = _norm(path or "")
+    root = _norm(str(repo_root())).rstrip("/")
+    if p.lower().startswith(root.lower() + "/"):
+        p = p[len(root) + 1:]
+    return any(rx.search(p) for rx in PROTECTED)
 GIT_DIR = re.compile(r"(^|/)\.git(/|$)", re.I)
 PORT_8080 = re.compile(r"(localhost|127\.0\.0\.1|\[::1\]|0\.0\.0\.0):8080\b", re.I)
 RISKY_WORDS = re.compile(
@@ -324,7 +333,7 @@ def _analyse(command: str, root: str, cwd: str) -> Decision:
                 p = _norm(w)
                 if GIT_DIR.search(p):
                     found.append(Decision(DENY, "IR-5", "Writing under .git/ is blocked. Use git commands."))
-                if any(rx.search(p) for rx in PROTECTED):
+                if is_protected(w):
                     found.append(Decision(ASK, "IR-8", f"{w} is a protected hook, guard or steering file: confirm."))
             if cmd in DELETE_CMDS:
                 d = _delete_decision(seg, root, cwd)

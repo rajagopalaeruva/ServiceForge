@@ -8,14 +8,13 @@ from __future__ import annotations
 
 import json
 
-from .guard_shell import ALLOW, ASK, PROTECTED, Decision, _ALLOWED, _norm, format_result
+from .guard_shell import ALLOW, ASK, Decision, _ALLOWED, format_result, is_protected
 
 PATH_KEYS = {"path", "file_path", "filepath", "file", "filename", "target", "destination", "paths", "files"}
 
 
 def evaluate_path(path: str) -> Decision:
-    p = _norm(path or "")
-    if any(rx.search(p) for rx in PROTECTED):
+    if is_protected(path or ""):
         return Decision(ASK, "IR-8", f"{path} is a protected hook, guard or steering file: confirm.")
     return _ALLOWED
 
