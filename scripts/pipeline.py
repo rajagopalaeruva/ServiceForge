@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from pipeline_tools import adr_guard, gates, plan, push, status, traceability  # noqa: E402
+from pipeline_tools import adr_guard, gates, guard_protected, guard_shell, plan, push, status, traceability  # noqa: E402
 
 
 def role_arg(value: str) -> str:
@@ -56,6 +56,8 @@ def main() -> int:
     pu.add_argument("--range", default="")
     pu.add_argument("--strict", action="store_true")
     add("guard-adr", "Hook helper: ask before editing an accepted ADR", feature=False, json_flag=False)
+    add("guard-shell", "Hook helper (ADR-008): guard irreversible shell commands", feature=False, json_flag=False)
+    add("guard-protected", "Hook helper (ADR-008): ask before editing hook, guard or steering files", feature=False, json_flag=False)
 
     a = p.parse_args()
 
@@ -88,6 +90,15 @@ def main() -> int:
         except Exception:
             pass
         return 0
+    if a.command in ("guard-shell", "guard-protected"):
+        # ADR-008 hook helpers. Exit 2 denies; JSON on stdout asks. Decode stdin as UTF-8.
+        mod = guard_shell if a.command == "guard-shell" else guard_protected
+        code, out, err = mod.run(sys.stdin.buffer.read().decode("utf-8-sig", errors="replace"))
+        if out:
+            sys.stdout.write(out)
+        if err:
+            sys.stderr.write(err)
+        return code
     return 2
 
 
