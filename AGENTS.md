@@ -53,6 +53,7 @@ Bug fixing is owned by the **bug agent** (`.claude/agents/bug-agent.md`) and fol
 | Bug records (template: `pipeline/bugs/_template.md`) | `pipeline/bugs/bug-NNN-<slug>.md` — severity/priority, evidence, root cause, impact, options, approval, and resolution per bug |
 | Project-wide rules | `pipeline/rules/*.md` — durable invariants, including `booking-conflicts.md` and `api-error-contract.md` |
 | Automated pipeline checks (status, entry gates, plan coverage, test traceability, ADR guard); usage in `pipeline/orchestration.md` | `scripts/*.ps1` |
+| Standalone tools with their own dependencies and tests: the memory pipeline (`tools/memory_pipeline/`) and the dispatcher MCP server (`tools/mcp-server/`). Placing rule: ADR-007. | `tools/` |
 
 ## Coding conventions
 

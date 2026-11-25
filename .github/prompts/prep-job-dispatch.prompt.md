@@ -2,7 +2,7 @@
 mode: agent
 description: "Prepare dispatch for a ServiceForge job using the serviceforge-dispatch MCP server (technician availability, part stock, then offer to reserve)"
 ---
-Prepare dispatch for ServiceForge job ${input:jobId:job id, e.g. 2}. This uses the `serviceforge-dispatch` MCP server (see `mcp-server/README.md`). The backend must be running on `http://localhost:8080`.
+Prepare dispatch for ServiceForge job ${input:jobId:job id, e.g. 2}. This uses the `serviceforge-dispatch` MCP server (see `tools/mcp-server/README.md`). The backend must be running on `http://localhost:8080`.
 
 1. Read the resource `serviceforge://session/dispatch-brief` if your host can read MCP resources. Find the job's time window and the technician ids in it.
    If you cannot read resources, say so. Do not search the repo for the data. Ask me for the job's start and end time. The seeded technician ids are 1, 2 and 3.

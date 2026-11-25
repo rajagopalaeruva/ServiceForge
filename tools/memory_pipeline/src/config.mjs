@@ -3,14 +3,16 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-// memory_pipeline/src -> memory_pipeline -> memory -> pipeline -> repo root
-export const REPO_ROOT = path.resolve(here, "..", "..", "..", "..");
+// memory_pipeline/src -> memory_pipeline -> tools -> repo root
+export const REPO_ROOT = path.resolve(here, "..", "..", "..");
 export const PIPELINE_DIR = path.resolve(here, "..");
-export const DEFAULT_STORE_FILE = path.resolve(PIPELINE_DIR, "..", "memory_store.json");
+// Store and state files stay in pipeline/memory (records, not code); see ADR-007.
+export const MEMORY_DIR = path.resolve(REPO_ROOT, "pipeline", "memory");
+export const DEFAULT_STORE_FILE = path.resolve(MEMORY_DIR, "memory_store.json");
 export const SEED_FILE = path.resolve(PIPELINE_DIR, "data", "replay-seed.json");
 // MEMORY_SOURCES_FILE and MEMORY_STATE_DIR exist so tests can run the hook without touching real files.
 export const EXTRACT_SOURCES_FILE = process.env.MEMORY_SOURCES_FILE ?? path.resolve(PIPELINE_DIR, "data", "extract-sources.json");
-export const STATE_DIR = process.env.MEMORY_STATE_DIR ?? path.resolve(PIPELINE_DIR, "..");
+export const STATE_DIR = process.env.MEMORY_STATE_DIR ?? MEMORY_DIR;
 // Extracted records live apart from the hand-written replay seed, so the two never mix.
 export const EXTRACTED_STORE_FILE = path.join(STATE_DIR, "memory_store.extracted.json");
 export const EXTRACTED_COLLECTION = "memory_extracted";

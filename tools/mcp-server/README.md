@@ -43,7 +43,7 @@ No secrets, no API key, no bodies logged, logs go to stderr.
 ## Run
 
 ```powershell
-cd mcp-server
+cd tools/mcp-server
 uv sync                     # or: py -m venv .venv; .venv\Scripts\pip install -e .
 uv run serviceforge-dispatch-mcp
 ```
@@ -67,7 +67,7 @@ Host config (paste into your MCP client config; adjust the path):
 The server can also run over streamable HTTP instead of stdio. Start it yourself, then point the client at its URL:
 
 ```powershell
-cd mcp-server
+cd tools/mcp-server
 uv run serviceforge-dispatch-mcp --transport streamable-http
 # or: $env:MCP_TRANSPORT="streamable-http"; uv run serviceforge-dispatch-mcp
 ```
@@ -113,7 +113,7 @@ The `mcp` dependency is pinned `>=1.10,<2` (1.10 added structured tool output): 
 ## Test
 
 ```powershell
-cd mcp-server
+cd tools/mcp-server
 py -m venv .venv; .venv\Scripts\pip install "mcp>=1.2,<2" "httpx>=0.27" pytest
 $env:PYTHONPATH="src"; .venv\Scripts\python -m pytest -q          # 17 unit tests, fake backend, no ports
 .venv\Scripts\python tests\smoke_stdio.py                          # real stdio session vs fake backend on port 18080

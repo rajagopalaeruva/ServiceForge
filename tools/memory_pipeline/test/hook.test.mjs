@@ -135,8 +135,8 @@ describe("M-9: Stop hook (background sync)", () => {
     const h = cfg.hooks[0];
     assert.equal(h.trigger, "Stop");
     assert.equal(h.action.type, "command");
-    assert.match(h.action.command, /^node pipeline\/memory\/memory_pipeline\/src\/hook-launch\.mjs$/);
-    assert.ok(fs.existsSync(path.join(REPO_ROOT, "pipeline/memory/memory_pipeline/src/hook-launch.mjs")));
+    assert.match(h.action.command, /^node tools\/memory_pipeline\/src\/hook-launch\.mjs$/);
+    assert.ok(fs.existsSync(path.join(REPO_ROOT, "tools/memory_pipeline/src/hook-launch.mjs")));
     assert.ok(h.timeout <= 30, "a hook timeout this long would hold up the turn");
     const guard = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, ".kiro/hooks/guard-accepted-adr.json"), "utf8"));
     assert.equal(guard.hooks[0].trigger, "PreToolUse");

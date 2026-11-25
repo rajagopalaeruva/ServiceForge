@@ -9,7 +9,7 @@ The session is stateful, so run the steps in order: **initialize → initialized
 - The MCP server is running with the HTTP transport, in its own terminal:
 
   ```powershell
-  cd mcp-server
+  cd tools/mcp-server
   $env:SERVICEFORGE_BASE_URL = "http://localhost:8080"
   uv run serviceforge-dispatch-mcp --transport streamable-http
   ```

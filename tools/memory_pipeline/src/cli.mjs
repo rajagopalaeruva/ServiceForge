@@ -1,4 +1,4 @@
-// Usage (from memory_pipeline/):
+// Usage (from tools/memory_pipeline/):
 //   node src/cli.mjs ingest [--seed <file>] [--reset]     load hand-written records through the Retain/Discard filter
 //   node src/cli.mjs extract [--sources <file>] [--out <file>]   propose candidates from repo documents (read-only; prints a summary)
 //   node src/cli.mjs sync [--sources <file>]               extract, then write only what is new or changed (idempotent)

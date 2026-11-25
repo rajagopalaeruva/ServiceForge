@@ -178,7 +178,7 @@ Known limits:
 
 | Deliverable | Path | Covers |
 |---|---|---|
-| Write and read scripts | `pipeline/memory/memory_pipeline/` | Sections 6 and 7 |
+| Write and read scripts | `tools/memory_pipeline/` (moved from `pipeline/memory/memory_pipeline/`, ADR-007) | Sections 6 and 7 |
 | Store | `pipeline/memory/memory_store.json` | Section 6 record format |
 | Hook config | `.kiro/hooks/` (a new file, not the ADR guard) | Section 6 trigger |
 | Audit report | `pipeline/memory/memory-audit-report.md` | Section 8, written by an independent reviewer |
