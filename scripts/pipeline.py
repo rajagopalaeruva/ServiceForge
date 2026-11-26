@@ -14,7 +14,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from pipeline_tools import adr_guard, gates, guard_protected, guard_selftest, guard_shell, plan, push, status, traceability  # noqa: E402
+from pipeline_tools import adr_guard, gates, guard_protected, guard_selftest, guard_shell, plan, push, run_summary, status, traceability  # noqa: E402
+from pipeline_tools.common import repo_root  # noqa: E402
 
 
 def role_arg(value: str) -> str:
@@ -59,6 +60,13 @@ def main() -> int:
     add("guard-shell", "Hook helper (ADR-008): guard irreversible shell commands", feature=False, json_flag=False)
     add("guard-protected", "Hook helper (ADR-008): ask before editing hook, guard or steering files", feature=False, json_flag=False)
     add("guard-selftest", "Check that the ADR-008 guard runs and its hook files are enabled", feature=False)
+    rs = add("run-summary", "Summarise an agent run from Kiro's session files (ADR-009)", feature=False)
+    rs.add_argument("--session", default="latest", help="session id or 'latest'")
+    rs.add_argument("--from", dest="start", default=None, help="ISO time, inclusive")
+    rs.add_argument("--to", dest="end", default=None, help="ISO time, inclusive")
+    rs.add_argument("--label", default=None, help="A-Z a-z 0-9 and hyphen, 1 to 40 characters; needed with --write")
+    rs.add_argument("--write", action="store_true", help="write pipeline/runs/summaries/<date>-<label>.md")
+    rs.add_argument("--force", action="store_true", help="report structural problems as warnings, exit 0")
 
     a = p.parse_args()
 
@@ -91,6 +99,22 @@ def main() -> int:
         except Exception:
             pass
         return 0
+    if a.command == "run-summary":
+        try:
+            if a.write and not a.label:
+                raise run_summary.SummaryError("--write needs --label")
+            if a.label is not None and not run_summary.LABEL_RE.match(a.label):
+                raise run_summary.SummaryError("label must be 1 to 40 characters from A-Z, a-z, 0-9 and the hyphen")
+            folder = run_summary.find_session(a.session)
+            r = run_summary.summarize(folder, start=a.start, end=a.end, force=a.force)
+            if a.write and r["exit_code"] == 0:
+                path = run_summary.write_summary(r, a.label, repo_root() / "pipeline" / "runs" / "summaries")
+                sys.stderr.write(f"written: {path.name}\n")
+        except run_summary.SummaryError as e:
+            sys.stderr.write(f"run-summary: {e}\n")
+            return 2
+        emit(r, run_summary.format_text(r), a.json)
+        return r["exit_code"]
     if a.command == "guard-selftest":
         r = guard_selftest.run_selftest()
         emit(r, guard_selftest.format_text(r), a.json)
