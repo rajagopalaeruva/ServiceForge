@@ -39,6 +39,21 @@ Checked 2026-11-25 on Kiro CLI 3.5.0, Windows, in one live session. A temporary 
 - **A broken guard is invisible.** If `py` is removed from PATH, the script is moved, or the hook file has a typo in the command, every shell command runs unguarded and Kiro shows no error. ADR-008 accepted this risk; it is now confirmed. The try/except inside the script only helps for errors inside the script.
 - **Suggested follow-up (not built, needs the owner's decision):** a self-test command (`py scripts/pipeline.py guard-selftest`) that feeds a known-bad command to `guard-shell` and checks for exit code 2, run at session start or by `pipeline-status`. It would show the guard is alive. It cannot show that Kiro is calling it, so a periodic live check (one denied command) stays useful.
 
+## Copilot CLI findings (ADR-010, live checks 1 to 4, 2026-11-26, Copilot CLI 1.0.116, Windows)
+
+Hook file `.github/hooks/guard.json`, event name `PreToolUse`, commands `py scripts/pipeline.py guard-* --format copilot`. Hooks load at session start only: a hook file created mid-session did nothing.
+
+| Question | Answer | Status |
+|---|---|---|
+| Does a `PreToolUse` hook fire for the shell and file tools? | Yes: tools `powershell`, `edit`, `create`. | Observed |
+| Does exit code 2 deny with the guard's reason? | It denies, but the agent sees only "hook errored". | Observed (check 1) |
+| Does `{"permissionDecision":"deny","permissionDecisionReason":...}` with exit 0 deny with the reason shown? | Yes: "Denied by preToolUse hook: Blocked by guard rule IR-1 ...". | Observed |
+| Does a hook "ask" prompt the user? | No. Ignored in every case tried (`git commit`, edits to `AGENTS.md`, a hook file, an accepted ADR), in both default and a session reported as Manual Approval. The `hookSpecificOutput` form (check 1) and the top-level form (checks 2, 3) were both ignored. | Observed |
+| Does the guard see the file path for `edit` and `create`? | Yes: protected-file and accepted-ADR rules fired on them. | Observed |
+| Does a harmless command or an edit of a proposed ADR run? | Yes. | Observed |
+
+Consequence: in Copilot the guard denies shell actions IR-1 and file edits of protected files and accepted ADRs (asks turned into denies by `to_copilot`); it does not stop `git commit`, `git add -A`, single deletes or `mvn clean` (their asks run unprompted).
+
 ## Not tested
 
 - The `fs_write` and `str_replace` payloads (expected to hold the path and the content), MCP tools, and the `Stop` payload in 3.5.0.

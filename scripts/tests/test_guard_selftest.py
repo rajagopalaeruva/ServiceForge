@@ -17,6 +17,9 @@ def _copy_hooks(dst: Path) -> Path:
     hooks.mkdir(parents=True)
     for name in guard_selftest.EXPECTED_HOOKS:
         shutil.copy(repo_root() / ".kiro" / "hooks" / name, hooks / name)
+    copilot = dst / ".github" / "hooks"
+    copilot.mkdir(parents=True)
+    shutil.copy(repo_root() / ".github" / "hooks" / "guard.json", copilot / "guard.json")
     return hooks
 
 
@@ -24,7 +27,7 @@ class GuardSelftest(unittest.TestCase):
     def test_passes_on_this_repo(self):
         r = guard_selftest.run_selftest()
         self.assertTrue(r["passed"], guard_selftest.format_text(r))
-        self.assertEqual(len(r["checks"]), 7)
+        self.assertEqual(len(r["checks"]), 9)
 
     def test_fails_when_a_hook_is_disabled(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -49,6 +52,16 @@ class GuardSelftest(unittest.TestCase):
             r = guard_selftest.run_selftest(Path(tmp))
         self.assertFalse(r["passed"])
         self.assertEqual(sum(1 for c in r["checks"] if not c["ok"]), 2)
+    def test_fails_when_the_copilot_hook_file_loses_a_command(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _copy_hooks(Path(tmp))
+            f = Path(tmp) / ".github" / "hooks" / "guard.json"
+            data = json.loads(f.read_text(encoding="utf-8"))
+            data["hooks"]["PreToolUse"] = data["hooks"]["PreToolUse"][:2]
+            f.write_text(json.dumps(data), encoding="utf-8")
+            r = guard_selftest.run_selftest(Path(tmp))
+        self.assertEqual([c["name"] for c in r["checks"] if not c["ok"]],
+                         ["Copilot hook file .github/hooks/guard.json lists the three guard commands"])
 
 
 if __name__ == "__main__":

@@ -50,6 +50,8 @@ Result with the first hook file (Kiro-format output): hook loaded; `git push` wa
 
 With `--format copilot`: shell and file deny work and show the guard's own reason (`git push` IR-1, `git branch -D` IR-1, `git branch -f` IR-1, a file-tool create blocked by a temporary probe rule, since removed). Hooks fire for `powershell`, `edit` and `create`. A hook "ask" is ignored in every case tried (`git commit --dry-run`, edits to `AGENTS.md`, a create under `.github/hooks/`, an edit of an accepted ADR), also in a session reported as Manual Approval. Decision (owner, 2026-11-26): in Copilot, an ask for a protected file (IR-8) or an accepted ADR is turned into a deny (`to_copilot`), so the owner makes those edits; commits and other asks pass through and run unprompted. Confirmation items 2 and 3 are therefore met by deny, not ask; item 4 needs live check 4. Not covered: `git commit` is not guarded in Copilot.
 
+Live check 4 (same day): all met. An edit of `AGENTS.md`, a create under `.github/hooks/` and an edit of accepted ADR-009 were denied with the guard's reason; `git push` denied; `git status` and an edit of this proposed ADR ran. Confirmation items 1, 3 and 4 are met (items 2 and 3 as deny, not ask). `guard-selftest` now also checks the Copilot hook file and the `--format copilot` output. The commit gap is accepted by the owner. Ready for the owner to accept or amend.
+
 ### Confirmation
 
 Live check in a new Copilot CLI session started after this file exists (hooks load at start). Each must be observed, then recorded in `pipeline/guardrails/hook-probe-findings.md`:

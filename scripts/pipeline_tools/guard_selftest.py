@@ -22,8 +22,8 @@ EXPECTED_HOOKS = {
 }
 
 
-def _call(command: str, payload: dict[str, Any]) -> tuple[int, str, str]:
-    p = subprocess.run([sys.executable, str(PIPELINE_PY), command], input=json.dumps(payload).encode("utf-8"),
+def _call(command: str, payload: dict[str, Any], *extra: str) -> tuple[int, str, str]:
+    p = subprocess.run([sys.executable, str(PIPELINE_PY), command, *extra], input=json.dumps(payload).encode("utf-8"),
                        capture_output=True, timeout=30)
     return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
 
@@ -73,6 +73,25 @@ def run_selftest(root: Path | None = None) -> dict[str, Any]:
             add(f"hook file {name} is enabled and correct", not problems, ", ".join(problems))
         except (OSError, ValueError, KeyError, IndexError) as e:
             add(f"hook file {name} is enabled and correct", False, f"{type(e).__name__}")
+
+    try:
+        code, out, err = _call("guard-shell", _shell("git push origin main"), "--format", "copilot")
+        add("guard-shell --format copilot denies git push as JSON (exit 0)",
+            code == 0 and json.loads(out).get("permissionDecision") == "deny", f"exit {code}")
+    except Exception as e:
+        add("guard-shell --format copilot denies git push as JSON (exit 0)", False, f"{type(e).__name__}")
+
+    copilot_commands = {"guard-shell": "py scripts/pipeline.py guard-shell --format copilot",
+                        "guard-protected": "py scripts/pipeline.py guard-protected --format copilot",
+                        "guard-adr": "py scripts/pipeline.py guard-adr --format copilot"}
+    try:
+        entries = json.loads((root / ".github" / "hooks" / "guard.json").read_text(encoding="utf-8-sig"))["hooks"]["PreToolUse"]
+        have = {e.get("command") for e in entries}
+        missing = [n for n, c in copilot_commands.items() if c not in have]
+        add("Copilot hook file .github/hooks/guard.json lists the three guard commands", not missing,
+            "missing: " + ", ".join(missing))
+    except (OSError, ValueError, KeyError, AttributeError) as e:
+        add("Copilot hook file .github/hooks/guard.json lists the three guard commands", False, f"{type(e).__name__}")
 
     return {"passed": all(c["ok"] for c in checks), "checks": checks}
 
