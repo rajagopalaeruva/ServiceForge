@@ -261,6 +261,8 @@ def _git_decision(seg: Segment) -> Decision | None:
         return Decision(DENY, "IR-1", "git stash drop or clear loses saved work. Ask the owner.")
     if sub == "branch" and ("-D" in rest or (has("--delete") and has("--force", "-f"))):
         return Decision(DENY, "IR-1", "Forced branch delete loses commits. Ask the owner.")
+    if sub == "branch" and has("-f", "--force"):
+        return Decision(DENY, "IR-1", "A forced branch move can lose commits. Ask the owner.")
     if sub == "reflog" and has("expire"):
         return Decision(DENY, "IR-1", "git reflog expire removes recovery points. Ask the owner.")
     if sub == "commit":

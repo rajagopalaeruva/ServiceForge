@@ -43,6 +43,9 @@ IR1 = [
     ("git stash drop", DENY, "IR-1"),
     ("git stash clear", DENY, "IR-1"),
     ("git branch -D old-branch", DENY, "IR-1"),
+    ("git branch -f x HEAD", DENY, "IR-1"),
+    ("git branch --force x HEAD~1", DENY, "IR-1"),
+    ("git branch feature-x", ALLOW, "IR-9"),
     ("git reflog expire --expire=now --all", DENY, "IR-1"),
     # look-alikes from the ADR Confirmation section
     ('echo "git push"', ALLOW, "IR-9"),
