@@ -21,7 +21,7 @@ npm start                    # serves http://localhost:4200
 
 # Pipeline checks (from the repo root; needs Python 3, standard library only, nothing to pip install;
 # use python3 instead of py on macOS/Linux. Tested on Windows with Python 3.13 only; 3.9 or newer is expected to work.
-# ADR-006 is proposed: the scripts/*.ps1 stay the reference until it is accepted)
+# ADR-006 is accepted (2026-11-21): the Python tools are the reference; the scripts/*.ps1 stay until they are retired)
 py scripts/pipeline.py status --feature N
 py scripts/pipeline.py gate --role Developer --feature N
 py scripts/pipeline.py plan --feature N
