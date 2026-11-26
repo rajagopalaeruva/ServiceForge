@@ -65,5 +65,5 @@ Bug fixing is owned by the **bug agent** (`.claude/agents/bug-agent.md`) and fol
 ## Cross-tool notes
 
 - **Codex / any AGENTS.md-aware CLI agent:** you're already reading the right file. Go to `pipeline/orchestration.md` next.
-- **GitHub Copilot:** see `.github/copilot-instructions.md` and the reusable prompt files in `.github/prompts/`.
+- **GitHub Copilot:** see `.github/copilot-instructions.md`, the reusable prompt files in `.github/prompts/` and the custom agent in `.github/agents/` (the `.claude/agents/*.md` headers name Claude Code tools, so Copilot-specific wrappers map them). The irreversibility guard (`.kiro/hooks/`) is Kiro-only; `.github/hooks/guard.json` runs the same guard commands in Copilot but is unverified until the live check in ADR-010 passes (the `.github/hooks/` file is loaded at session start). `py scripts/pipeline.py run-summary` is Kiro-only, so Copilot runs are not comparable on cost with Kiro runs.
 - **Claude Code:** see `CLAUDE.md` — it imports this file and adds the subagent/skill wiring specific to Claude Code.

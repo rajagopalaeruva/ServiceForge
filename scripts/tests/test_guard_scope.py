@@ -31,7 +31,7 @@ class RootOnlyProtection(unittest.TestCase):
         self.assertEqual(guard_shell.evaluate_command("Get-Content AGENTS.md").tier, "allow")
 
     def test_other_protected_paths_still_ask(self):
-        for p in (".kiro/hooks/x.json", ".githooks/pre-push", "scripts/pipeline_tools/guard_shell.py", ".kiro/steering/a.md"):
+        for p in (".kiro/hooks/x.json", ".github/hooks/guard.json", ".githooks/pre-push", "scripts/pipeline_tools/guard_shell.py", ".kiro/steering/a.md"):
             with self.subTest(p):
                 self.assertEqual(guard_protected.evaluate_path(p).tier, "ask")
 

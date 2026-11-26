@@ -46,7 +46,7 @@ WRAPPER_PATTERNS = [
 ]
 CMD_C_BARE = re.compile(r"""cmd(?:\.exe)?\s+/c\s+([^"'\n].*)""", re.I)
 PROTECTED = [re.compile(p, re.I) for p in (
-    r"(^|/)\.kiro/hooks(/|$)", r"(^|/)\.githooks(/|$)", r"(^|/)scripts/pipeline_tools/guard[^/]*$",
+    r"(^|/)\.kiro/hooks(/|$)", r"(^|/)\.github/hooks(/|$)", r"(^|/)\.githooks(/|$)", r"(^|/)scripts/pipeline_tools/guard[^/]*$",
     r"^(AGENTS|CLAUDE)\.md$", r"(^|/)\.kiro/steering(/|$)")]
 
 

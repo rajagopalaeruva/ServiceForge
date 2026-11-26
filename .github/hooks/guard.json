@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "hooks": {
+    "PreToolUse": [
+      {
+        "type": "command",
+        "matcher": "Bash|bash|powershell",
+        "command": "py scripts/pipeline.py guard-shell",
+        "timeoutSec": 20
+      },
+      {
+        "type": "command",
+        "matcher": "Edit|Write|edit|create",
+        "command": "py scripts/pipeline.py guard-protected",
+        "timeoutSec": 20
+      },
+      {
+        "type": "command",
+        "matcher": "Edit|Write|edit|create",
+        "command": "py scripts/pipeline.py guard-adr",
+        "timeoutSec": 20
+      }
+    ]
+  }
+}

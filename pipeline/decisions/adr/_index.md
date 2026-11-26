@@ -22,6 +22,7 @@ Every new ADR goes through design review (Reviewer agent, design mode) before a 
 | [ADR-007](ADR-007-separate-product-pipeline-documents-and-tools.md) | Keep pipeline documents, pipeline commands and standalone tools in separate folders | `tools/` for standalone projects (memory pipeline, MCP server); `scripts/` keeps pipeline commands; `pipeline/` keeps documents only; the no-database rule covers the application. | accepted | all | Process |
 | [ADR-008](ADR-008-guard-irreversible-agent-actions-with-a-pretooluse-hook.md) | Guard irreversible agent actions with a PreToolUse hook | A parsed three-tier guard (allow, ask, deny) on the shell tool, plus an ask on edits to hook, guard and steering files; deny by exit code 2, ask by JSON; fail-safe on guard errors. | accepted | all | Process |
 | [ADR-009](ADR-009-measure-agent-runs-from-kiro-session-files.md) | Measure agent runs by reading Kiro's session files after the fact | A read-only `run-summary` command reads Kiro's own session files (credits per turn, context use, tool calls, sub-agent briefs) and writes a numbers-only summary; no logging hooks. | accepted | all | Process |
+| [ADR-010](ADR-010-run-the-guard-in-copilot-cli.md) | Run the ADR-008 guard in GitHub Copilot CLI through a hook file that reuses the same commands | `.github/hooks/guard.json` under the Claude Code event name calls the existing guard commands; tool names and output format need a live check before acceptance. | proposed | all | Process |
 
 ## Features without ADRs
 
