@@ -8,16 +8,12 @@ from __future__ import annotations
 
 import json
 
-from .guard_shell import ALLOW, ASK, DENY, Decision, _ALLOWED, format_result, is_protected
+from .guard_shell import ALLOW, ASK, Decision, _ALLOWED, format_result, is_protected
 
 PATH_KEYS = {"path", "file_path", "filepath", "file", "filename", "target", "destination", "paths", "files"}
 
 
 def evaluate_path(path: str) -> Decision:
-    # TEMPORARY (ADR-010 live check 3): a file tool that can produce a deny, to tell "file hook never
-    # fires" from "ask ignored". Remove after the check.
-    if "zz-deny-probe" in (path or ""):
-        return Decision(DENY, "IR-X", f"{path} is the temporary deny probe.")
     if is_protected(path or ""):
         return Decision(ASK, "IR-8", f"{path} is a protected hook, guard or steering file: confirm.")
     return _ALLOWED

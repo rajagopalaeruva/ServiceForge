@@ -25,19 +25,27 @@ def repo_root() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
+_COPILOT_ASK_AS_DENY = re.compile(r"\bIR-8\b|accepted and immutable")
+
+
 def to_copilot(code: int, out: str, err: str) -> tuple[int, str, str]:
     """ADR-010: rewrite a guard result for Copilot CLI, which reads top-level permissionDecision JSON
-    on stdout (exit 0). Kiro's exit 2 deny and hookSpecificOutput ask are translated; allow is unchanged."""
+    on stdout (exit 0). Kiro's exit 2 deny and hookSpecificOutput ask are translated; allow is unchanged.
+    Copilot ignores a hook "ask" (live checks 1 to 3), so asks for protected files (IR-8) and accepted
+    ADRs become denies; other asks (commit and so on) stay asks, which Copilot lets through."""
     if code == 2:
         reason = (err or "Blocked by guard.").strip()
         return 0, json.dumps({"permissionDecision": "deny", "permissionDecisionReason": reason}, separators=(",", ":")) + "\n", ""
     if out.strip():
         try:
             hso = json.loads(out).get("hookSpecificOutput") or {}
-            if hso.get("permissionDecision"):
-                flat = {"permissionDecision": hso["permissionDecision"],
-                        "permissionDecisionReason": hso.get("permissionDecisionReason", "")}
-                return code, json.dumps(flat, separators=(",", ":")) + "\n", err
+            decision, reason = hso.get("permissionDecision"), hso.get("permissionDecisionReason", "")
+            if decision == "ask" and _COPILOT_ASK_AS_DENY.search(reason):
+                reason += " Copilot CLI ignores hook asks, so this is blocked: the owner makes this edit."
+                decision = "deny"
+            if decision:
+                flat = {"permissionDecision": decision, "permissionDecisionReason": reason}
+                return 0 if decision == "deny" else code, json.dumps(flat, separators=(",", ":")) + "\n", err
         except ValueError:
             pass
     return code, out, err

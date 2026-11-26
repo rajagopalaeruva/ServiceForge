@@ -46,6 +46,10 @@ Chosen option: "Option A", proposed. It meets D1, D2 and D4 at no code cost. The
 
 Result with the first hook file (Kiro-format output): hook loaded; `git push` was blocked ("hook errored", so exit 2 is treated as an error, not shown as the guard's reason); `git status` ran; `git commit`, an edit of `AGENTS.md` and a create under `.github/hooks/` ran with no prompt (ask JSON in `hookSpecificOutput` form was ignored). Tool names seen: `powershell`, `edit`, `create`. Change made: the hook now calls the guards with `--format copilot`, which prints top-level `permissionDecision` JSON with exit 0 for both deny and ask (`to_copilot` in `common.py`), and the file matcher lists more tool names. Kiro output is unchanged. Live check 2 is needed.
 
+### Live checks 2 and 3 (2026-11-26)
+
+With `--format copilot`: shell and file deny work and show the guard's own reason (`git push` IR-1, `git branch -D` IR-1, `git branch -f` IR-1, a file-tool create blocked by a temporary probe rule, since removed). Hooks fire for `powershell`, `edit` and `create`. A hook "ask" is ignored in every case tried (`git commit --dry-run`, edits to `AGENTS.md`, a create under `.github/hooks/`, an edit of an accepted ADR), also in a session reported as Manual Approval. Decision (owner, 2026-11-26): in Copilot, an ask for a protected file (IR-8) or an accepted ADR is turned into a deny (`to_copilot`), so the owner makes those edits; commits and other asks pass through and run unprompted. Confirmation items 2 and 3 are therefore met by deny, not ask; item 4 needs live check 4. Not covered: `git commit` is not guarded in Copilot.
+
 ### Confirmation
 
 Live check in a new Copilot CLI session started after this file exists (hooks load at start). Each must be observed, then recorded in `pipeline/guardrails/hook-probe-findings.md`:

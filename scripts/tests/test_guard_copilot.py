@@ -33,6 +33,15 @@ class ToCopilot(unittest.TestCase):
         code, out, _ = to_copilot(0, kiro + "\n", "")
         self.assertEqual(json.loads(out), {"permissionDecision": "ask", "permissionDecisionReason": "IR-6: commit"})
 
+    def test_ask_for_protected_file_or_accepted_adr_becomes_deny(self):
+        for reason in ("IR-8 (ADR-008): AGENTS.md is a protected hook, guard or steering file: confirm.",
+                       "ADR-009-x.md is accepted and immutable. Confirm this edit."):
+            kiro = json.dumps({"hookSpecificOutput": {"permissionDecision": "ask", "permissionDecisionReason": reason}})
+            code, out, _ = to_copilot(0, kiro + "\n", "")
+            data = json.loads(out)
+            self.assertEqual((code, data["permissionDecision"]), (0, "deny"), reason)
+            self.assertIn(reason, data["permissionDecisionReason"])
+
     def test_allow_is_unchanged(self):
         self.assertEqual(to_copilot(0, "", ""), (0, "", ""))
 
