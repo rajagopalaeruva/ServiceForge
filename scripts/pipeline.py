@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from pipeline_tools import adr_guard, gates, guard_protected, guard_selftest, guard_shell, plan, push, run_summary, status, traceability  # noqa: E402
-from pipeline_tools.common import repo_root  # noqa: E402
+from pipeline_tools.common import repo_root, to_copilot  # noqa: E402
 
 
 def role_arg(value: str) -> str:
@@ -56,9 +56,10 @@ def main() -> int:
     pu = add("push", "Scan outgoing commits for secrets", feature=False)
     pu.add_argument("--range", default="")
     pu.add_argument("--strict", action="store_true")
-    add("guard-adr", "Hook helper: ask before editing an accepted ADR", feature=False, json_flag=False)
-    add("guard-shell", "Hook helper (ADR-008): guard irreversible shell commands", feature=False, json_flag=False)
-    add("guard-protected", "Hook helper (ADR-008): ask before editing hook, guard or steering files", feature=False, json_flag=False)
+    add("guard-adr", "Hook helper: ask before editing an accepted ADR", feature=False, json_flag=False).add_argument("--format", choices=["kiro", "copilot"], default="kiro")
+    for _n, _h in (("guard-shell", "Hook helper (ADR-008): guard irreversible shell commands"),
+                   ("guard-protected", "Hook helper (ADR-008): ask before editing hook, guard or steering files")):
+        add(_n, _h, feature=False, json_flag=False).add_argument("--format", choices=["kiro", "copilot"], default="kiro")
     add("guard-selftest", "Check that the ADR-008 guard runs and its hook files are enabled", feature=False)
     rs = add("run-summary", "Summarise an agent run from Kiro's session files (ADR-009)", feature=False)
     rs.add_argument("--session", default="latest", help="session id or 'latest'")
@@ -95,6 +96,8 @@ def main() -> int:
         try:
             out = adr_guard.guard(sys.stdin.buffer.read().decode("utf-8-sig", errors="replace"))
             if out:
+                if a.format == "copilot":
+                    out = to_copilot(0, out + "\n", "")[1].strip()
                 sys.stdout.write(out + "\n")
         except Exception:
             pass
@@ -123,6 +126,8 @@ def main() -> int:
         # ADR-008 hook helpers. Exit 2 denies; JSON on stdout asks. Decode stdin as UTF-8.
         mod = guard_shell if a.command == "guard-shell" else guard_protected
         code, out, err = mod.run(sys.stdin.buffer.read().decode("utf-8-sig", errors="replace"))
+        if a.format == "copilot":
+            code, out, err = to_copilot(code, out, err)
         if out:
             sys.stdout.write(out)
         if err:

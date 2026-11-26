@@ -42,6 +42,10 @@ Chosen option: "Option A", proposed. It meets D1, D2 and D4 at no code cost. The
 * Bad: the output format and tool names are unverified until the live check passes; until then Copilot runs may be unguarded and `guard-selftest` does not cover the Copilot file.
 * Bad: matchers list tool names by guess (`Bash|bash|powershell`, `Edit|Write|edit|create`); a name Copilot does not use means that tool is not guarded.
 
+### Live check 1 (2026-11-26, Copilot CLI 1.0.116)
+
+Result with the first hook file (Kiro-format output): hook loaded; `git push` was blocked ("hook errored", so exit 2 is treated as an error, not shown as the guard's reason); `git status` ran; `git commit`, an edit of `AGENTS.md` and a create under `.github/hooks/` ran with no prompt (ask JSON in `hookSpecificOutput` form was ignored). Tool names seen: `powershell`, `edit`, `create`. Change made: the hook now calls the guards with `--format copilot`, which prints top-level `permissionDecision` JSON with exit 0 for both deny and ask (`to_copilot` in `common.py`), and the file matcher lists more tool names. Kiro output is unchanged. Live check 2 is needed.
+
 ### Confirmation
 
 Live check in a new Copilot CLI session started after this file exists (hooks load at start). Each must be observed, then recorded in `pipeline/guardrails/hook-probe-findings.md`:

@@ -1,6 +1,7 @@
 """Shared helpers for the pipeline tools. Standard library only. Read-only."""
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,6 +23,24 @@ def canon(word: str | None) -> str | None:
 def repo_root() -> Path:
     # scripts/pipeline_tools/common.py -> repo root is two levels above scripts/
     return Path(__file__).resolve().parents[2]
+
+
+def to_copilot(code: int, out: str, err: str) -> tuple[int, str, str]:
+    """ADR-010: rewrite a guard result for Copilot CLI, which reads top-level permissionDecision JSON
+    on stdout (exit 0). Kiro's exit 2 deny and hookSpecificOutput ask are translated; allow is unchanged."""
+    if code == 2:
+        reason = (err or "Blocked by guard.").strip()
+        return 0, json.dumps({"permissionDecision": "deny", "permissionDecisionReason": reason}, separators=(",", ":")) + "\n", ""
+    if out.strip():
+        try:
+            hso = json.loads(out).get("hookSpecificOutput") or {}
+            if hso.get("permissionDecision"):
+                flat = {"permissionDecision": hso["permissionDecision"],
+                        "permissionDecisionReason": hso.get("permissionDecisionReason", "")}
+                return code, json.dumps(flat, separators=(",", ":")) + "\n", err
+        except ValueError:
+            pass
+    return code, out, err
 
 
 def split_lines(text: str) -> list[str]:

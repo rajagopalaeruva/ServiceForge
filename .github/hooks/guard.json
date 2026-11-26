@@ -5,19 +5,19 @@
       {
         "type": "command",
         "matcher": "Bash|bash|powershell",
-        "command": "py scripts/pipeline.py guard-shell",
+        "command": "py scripts/pipeline.py guard-shell --format copilot",
         "timeoutSec": 20
       },
       {
         "type": "command",
-        "matcher": "Edit|Write|edit|create",
-        "command": "py scripts/pipeline.py guard-protected",
+        "matcher": "Edit|Write|MultiEdit|edit|create|write|str_replace|apply_patch",
+        "command": "py scripts/pipeline.py guard-protected --format copilot",
         "timeoutSec": 20
       },
       {
         "type": "command",
-        "matcher": "Edit|Write|edit|create",
-        "command": "py scripts/pipeline.py guard-adr",
+        "matcher": "Edit|Write|MultiEdit|edit|create|write|str_replace|apply_patch",
+        "command": "py scripts/pipeline.py guard-adr --format copilot",
         "timeoutSec": 20
       }
     ]
