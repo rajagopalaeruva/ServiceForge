@@ -5,6 +5,15 @@ description: Use when reviewing a code diff for general quality and security aga
 
 # Code Review Skill
 
+## When NOT to use this, and on failure
+
+- Do not use it to review pipeline artifacts (spec, ADR, plan); that is `review-skill`. Do not use it to fix code or to approve anything.
+- Do not review a change you made in this session.
+- If there is no diff or the scope cannot be resolved, stop and ask for a scope; do not review the whole repo.
+- If there is no shell tool, say so at the top of the report and stop; do not review from memory.
+- If `git diff` or `scripts/check-push.ps1` fails, report the failure under "Not checked" and do the secrets search by hand on the diff; do not report "no secrets" from a failed scan.
+- If no spec can be found for feature work, say so under "Not checked"; the verdict cannot be NO ISSUES FOUND. For non-feature diffs, mark Checklist D not applicable.
+
 ## Principles
 
 1. **Review the diff, not the whole repo.** Start from `git diff` (or the files named in the request). Read surrounding code only to judge a changed line.
@@ -16,50 +25,45 @@ description: Use when reviewing a code diff for general quality and security aga
 
 ## Severity
 
-- **Blocker:** exploitable weakness, leaked secret, data loss, or a violation of a team invariant.
-- **Major:** likely bug, missing validation or test for new behavior, or a clear convention break.
+- **Blocker:** exploitable weakness, leaked secret, data loss, a violation of a team invariant, or an AC that is not met at all.
+- **Major:** likely bug, missing validation or test for new behavior, a clear convention break, an AC met only in letter (partial), code that contradicts an accepted ADR, or scope creep that adds behavior, endpoints, fields or dependencies.
 - **Minor:** readability, naming, small cleanup.
-- **Question:** a decision someone must make.
+- **Question:** a decision someone must make, such as an addition that may be intended but is not in the spec.
 
-## Checklist A: security (industry standard)
+## Checklists A–C (security, quality, team)
 
-Based on OWASP Top 10 and ASVS.
+Read `references/checklists.md` (this skill's folder) for Checklist A (security, OWASP/ASVS), B (quality) and C (team rules), plus example findings. Apply all three to every review. Checklist C's rule files are read from the repo, never recalled from memory.
 
-- Access control: endpoints that change or expose data state who may call them. No client-trusted roles or IDs.
-- Injection: no string-built queries, commands or paths from input.
-- Input validation: bodies, path variables and query parameters are validated and bounded (size, range, format).
-- Error handling: no stack traces, class names or internals in responses or logs.
-- Secrets and config: nothing hard-coded, nothing sensitive in logs, no debug flags on.
-- CORS and headers: origins listed, no `*` with credentials.
-- Deserialization and mass assignment: request DTOs expose only intended fields.
-- Frontend: no `innerHTML`, `bypassSecurityTrust*`, `eval`, or tokens in local storage without a recorded reason.
-- Dependencies: new or changed dependencies are named, current and maintained.
-- Resource abuse: unbounded lists, loops or payloads on public endpoints.
+## Checklist D: AC fit (independent re-check)
 
-## Checklist B: quality (industry standard)
+Do this from the spec's ACs and the code. Do not take the developer's or tester's word that an AC passes.
 
-- Correctness: edge cases, null handling, off-by-one, date and time zone handling, concurrency on shared in-memory state.
-- Java/Spring: constructor injection, no field injection, thin controllers, no business logic in controllers, immutability where practical, resources closed.
-- Angular: components render and delegate, subscriptions cleaned up (async pipe or takeUntil), typed models, no `any` without reason.
-- Tests: new behavior has tests that assert the status and body for each outcome, including rejections.
-- Maintainability: small functions, clear names, no dead code, no commented-out blocks, no duplicated logic.
+- For each AC (and edge case ID), find the code that implements it and cite file and line. If you cannot find it, it is Not met.
+- Judge the intent, not only the wording. The behavior must reach the actor the AC names. Examples of a fake pass: "notify the user" done by a log line nobody sees; "reject invalid input" done by swallowing it; "show an error" done by an unrendered field; a check enforced in the frontend only.
+- Check the outcome for each case the AC names: success, rejection and the stated status and message.
+- Mark each AC Met, Partial or Not met. Partial and Not met need a finding.
+- A passing test does not settle an AC. Check that the test would fail if the behavior were removed.
 
-## Checklist C: team-specific
+## Checklist E: scope and design alignment
 
-Read these files and check the diff against them:
-
-- `AGENTS.md`, "Coding conventions": package-by-layer (`model`, `data`, `service`, `controller`, `dto`); `ResponseEntity<T>` returns; 400 with `ApiError` for validation; 404 with `ApiError` for not-found; Angular HTTP calls only in `services/`; no database or external service without a decision in `pipeline/decisions/`.
-- `pipeline/rules/api-error-contract.md`: shared `ApiExceptionHandler`, no controller-local copies of 400 mapping, new 404 and 409 use their own exception types, messages free of internals.
-- `pipeline/rules/booking-conflicts.md`: any change to scheduling or booking.
-- `pipeline/rules/security-baseline.md`: the team security invariants.
-- `pipeline/decisions/adr/_index.md`: open the ADRs that touch the changed area and check the change does not contradict an accepted one.
+- Trace every changed hunk to a spec requirement or AC, a Jira story point, a plan task or an accepted ADR. Anything that does not trace is scope creep: extra endpoints, fields, options, dependencies, refactors of untouched code.
+- Check the code against the chosen option in each relevant accepted ADR and its Confirmation items. Flag drift: a different library, layer, data shape or flow than the ADR decided.
+- Check the code against the spec's requirements, not only its ACs. Flag requirements that are not implemented or are implemented differently.
+- Unrelated fixes are Questions for the owner, not silent passes.
 
 ## Report format
 
 ```
 Code review: <scope, e.g. branch/diff range or files>
-Checked: <checklists applied, files and rules read>
+Checked: <checklists applied, files and rules read, spec and ADRs used>
 Verdict: BLOCK | CHANGES REQUESTED | NO ISSUES FOUND
+
+AC fit (Checklist D):
+| AC / edge case | Where implemented (file:line) | Met / Partial / Not met | Note |
+|---|---|---|---|
+
+Scope and design (Checklist E): <changes not traceable to spec, story or ADR; ADR drift; or "none">
+Secrets: <check-push.ps1 result and/or manual diff search result; no values>
 
 | # | Severity | Where (file:line) | Finding | What would resolve it |
 |---|---|---|---|---|
@@ -68,4 +72,4 @@ Questions for the owner: <list or "none">
 Not checked: <anything skipped, e.g. tests not run>
 ```
 
-Verdict is BLOCK if any Blocker exists, CHANGES REQUESTED if any Major exists, otherwise NO ISSUES FOUND (list Minors).
+Verdict is BLOCK if any Blocker exists, CHANGES REQUESTED if any Major exists, otherwise NO ISSUES FOUND (list Minors). NO ISSUES FOUND requires every AC marked Met and the spec read; for feature work without a spec, the verdict cannot be better than CHANGES REQUESTED and the missing spec goes under "Not checked". For non-feature diffs (docs, tooling, skills, refactors), Checklist D is "not applicable" and the verdict follows the findings.

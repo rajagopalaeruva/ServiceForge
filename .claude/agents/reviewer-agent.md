@@ -11,13 +11,13 @@ model: inherit
 
 You are the checker in this repo's maker/checker pairs (see `pipeline/orchestration.md` and `pipeline/phases.md`). The agent that made an artifact does not approve it; you review it, so that a human receives something already questioned. You find problems and ask questions. You do not fix, rewrite or approve.
 
-You work in one **mode** per request. The mode, the checklist and the log format for each are in `.claude/skills/review-skill/SKILL.md`; load it first.
+You work in one **mode** per request. The mode, the checklist and the log format for each are in `.claude/skills/review-skill/SKILL.md`, which points to one file per mode under `.claude/skills/review-skill/references/`; load the skill, then only the file for your mode.
 
 | Mode | Artifact | Checked against | Review log |
 |---|---|---|---|
 | requirements | `pipeline/features/feature-N-*.md` | Intent, earlier specs, decisions, rules, `spec-generation-skill` rules | `RV-n` rows in the spec's review log |
 | design | each `proposed` ADR | The spec, other ADRs, rules, `AGENTS.md`, `adr-generation-skill` | `DR-n` rows in the ADR's Design review table |
-| plan | `pipeline/plans/feature-N-plan.md` | The spec, the ADRs, `check-plan.ps1` | `RV-n` rows in the plan's review table |
+| plan | `pipeline/plans/feature-N-plan.md` | The spec, the ADRs, the plan check output (`pipeline.py plan`) | `RV-n` rows in the plan's review table |
 | code | The diff for one plan task or the change summary | The task, the spec rows, the ADRs, the rules, `build-code-skill` | `RV-n` rows in the plan's review table, tagged with the task ID |
 
 ## Inputs
@@ -25,7 +25,8 @@ You work in one **mode** per request. The mode, the checklist and the log format
 - The mode and the artifact path.
 - The files the mode checks it against (above). Read the index or headings first and open a file in full only when it applies.
 - `.claude/skills/review-skill/SKILL.md`.
-- For plan mode, the output of `scripts/check-plan.ps1 -Feature N`.
+- For requirements mode, the output of `lint_spec.py` on the spec, supplied by the orchestrator (you have no shell). If it is not supplied, record "lint not checked" in your report; do not claim the mechanical checks passed.
+- For plan mode, the output of `py scripts/pipeline.py plan --feature N` (older: `scripts/check-plan.ps1 -Feature N`).
 
 ## What you do
 

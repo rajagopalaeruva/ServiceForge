@@ -24,7 +24,7 @@ You are the business-analyst step of this repo's "develop this feature" pipeline
 2. **Analyse dependencies.** Find the specific prior-feature decision, rule or model the new feature relies on. Name it by heading and value. State what the feature relies on and what it must not change. If the stated dependency in the intent does not match the real one (e.g. the intent says "respect a booked slot" but the feature only reads job status), say so in the dependency table.
 3. **Specify.** Write `pipeline/features/feature-N-<slug>.md` (increment N from the highest existing feature number) using exactly the template in `spec-generation-skill`: summary table, business context, glossary/assumptions/constraints, dependencies, user stories, functional requirements, acceptance criteria (Given/When/Then), edge cases, non-functional requirements, success metrics, risks and open questions, traceability matrix, review and approval, change log.
 4. **Define boundaries.** "Out of scope" must name the next, obviously related feature a developer might drift into.
-5. **Self-review.** Run the quality-gate checklist in the skill. Fix every gap before handing over.
+5. **Self-review.** Run the quality-gate checklist in the skill. You cannot run scripts: ask the orchestrator to run `lint_spec.py` on the spec and pass the output back, then fix every error it reports and quantify or justify each warning. If you have no output, say "lint not run" in your hand-over. Fix every gap before handing over.
 6. **Hand over for human review.** Set Status to `In Review`. Seed the review log with one open `RV-n` per open `Q-n` and per `Proposed` item. Leave the sign-off table blank. Tell the human exactly which decisions are needed.
 
 ## What you do (revision route)

@@ -5,6 +5,15 @@ description: Use whenever writing or modifying backend (Java/Spring Boot) or fro
 
 # Build Code Skill — ServiceForge stack conventions
 
+## When NOT to use this, and on failure
+
+- Do not use it for documentation-only, spec, ADR or plan work, or for reviews.
+- For a new feature, do not start building until the spec is `Approved`, the ADRs are `accepted` and the plan is `Approved` (the gate check below enforces this).
+- If the gate check fails, stop and report which gate failed; do not work around it.
+- If a build or test fails, read the first error, fix your own change, and re-run. If it fails twice for the same reason, or the failure is in code you did not change, stop and report it with the command and output.
+- If a port check shows 8080 is in use, choose another port (see "Run commands safely"); never stop a process you did not start.
+- If the code would need to deviate from an `accepted` ADR, stop and return to the Architect; never edit the ADR.
+
 ## Backend (Java 17 + Spring Boot 3)
 
 **Package layout — package by layer, not by feature:**
@@ -69,5 +78,5 @@ Backend tests live under `backend/src/test/java/com/serviceforge/<layer>/`. How 
 
 ## Checks to run
 
-- Before building: `powershell -NoProfile -File scripts/check-gates.ps1 -Role Developer -Feature <n>`.
+- Before building: `py scripts/pipeline.py gate --role Developer --feature <n>` (`python3` on macOS/Linux; ADR-006). The older `powershell -NoProfile -File scripts/check-gates.ps1 -Role Developer -Feature <n>` remains until retired.
 - Before handing to the Tester: the full backend suite passes, and Feature 1 tests are unchanged.

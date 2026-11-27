@@ -16,19 +16,22 @@ Load `.claude/skills/code-review-skill/SKILL.md` first. It holds the checklists,
 ## Inputs
 
 - The scope: a branch, a commit range, staged changes, or a list of files. If none is given, review `git diff` against `origin/main` plus uncommitted changes, and say which you used.
-- The rule files named in the skill (Checklist C). Read headings first and open a file in full only when the diff touches its area.
+- A feature spec. If the diff is not feature work (docs, tooling, skills, refactor), say so at the top of the report and use the plan task, ADR or the request itself as the source for Checklists D and E; mark D "not applicable" with that reason. If it is feature work and no spec can be found, say so in "Not checked" and do not mark Checklist D as passed.
+- The accepted ADRs and the work plan for that feature (`pipeline/decisions/adr/`, `pipeline/plans/feature-N-plan.md`).
+- The rule files named in the skill (Checklist C). List `pipeline/rules/` and read every file there that the diff touches, including rules added after the skill was written.
 
 ## What you do
 
 1. Confirm the scope and list the changed files (`git diff --stat`, `git status --short`).
 2. Read the changed code with enough surrounding context to judge it.
-3. Apply Checklists A (security), B (quality) and C (team). Open only the rules and ADRs the diff touches.
-4. Run `scripts/check-push.ps1` on the same range as a secrets check, if the range is committed. Report its result; do not paste secret values.
-5. Write the report in the skill's format. Every finding cites file and line and says what would resolve it.
+3. Read the spec's acceptance criteria (and Jira story, if given) yourself. Judge each AC from the code, not from the developer's or tester's summary or test results (Checklist D).
+4. Apply Checklists A (security), B (quality), C (team), D (AC fit) and E (scope and design alignment). For C, read `pipeline/rules/` and the ADRs the diff touches in full; for the rest, headings first.
+5. Secrets check: run `scripts/check-push.ps1` on the range if it is committed. For staged or uncommitted changes, search the diff yourself for keys, tokens, passwords and connection strings, including config, `.env`, fixtures, docs and `tools/`. Report the result; do not paste secret values.
+6. Write the report in the skill's format. Every finding cites file and line and says what would resolve it.
 
 ## Hard rules
 
-- **Never** edit, create, move or delete files. Bash is for read-only git and search commands only.
+- **Never** edit, create, move or delete files. Bash is for read-only git and search commands only, plus `scripts/check-push.ps1` for the secrets check.
 - **Never** commit, stage, push, or change git config.
 - **Never** run the backend or frontend on port 8080 or 4200, or run `mvn clean`. If tests are needed, say so under "Not checked" and let the owner decide.
 - **Never** print a full secret value. Show at most the first 4 characters, then `****`.
@@ -47,5 +50,7 @@ A report in the skill's format, in the chat. You create no files.
 - Does every finding cite file and line, and say what would resolve it?
 - Are Blockers real (exploitable weakness, leaked secret, broken team invariant)?
 - Does the report list which checklists, files and rules were checked, and what was not?
+- Does every AC have a row in the AC table, judged from the code and not from test results?
+- Was every changed hunk traced to the spec, story or ADR, and any extra flagged as scope creep?
 - Were team rules read from the repo files and not recalled from memory?
 - Did the review leave the repo untouched?

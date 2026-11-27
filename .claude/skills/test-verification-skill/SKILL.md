@@ -7,6 +7,14 @@ description: Use whenever writing, running or recording tests in this repo: feat
 
 Load `.claude/skills/build-code-skill/SKILL.md` too: it holds the commands and the rules for running them safely, which apply here.
 
+## When NOT to use this, and on failure
+
+- Do not use it to build features, change application code, or review diffs.
+- Do not start before the gate check passes; if it fails, stop and report which gate.
+- If a script (gate or traceability) fails to run, as opposed to reporting a finding, report it under "Not verified" and stop for that step; do not treat it as a pass.
+- If a test cannot be written from the spec, return the criterion to the BA (requirement) or the Architect (ADR); do not guess.
+- If the suite fails for a setup reason (port clash, missing dependency, compile error), fix your own setup and retry once, then report it as not verified. Never record a pass you did not observe.
+
 ## Principles
 
 1. **Test the spec, not the code.** Derive each test from an `AC-n`, `EC-n`, `NFR-n` or ADR Confirmation item. Do not read the implementation to decide what to assert.
@@ -66,8 +74,8 @@ Use this to repeat a reproduction against the real application.
 
 ## Feature verification, in order
 
-1. Run `powershell -NoProfile -File scripts/check-gates.ps1 -Role Tester -Feature <n>`.
+1. Run `py scripts/pipeline.py gate --role Tester --feature <n>` (older: `powershell -NoProfile -File scripts/check-gates.ps1 -Role Tester -Feature <n>`).
 2. Write the tests from the spec and the ADR Confirmation items.
-3. Run `powershell -NoProfile -File scripts/check-traceability.ps1 -Feature <n>`; every required ID must have a tagged test.
+3. Run `py scripts/pipeline.py traceability --feature <n>` (older: `powershell -NoProfile -File scripts/check-traceability.ps1 -Feature <n>`); every required ID must have a tagged test.
 4. Run the full backend suite. Feature 1 tests must still pass unchanged.
 5. Fill the spec's Test column and record the evidence. Set `Verified` only when every `Must` criterion passes and nothing required is unverified.

@@ -10,13 +10,27 @@ description: Use whenever a defect is reported or discovered — to intake, tria
 - A "fix this bug" request arrives, or anyone (human or agent) discovers a defect while doing other work.
 - An existing `pipeline/bugs/bug-NNN-<slug>.md` needs analysis, a fix proposal, or a status change.
 
+## When NOT to use this, and on failure
+
+- Do not use it to build a feature, to review a diff, or when the request is only to answer a question about behaviour (answer it; use the intake table if it turns out to be a bug).
+- An analysis-only or documentation-only request never authorizes a code fix.
+- If the bug cannot be reproduced, record `Cannot Reproduce` with what is needed; do not guess a root cause.
+- If a command, test run or live check fails for setup reasons (port clash, missing dependency, compile error), report it as a setup failure, fix only your own setup (never application code), and retry once. If it still fails, record the evidence as `Inspected` and say reproduction was not achieved.
+- If `pipeline/bugs/_template.md` is missing, stop and report it.
+
 ## Standards this skill applies
 
 A scaled-down version of normal defect management: **IEEE 1044** defect classification, **ISTQB** defect lifecycle and severity/priority separation, **5-Whys / fault-tree** root-cause analysis, **phase containment** (where was the defect introduced and where should it have been caught), and **corrective and preventive action (CAPA)**.
 
 ## The one-record rule
 
-One defect = one file `pipeline/bugs/bug-NNN-<slug>.md`, copied from `pipeline/bugs/_template.md`. Increment NNN from the highest existing number. Reuse the record for the same defect; mark true duplicates `Duplicate` and link the original. BUG-001 uses the earlier format and is grandfathered; do not rewrite it.
+One defect = one file `pipeline/bugs/bug-NNN-<slug>.md`, copied from `pipeline/bugs/_template.md`. Get the next number from the script, do not count by eye:
+
+```
+py .claude/skills/bug-analysis-skill/scripts/next_id.py bug [--json]
+```
+
+Reuse the record for the same defect; mark true duplicates `Duplicate` and link the original. BUG-001 uses the earlier format and is grandfathered; do not rewrite it.
 
 ## Intake: is this a bug?
 
@@ -31,21 +45,7 @@ Classify before doing anything else:
 
 ## Severity and priority are different
 
-**Severity** = impact if it happens. **Priority** = how soon to fix. Record both, with a one-line reason each.
-
-| Severity | Meaning in this repo |
-|---|---|
-| S1 Critical | Data corrupted or wrong result silently accepted that breaks a core invariant; no workaround |
-| S2 Major | Core requirement violated; workaround exists, or the wrong result is visible |
-| S3 Minor | Non-core behaviour wrong, error shape or message wrong, cosmetic with function intact |
-| S4 Trivial | Wording, formatting, code-comment issues |
-
-| Priority | Meaning |
-|---|---|
-| P1 | Fix before any dependent feature is built or released |
-| P2 | Fix in the current milestone |
-| P3 | Schedule when convenient |
-| P4 | Backlog; may be deferred |
+Record both, each with a one-line reason. The definitions of S1–S4 and P1–P4 are in `references/severity-status-examples.md`; read it when you triage.
 
 ## Reproduction
 
@@ -98,9 +98,7 @@ The bug agent never edits application code or tests, and never sets `Approved`, 
 
 ## Status model
 
-`New → Triaged → Reproduced → Analysed → Fix Proposed → Approved → Regression Reproduced → Implemented → Verified → Closed`
-
-Side states, each with a mandatory reason: `Routed to BA`, `Cannot Reproduce`, `Duplicate`, `Rejected`, `Deferred`, `Reopened`. Add a dated row to the record's status history on every change (who, when, why). `Verified → Reopened` if the defect recurs.
+The status chain, side states and history rule are in `references/severity-status-examples.md`. Add a dated row to the record's status history on every change.
 
 ## Commit and change conventions (for the Developer, enforced by review)
 
@@ -114,7 +112,7 @@ Every closed defect records at least one preventive action or an explicit "none 
 
 ## Metrics to record on close
 
-Time from report to triage; reproducible (Y/N); phase introduced vs detected; number of reopens; regression tests added; whether a rule or decision was added.
+Listed in `references/severity-status-examples.md`.
 
 ## Quality gate before handing the record on
 

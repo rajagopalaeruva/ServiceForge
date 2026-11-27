@@ -10,6 +10,14 @@ description: Use whenever turning a raw feature intent into a committed requirem
 - A "develop this feature" instruction arrives and no spec exists yet under `pipeline/features/` (create it).
 - A human reviewer has annotated an existing spec, or a requirement must change (revise it under change control — see "Review, approval and change control").
 
+## When NOT to use this, and on failure
+
+- Do not use it for bugs (use `bug-analysis-skill`; a requirement gap found there comes back here as a change), for ADRs, or for code.
+- Do not use it to rewrite Feature 1's grandfathered spec or to edit an `Approved` spec without change control.
+- If the intent is too vague to write verifiable ACs, do not guess: write the `Q-n` with a proposed default and mark the dependent requirements `Proposed`.
+- If a prior feature's decision log that the new feature depends on cannot be found or does not fix the value you need, raise it as a `Q-n` to the human; do not invent the decision.
+- If `scripts/` traceability checks fail to run, say so; do not mark the matrix complete.
+
 ## Standards this skill applies
 
 This is a lightweight application of widely used SDLC requirements practice, scaled to a training repo:
@@ -35,63 +43,21 @@ Every feature has exactly **one** spec file: `pipeline/features/feature-N-<slug>
 6. **Consistency.** No two requirements may conflict, and nothing may contradict a decision in `pipeline/decisions/` or a rule in `pipeline/rules/` unless a dependency row explicitly supersedes it.
 7. **Do not guess.** Every ambiguity becomes a `Q-n` with a *proposed default* and the requirement that depends on it is marked `Proposed`. Never silently pick one reading.
 
-## The template (must be followed; sections may say "None" but may not be omitted)
+## The template
 
-````markdown
-# Feature N — <Name>
+Load `references/spec-template.md` (in this skill's folder) when you create a spec and copy it. It must be followed; sections may say "None" but may not be omitted. Row shapes and good/bad examples are in `references/examples.md`.
 
-| Field | Value |
-|---|---|
-| **Status** | Draft \| In Review \| Approved \| Implemented \| Verified |
-| **Version** | <major.minor, e.g. 0.3> |
-| **One-line intent** | <one sentence, nothing else> |
-| **Depends on** | <named decision(s) from a specific prior feature's decision log, or "None"> |
-| **In scope** | <summary of what this build must do; detail lives in the sections below> |
-| **Out of scope** | <what it must NOT do — name the next, tempting, related feature> |
-| **Definition of Done** | <objective statement, e.g. "Every Must AC passes and the Feature 1 regression suite is unchanged"; the AC list is the checklist> |
+Section order: header table, 1 Business context, 2 Glossary/assumptions/constraints, 3 Dependencies, 4 User stories, 5 Functional requirements, 6 Acceptance criteria, 7 Edge cases, 8 NFRs, 9 Metrics, 10 Risks and open questions, 11 Traceability matrix, 12 Review and approval, 13 Change log.
 
-## 1. Business context
-Problem, goal, personas/stakeholders, and why now.
+## Deterministic checks (run, do not eyeball)
 
-## 2. Glossary, assumptions and constraints
-Terms (`Term | Meaning`); assumptions `A-n` (each: statement, status Confirmed/Proposed); constraints (repo rules from AGENTS.md such as no database).
+Run the script below if you have a shell. If you do not (the BA has none), ask the orchestrator to run it and pass the output back; the orchestrator runs it for you per `orchestrator-agent.md`. Do not claim the checks passed without output.
 
-## 3. Dependencies
-`DEP-n | Upstream artifact (file + named decision/rule) | What this feature relies on | What this feature must not change`
+```
+py .claude/skills/spec-generation-skill/scripts/lint_spec.py pipeline/features/feature-N-<slug>.md [--json]
+```
 
-## 4. User stories
-`US-n | As a <persona> I want <capability> so that <value> | Priority (MoSCoW)`
-
-## 5. Functional requirements
-`FR-n | The system shall … | Source story | Priority | Status (Proposed/Confirmed)`
-
-## 6. Acceptance criteria
-`AC-n` Given / When / Then, each tagged with the FR(s) it verifies and its priority.
-
-## 7. Edge cases and error handling
-`EC-n | Scenario | Expected outcome | Verifies / linked AC`
-
-## 8. Non-functional requirements
-`NFR-n | The system shall … (measurable) | ISO 25010 characteristic | How verified`
-
-## 9. Success metrics
-`M-n | Metric | Definition | Target | How measured`. Separate *delivery/quality metrics* (measurable in this build) from *outcome KPIs* (business value, not measurable in the mock build).
-
-## 10. Risks and open questions
-`R-n | Risk | Impact | Mitigation` and `Q-n | Question | Proposed default | Owner | Status`. Also a **deferred decisions** table, `D-n | Deferred item | Why deferred | Revisit when | How to handle it later`, for good ideas deliberately not built now (so they are recorded, not lost or silently built).
-
-## 11. Traceability matrix
-`US → FR → AC / EC → Test | Code`. The Test and Code columns read "pending" until the Tester and Developer fill them in.
-
-## 12. Review and approval
-Annotation log `RV-n | Section/ID | Comment | Raised by | Resolution | Status (Open/Resolved/Rejected)`, then a sign-off table `Role | Name | Decision | Date`.
-
-## 13. Change log
-`Version | Date | Author | Summary` — one row per revision, newest last.
-
-## Artifacts this feature touches
-<filled in later, by the developer and tester agents>
-````
+It checks duplicate IDs, FR with no AC, AC with no or unknown FR (errors, exit 1) and banned vague wording in FR/AC/NFR rows (warnings). Fix every error before handing over; fix or quantify warnings. If it cannot run, say so; do not claim the checks passed.
 
 ## How to fill in "Depends on" / section 3 correctly
 

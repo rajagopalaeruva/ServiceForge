@@ -46,7 +46,7 @@ Bug fixing is owned by the **bug agent** (`.claude/agents/bug-agent.md`) and fol
 | The orchestration pipeline (tool-agnostic, read this first) | `pipeline/orchestration.md` |
 | Agent role definitions (Orchestrator / BA / Architect / Reviewer / Developer / Tester / Bug) | `.claude/agents/*.md` — plain markdown with a small YAML header for Claude Code; readable as-is by any tool |
 | Skills (reusable how-to knowledge) | `.claude/skills/*/SKILL.md` |
-| Feature requirements specifications (one file per feature; template and lifecycle in `.claude/skills/spec-generation-skill/SKILL.md`; Feature 1 uses the earlier short format) | `pipeline/features/feature-N-<slug>.md` |
+| Feature requirements specifications (one file per feature; template in `.claude/skills/spec-generation-skill/references/spec-template.md`, lifecycle in `.claude/skills/spec-generation-skill/SKILL.md`; Feature 1 uses the earlier short format) | `pipeline/features/feature-N-<slug>.md` |
 | Decisions made while building a feature (what later features must remember) | `pipeline/decisions/feature-N-decisions.md` |
 | Architecture Decision Records (MADR; one file per design decision, written by the Architect before the Developer builds; template and index inside) | `pipeline/decisions/adr/ADR-NNN-<slug>.md`, `_template.md`, `_index.md` |
 | Work plans and agent blueprints (one per feature; template inside; coverage checked by `scripts/check-plan.ps1`) | `pipeline/plans/feature-N-plan.md`, `_template.md` |

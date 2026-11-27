@@ -12,6 +12,13 @@ description: Use whenever turning an Approved feature spec into Architecture Dec
 - A decision needs to change after an ADR was `accepted` (write a new ADR that supersedes it).
 - A bug fix or a later feature would change something an `accepted` ADR decided (write a superseding ADR first).
 
+## When NOT to use this, and on failure
+
+- Do not use it when the spec is not `Approved`, when the choice is settled by repo conventions (see the significance test), or to record facts found while building (that is the Developer's `feature-N-decisions.md`).
+- If the spec is missing or not `Approved`, stop and tell the human; do not draft ADRs from an intent or a draft.
+- If a requirement gap blocks a decision, raise it to the BA as an open question with a proposed default; do not settle it here.
+- If `_index.md` or `_template.md` is missing or unreadable, stop and report it; do not recreate them from memory.
+
 ## Standards this skill applies
 
 - **MADR 4.x** (Markdown Architectural Decision Records) as the file format. It extends **Michael Nygard's** original ADR (context, decision, status, consequences) with decision drivers, considered options and confirmation.
@@ -23,7 +30,7 @@ description: Use whenever turning an Approved feature spec into Architecture Dec
 
 | What | Where |
 |---|---|
-| One ADR per file | `pipeline/decisions/adr/ADR-NNN-<slug>.md` (NNN zero-padded, never reused; `ADR-000` is the decision to adopt ADRs) |
+| One ADR per file | `pipeline/decisions/adr/ADR-NNN-<slug>.md` (NNN zero-padded, never reused; `ADR-000` is the decision to adopt ADRs). The next number comes from `py .claude/skills/bug-analysis-skill/scripts/next_id.py adr`; the Architect has no shell, so the orchestrator runs it and passes the result in. Without it, read `_index.md` and the folder listing, and say which you used. |
 | Template | `pipeline/decisions/adr/_template.md` |
 | Index and traceability | `pipeline/decisions/adr/_index.md` |
 
@@ -40,6 +47,8 @@ Feature decision logs `pipeline/decisions/feature-N-decisions.md` remain the **D
 Do **not** write an ADR for a choice the repo conventions already settle (constructor injection, `ResponseEntity<T>`, package-by-layer), for naming, or for anything with a single obvious answer. Too many ADRs hide the important ones.
 
 ## Writing rules
+
+Bad/good examples for titles, drivers, options, outcome, confirmation and revisit trigger are in `references/examples.md`; read it before writing your first ADR.
 
 1. **Title is a decision**, not a topic: "Serialise stock changes with one lock", not "Concurrency".
 2. **Context states the problem, not the solution.** Name the requirement IDs (`FR-14`, `NFR-4`, `AC-17`) and the repo constraints that create it.
