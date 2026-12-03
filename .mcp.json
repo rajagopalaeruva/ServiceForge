@@ -5,6 +5,16 @@
       "command": "uv",
       "args": ["--directory", "tools/mcp-server", "run", "serviceforge-dispatch-mcp"],
       "env": { "SERVICEFORGE_BASE_URL": "http://localhost:8080" }
+    },
+    "plane": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["plane-mcp-server", "stdio"],
+      "env": {
+        "PLANE_BASE_URL": "http://localhost:9090",
+        "PLANE_API_KEY": "${PLANE_API_KEY}",
+        "PLANE_WORKSPACE_SLUG": "${PLANE_WORKSPACE_SLUG}"
+      }
     }
   }
 }
