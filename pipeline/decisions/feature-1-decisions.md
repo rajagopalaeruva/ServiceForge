@@ -23,3 +23,20 @@ Decisions made while building Feature 1 that later features may need to retrieve
 [BUG-001](../bugs/bug-001-booking-overlap.md) establishes post-job buffering: each job occupies `[start, end + 45 minutes)`, with exactly 45 minutes between jobs allowed. Compare both buffered intervals so inserting a job before an existing one also respects travel time. This clarifies buffer placement without changing its duration.
 
 Implemented in `TechnicianAvailabilityService.bookJob(...)` and verified on 2026-11-11. The bug record owns approval and regression evidence; this log preserves the reasoning and the original failure for training. Concurrent-booking atomicity is not covered by this correction.
+
+## Decision: only SCHEDULED jobs occupy a technician's calendar slot (policy decided, not yet implemented)
+
+**Status:** Policy decided by Rajagopal Aeruva on 2026-12-08 ("accept all defaults") from [BUG-004](../bugs/bug-004-non-scheduled-jobs-block-calendar.md) section 8. It is **not implemented** and **not yet in the Feature 1 spec or the active rule**. Today's code still treats every stored job as blocking; this is unobservable through the API because no endpoint changes a job's status.
+
+**What was decided:**
+- **Q-1:** a `CANCELLED` job releases its slot (it no longer blocks bookings).
+- **Q-2:** only `SCHEDULED` jobs occupy a slot. `COMPLETED` jobs do not block, including inside the 45-minute buffered window of a later or earlier job.
+- **Q-3:** Feature 1 is not revised now. It is revised under change control (new version, change-log row, human re-approval) only when a status-changing capability (cancel or complete) is planned. Until then this entry is the record of the policy.
+
+**What it relies on and must not change:** the buffered interval `[start, end + 45 minutes)` and `TRAVEL_BUFFER_MINUTES = 45` stay as decided for [BUG-001](../bugs/bug-001-booking-overlap.md). The policy only decides which jobs count as occupying a slot. It does not change the buffer, the exact-boundary rule, the HTTP 409 / `ApiError` contract, or the "no persistence on rejection" rule.
+
+**Pending rule change:** [`booking-conflicts`](../rules/booking-conflicts.md) is not edited now. It describes enforced behaviour, and the code does not yet comply with this policy. It must be amended by the BA together with the Feature 1 revision when the status-changing feature is planned, to say that only `SCHEDULED` jobs are compared.
+
+**Interactions to settle at that point:** [Feature 2](../features/feature-2-parts-reservation.md) EC-7, A-6, D-1 and D-2 (reservations of a completed or cancelled job and the deferred release). This decision does not change them.
+
+**Tests needed when implemented:** a conflicting `SCHEDULED` job rejects the booking. The same slot occupied by a `CANCELLED` job or a `COMPLETED` job is accepted, including within the buffer. Test both booking orders and the exact buffer boundary.

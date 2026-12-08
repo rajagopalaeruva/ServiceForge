@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| **Status** | Routed to BA (requirement gap; no fix proposed until the BA and human settle the policy) |
+| **Status** | Deferred (policy settled 2026-12-08; implementation deferred until a cancel or complete feature is planned) |
 | **Type** | Requirement gap |
 | **Severity / reason** | S3 Minor today — latent: no endpoint can currently change a job's status, so it cannot occur through the API. It becomes S2 once a cancel or complete capability exists |
 | **Priority / reason** | P3 — decide before any feature that changes job status (for example Feature 2's deferred release, D-2) |
@@ -10,8 +10,8 @@
 | **Violated requirement** | None — the requirement is silent. [`booking-conflicts`](../rules/booking-conflicts.md) says nothing about job status, and BUG-001 listed "job-status policy changes" as out of scope |
 | **Reported by / date** | Bug agent, found while reviewing BUG-001 — 2026-11-12 |
 | **Found in** | Commit `cfbcdcf` |
-| **Implementation approval** | Not applicable — requirement decision pending |
-| **Related records** | [BUG-001](bug-001-booking-overlap.md); [Feature 2](../features/feature-2-parts-reservation.md) (EC-7, A-6, D-1, D-2) |
+| **Implementation approval** | Not yet approved. The human approved the policy only (2026-12-08), not implementation |
+| **Related records** | [Decision: only SCHEDULED jobs occupy a slot](../decisions/feature-1-decisions.md); [BUG-001](bug-001-booking-overlap.md); [Feature 2](../features/feature-2-parts-reservation.md) (EC-7, A-6, D-1, D-2) |
 
 ## 1. Summary
 The overlap check in `TechnicianAvailabilityService.bookJob(...)` treats every stored job as occupying its slot, whatever its status (`SCHEDULED`, `COMPLETED`, `CANCELLED`). A cancelled job would keep blocking its technician's time.
@@ -46,17 +46,44 @@ The overlap check in `TechnicianAvailabilityService.bookJob(...)` treats every s
 | F-1 | The conflict check ignores job status | Inspected | Likely | S3 (latent) |
 | F-2 | There is no way to change a job's status, so the behaviour is untestable through the API today | Inspected | Confirmed | — |
 
-## 8. Questions for the BA and human (no fix proposed yet)
-| Q | Question | Proposed default |
-|---|---|---|
-| Q-1 | Do `CANCELLED` jobs release their slot? | Yes |
-| Q-2 | Do `COMPLETED` jobs still block (they are history, but may sit in the buffered window)? | Only `SCHEDULED` jobs occupy a slot |
-| Q-3 | Is this a Feature 1 spec revision or part of a future "change job status" feature? | Revise Feature 1 under change control only when a status-changing capability is planned; until then record it as a decision |
+## 8. Policy answers, fix options and recommendation
 
-Candidate options, to be assessed after the policy is set: (A) filter the predicate to `SCHEDULED` jobs; (B) keep all statuses blocking; (C) block `SCHEDULED` and `COMPLETED` only. Effort, risk and compatibility will be recorded once the BA settles Q-1 to Q-3.
+### 8.1 Human decision (2026-12-08, "accept all defaults")
+Decided by Rajagopal Aeruva; recorded by the BA in [feature-1-decisions](../decisions/feature-1-decisions.md) ("only SCHEDULED jobs occupy a technician's calendar slot").
+
+| Q | Question | Answer |
+|---|---|---|
+| Q-1 | Do `CANCELLED` jobs release their slot? | **Yes** |
+| Q-2 | Do `COMPLETED` jobs still block? | **No.** Only `SCHEDULED` jobs occupy a slot, including inside the 45-minute buffered window |
+| Q-3 | Feature 1 revision now, or with a future status feature? | **No revision now.** Revise Feature 1 under change control (new version, change-log row, re-approval) only when a status-changing capability is planned; until then the decision entry is the record |
+
+[`booking-conflicts`](../rules/booking-conflicts.md) is intentionally unchanged: it describes enforced behaviour and the code does not yet comply. The BA amends it with the Feature 1 revision (pending rule change).
+
+### 8.2 Fix options
+| Option | Description | Risk | Effort | Compatibility | Rollback | Does not fix |
+|---|---|---|---|---|---|---|
+| **A (recommended)** | Filter the overlap predicate in `TechnicianAvailabilityService.bookJob(...)` to jobs with status `SCHEDULED` | Low: one predicate; risk is forgetting the buffered comparison also needs the filter, and interaction with Feature 2 (EC-7, D-2) | Small (about one predicate and tests) | No API change; identical results today because only `SCHEDULED` jobs can exist | Revert the one change | Does not add a status-changing endpoint; does not release Feature 2 reservations (D-2) |
+| B | Keep all statuses blocking | None technically | None | Contradicts the decided policy (Q-1, Q-2) | n/a | Cancelled and completed jobs would block time permanently |
+| C | Block `SCHEDULED` and `COMPLETED` only | Low | Small | Contradicts Q-2 | Revert | Completed jobs would still block, including within buffers |
+
+**Recommendation:** A, because it is the only option that matches the settled policy and is the smallest change. B and C are retained as superseded alternatives.
+
+- **In scope (when triggered):** the conflict predicate (both direct overlap and buffer comparison) considers only `SCHEDULED` jobs.
+- **Out of scope:** the status-changing feature itself, Feature 2 reservation release (D-2), changes to the 45-minute buffer length or boundary comparison, API shapes and error codes (the existing conflict response is unchanged).
+- **Boundary semantics:** unchanged from `booking-conflicts` for `SCHEDULED` jobs; non-`SCHEDULED` jobs are ignored entirely, with no buffer.
+
+**Deferral:** this is not approved for implementation and no code changes now. Trigger: a cancel or complete feature is planned. At that point the BA revises Feature 1 and the rule, the human re-approves, and this record returns to `Fix Proposed`, then `Approved` by the human.
 
 ## 9. Acceptance criteria
-Pending the BA's decision.
+Draft, to be implemented and confirmed with the future status feature.
+
+- **AC-1** A `SCHEDULED` job in the requested window (or its buffer) rejects the booking, as today.
+- **AC-2** The same slot held by a `CANCELLED` job is accepted.
+- **AC-3** The same slot held by a `COMPLETED` job is accepted.
+- **AC-4** A `CANCELLED` or `COMPLETED` job inside the 45-minute buffer of the requested window does not cause rejection.
+- **AC-5** The exact buffer boundary behaves as in `booking-conflicts` for `SCHEDULED` jobs and is tested for both booking orders (new before and after existing).
+- **AC-6** A technician with a mix of statuses is rejected only because of a `SCHEDULED` job.
+- **AC-7** Existing Feature 1 and BUG-001 regression tests still pass unchanged.
 
 ## 10. Regression and verification evidence
 Not run.
@@ -75,3 +102,4 @@ Pending.
 |---|---|---|---|---|
 | 2026-11-12 | New | Triaged | Bug agent | Found in BUG-001 review; classified as requirement gap |
 | 2026-11-12 | Triaged | Routed to BA | Bug agent | Requirement is silent; fix would require guessing policy |
+| 2026-12-08 | Routed to BA | Deferred | Bug agent | Human decided Q-1 to Q-3 ("accept all defaults"); BA recorded the policy in feature-1-decisions. Options A/B/C assessed, A recommended, draft ACs written. Not approved for implementation; no code change. Trigger: a cancel or complete feature is planned |
