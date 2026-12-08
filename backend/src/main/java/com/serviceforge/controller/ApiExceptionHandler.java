@@ -2,6 +2,7 @@ package com.serviceforge.controller;
 
 import com.serviceforge.dto.ApiError;
 import com.serviceforge.exception.ConflictException;
+import com.serviceforge.exception.InvalidRequestException;
 import com.serviceforge.exception.NotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -53,6 +54,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiError> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
         return ResponseEntity.badRequest().body(new ApiError("Invalid value for parameter '" + e.getName() + "'"));
+    }
+
+    @ExceptionHandler(InvalidRequestException.class)
+    public ResponseEntity<ApiError> handleInvalidRequest(InvalidRequestException e) {
+        return ResponseEntity.badRequest().body(new ApiError(messageOr(e, "Invalid request")));
     }
 
     @ExceptionHandler(NotFoundException.class)

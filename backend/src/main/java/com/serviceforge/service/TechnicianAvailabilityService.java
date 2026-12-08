@@ -1,6 +1,7 @@
 package com.serviceforge.service;
 
 import com.serviceforge.data.MockDataStore;
+import com.serviceforge.exception.InvalidRequestException;
 import com.serviceforge.model.Job;
 import com.serviceforge.model.JobStatus;
 import com.serviceforge.model.Technician;
@@ -53,6 +54,10 @@ public class TechnicianAvailabilityService {
     public Job bookJob(Long technicianId, String customerName, LocalDateTime startTime, LocalDateTime endTime) {
         Technician technician = dataStore.findTechnician(technicianId)
                 .orElseThrow(() -> new IllegalArgumentException("No technician with id " + technicianId));
+
+        if (!endTime.isAfter(startTime)) {
+            throw new InvalidRequestException("Invalid time range: endTime must be after startTime");
+        }
 
         List<Job> existingJobs = dataStore.getJobsForTechnician(technicianId);
         LocalDateTime bufferedEndTime = endTime.plusMinutes(TRAVEL_BUFFER_MINUTES);
