@@ -4,8 +4,8 @@
 // --extracted reads the extracted store instead (memory_store.extracted.json, collection memory_extracted; run sync first)
 // and maps the key records of queries.mjs to their extracted ids.
 // raw = the store's own score: cosine similarity for Chroma and Qdrant, share of query terms found for JSON.
-import { openStore } from "../src/open-store.mjs";
-import { REPLAY_AS_OF, REPLAY_NAMESPACE, REPLAY_FEATURES, EXTRACTED_STORE_FILE, EXTRACTED_COLLECTION } from "../src/config.mjs";
+import { openStore } from "../../../tools/memory_pipeline/src/open-store.mjs";
+import { REPLAY_AS_OF, REPLAY_NAMESPACE, REPLAY_FEATURES, EXTRACTED_STORE_FILE, EXTRACTED_COLLECTION } from "../../../tools/memory_pipeline/src/config.mjs";
 import { QUERIES } from "./queries.mjs";
 
 const arg = process.argv.includes("--stores") ? process.argv[process.argv.indexOf("--stores") + 1] : "json,chroma,qdrant";

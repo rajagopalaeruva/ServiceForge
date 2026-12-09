@@ -1,6 +1,6 @@
 # Experiments
 
-Read-only scripts that compare ranking choices on the replay data. They never write to a store. Run from `memory_pipeline/`. Chroma and Qdrant need their containers up, and `memory_replay` loaded with `node src/cli.mjs ingest --store <chroma|qdrant> --reset`.
+Read-only scripts that compare ranking choices on the replay data. They never write to a store. Moved on 2026-12-09 (ADR-012 DR-18) from `tools/memory_pipeline/experiments/`; run them from `pipeline/memory/` (`node experiments/<name>.mjs`). They import the tool from `tools/memory_pipeline/src`, and nothing in the tool imports them. The `ingest` command below runs from `tools/memory_pipeline/`. Chroma and Qdrant need their containers up, and `memory_replay` loaded with `node src/cli.mjs ingest --store <chroma|qdrant> --reset`.
 
 | Script | Question | Run |
 |---|---|---|

@@ -3,9 +3,9 @@
 //
 // The queries and their relevance key are in experiments/queries.mjs. The key is the AUTHOR'S JUDGMENT, not ground truth.
 // Change it if you disagree, then rerun.
-import { openStore } from "../src/open-store.mjs";
-import { retrieve } from "../src/core.mjs";
-import { REPLAY_AS_OF, REPLAY_NAMESPACE, REPLAY_FEATURES } from "../src/config.mjs";
+import { openStore } from "../../../tools/memory_pipeline/src/open-store.mjs";
+import { retrieve } from "../../../tools/memory_pipeline/src/core.mjs";
+import { REPLAY_AS_OF, REPLAY_NAMESPACE, REPLAY_FEATURES } from "../../../tools/memory_pipeline/src/config.mjs";
 import { QUERIES } from "./queries.mjs";
 
 const arg = process.argv.includes("--stores") ? process.argv[process.argv.indexOf("--stores") + 1] : "json,chroma,qdrant";

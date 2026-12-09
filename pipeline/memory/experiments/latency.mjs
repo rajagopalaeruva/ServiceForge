@@ -4,11 +4,11 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { openStore } from "../src/open-store.mjs";
-import { retrieve } from "../src/core.mjs";
-import { ingest } from "../src/retain.mjs";
-import { REPO_ROOT, SEED_FILE, REPLAY_AS_OF, REPLAY_NAMESPACE, REPLAY_FEATURES } from "../src/config.mjs";
-import { TASK_QUERY } from "../test/contract.mjs";
+import { openStore } from "../../../tools/memory_pipeline/src/open-store.mjs";
+import { retrieve } from "../../../tools/memory_pipeline/src/core.mjs";
+import { ingest } from "../../../tools/memory_pipeline/src/retain.mjs";
+import { REPO_ROOT, SEED_FILE, REPLAY_AS_OF, REPLAY_NAMESPACE, REPLAY_FEATURES } from "../../../tools/memory_pipeline/src/config.mjs";
+import { TASK_QUERY } from "../../../tools/memory_pipeline/test/contract.mjs";
 
 const runs = process.argv.includes("--runs") ? Number(process.argv[process.argv.indexOf("--runs") + 1]) : 10;
 const seed = JSON.parse(fs.readFileSync(SEED_FILE, "utf8")).records;

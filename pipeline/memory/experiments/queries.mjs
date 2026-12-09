@@ -1,6 +1,6 @@
 // The relevance key is the AUTHOR'S JUDGMENT, not ground truth. Q1 follows the spec's dependencies DEP-1..DEP-3;
 // Q2 to Q4 are judged from the record texts. Used by scaling.mjs and floor.mjs.
-import { TASK_QUERY } from "../test/contract.mjs";
+import { TASK_QUERY } from "../../../tools/memory_pipeline/test/contract.mjs";
 
 export const QUERIES = [
   { n: "Q1 F2 task",         text: TASK_QUERY,

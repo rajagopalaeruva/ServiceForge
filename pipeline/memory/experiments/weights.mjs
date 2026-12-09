@@ -1,9 +1,9 @@
 // Compares ranking weights on the replay data. Read-only: it never writes to the store.
 // Usage: node experiments/weights.mjs [--store json|chroma]
-import { openStore } from "../src/open-store.mjs";
-import { retrieve } from "../src/core.mjs";
-import { REPLAY_AS_OF, REPLAY_NAMESPACE, REPLAY_FEATURES } from "../src/config.mjs";
-import { TASK_QUERY } from "../test/contract.mjs";
+import { openStore } from "../../../tools/memory_pipeline/src/open-store.mjs";
+import { retrieve } from "../../../tools/memory_pipeline/src/core.mjs";
+import { REPLAY_AS_OF, REPLAY_NAMESPACE, REPLAY_FEATURES } from "../../../tools/memory_pipeline/src/config.mjs";
+import { TASK_QUERY } from "../../../tools/memory_pipeline/test/contract.mjs";
 
 const kind = process.argv.includes("--store") ? process.argv[process.argv.indexOf("--store") + 1] : "json";
 const store = await openStore(kind);
