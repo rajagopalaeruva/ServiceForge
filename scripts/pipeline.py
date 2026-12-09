@@ -1,11 +1,11 @@
 """Entry point for the Python pipeline tools.
 
-  py scripts/pipeline.py status        --feature N [--json]
-  py scripts/pipeline.py gate          --role ROLE --feature N [--json]
-  py scripts/pipeline.py plan          --feature N [--json]
-  py scripts/pipeline.py traceability  --feature N [--strict] [--waive AC-1,AC-2] [--json]
-  py scripts/pipeline.py push          [--range RANGE] [--strict] [--json]
-  py scripts/pipeline.py guard-adr     (hook helper, reads JSON on stdin)
+  python scripts/pipeline.py status        --feature N [--json]
+  python scripts/pipeline.py gate          --role ROLE --feature N [--json]
+  python scripts/pipeline.py plan          --feature N [--json]
+  python scripts/pipeline.py traceability  --feature N [--strict] [--waive AC-1,AC-2] [--json]
+  python scripts/pipeline.py push          [--range RANGE] [--strict] [--json]
+  python scripts/pipeline.py guard-adr     (hook helper, reads JSON on stdin)
 """
 import argparse
 import json

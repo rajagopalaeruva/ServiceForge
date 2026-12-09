@@ -367,7 +367,7 @@ MANUAL_SECTIONS = """
 ## Phase windows
 (times of each gate, for --from and --to)
 
-## Quality and process (fill from `py scripts/pipeline.py status|gate|plan|traceability --json`)
+## Quality and process (fill from `python scripts/pipeline.py status|gate|plan|traceability --json`)
 - Gates passed first time:
 - Review findings by severity:
 - Re-review rounds:

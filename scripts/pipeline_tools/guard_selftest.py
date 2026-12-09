@@ -16,10 +16,21 @@ from typing import Any
 from .common import repo_root
 
 PIPELINE_PY = Path(__file__).resolve().parents[1] / "pipeline.py"
+# Hook files name one launcher. Any of these is accepted, so the check holds on Windows (python or py)
+# and on macOS/Linux (python3 or python). The rest of the command must match exactly.
+LAUNCHERS = ("python", "python3", "py")
 EXPECTED_HOOKS = {
-    "guard-shell.json": ("shell", "py scripts/pipeline.py guard-shell"),
-    "guard-protected.json": ("fs_write|str_replace|fs_append|delete_file", "py scripts/pipeline.py guard-protected"),
+    "guard-shell.json": ("shell", "scripts/pipeline.py guard-shell"),
+    "guard-protected.json": ("fs_write|str_replace|fs_append|delete_file", "scripts/pipeline.py guard-protected"),
 }
+
+
+def _strip_launcher(command: Any) -> str | None:
+    """The command without its leading Python launcher, or None when it has no known launcher."""
+    if not isinstance(command, str):
+        return None
+    head, _, rest = command.strip().partition(" ")
+    return rest.strip() if head in LAUNCHERS else None
 
 
 def _call(command: str, payload: dict[str, Any], *extra: str) -> tuple[int, str, str]:
@@ -68,7 +79,7 @@ def run_selftest(root: Path | None = None) -> dict[str, Any]:
                 problems.append("trigger is not PreToolUse")
             if hook.get("matcher") != matcher:
                 problems.append(f"matcher is {hook.get('matcher')!r}")
-            if (hook.get("action") or {}).get("command") != command:
+            if _strip_launcher((hook.get("action") or {}).get("command")) != command:
                 problems.append("command differs")
             add(f"hook file {name} is enabled and correct", not problems, ", ".join(problems))
         except (OSError, ValueError, KeyError, IndexError) as e:
@@ -81,12 +92,12 @@ def run_selftest(root: Path | None = None) -> dict[str, Any]:
     except Exception as e:
         add("guard-shell --format copilot denies git push as JSON (exit 0)", False, f"{type(e).__name__}")
 
-    copilot_commands = {"guard-shell": "py scripts/pipeline.py guard-shell --format copilot",
-                        "guard-protected": "py scripts/pipeline.py guard-protected --format copilot",
-                        "guard-adr": "py scripts/pipeline.py guard-adr --format copilot"}
+    copilot_commands = {"guard-shell": "scripts/pipeline.py guard-shell --format copilot",
+                        "guard-protected": "scripts/pipeline.py guard-protected --format copilot",
+                        "guard-adr": "scripts/pipeline.py guard-adr --format copilot"}
     try:
         entries = json.loads((root / ".github" / "hooks" / "guard.json").read_text(encoding="utf-8-sig"))["hooks"]["PreToolUse"]
-        have = {e.get("command") for e in entries}
+        have = {_strip_launcher(e.get("command")) for e in entries}
         missing = [n for n, c in copilot_commands.items() if c not in have]
         add("Copilot hook file .github/hooks/guard.json lists the three guard commands", not missing,
             "missing: " + ", ".join(missing))

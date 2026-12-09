@@ -44,7 +44,7 @@ No secrets, no API key, no bodies logged, logs go to stderr.
 
 ```powershell
 cd tools/mcp-server
-uv sync                     # or: py -m venv .venv; .venv\Scripts\pip install -e .
+uv sync                     # or: python -m venv .venv; .venv\Scripts\pip install -e .
 uv run serviceforge-dispatch-mcp
 ```
 
@@ -114,7 +114,7 @@ The `mcp` dependency is pinned `>=1.10,<2` (1.10 added structured tool output): 
 
 ```powershell
 cd tools/mcp-server
-py -m venv .venv; .venv\Scripts\pip install "mcp>=1.2,<2" "httpx>=0.27" pytest
+python -m venv .venv; .venv\Scripts\pip install "mcp>=1.2,<2" "httpx>=0.27" pytest
 $env:PYTHONPATH="src"; .venv\Scripts\python -m pytest -q          # 17 unit tests, fake backend, no ports
 .venv\Scripts\python tests\smoke_stdio.py                          # real stdio session vs fake backend on port 18080
 ```

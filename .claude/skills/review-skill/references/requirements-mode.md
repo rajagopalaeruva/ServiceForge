@@ -1,6 +1,6 @@
 # Requirements mode
 
-Checked against: the intent, earlier specs, `pipeline/decisions/`, `pipeline/rules/`, `spec-generation-skill`. Run `py .claude/skills/spec-generation-skill/scripts/lint_spec.py <spec>` first and record its result. The reviewer has no shell: the orchestrator runs it and passes the output in. If none was supplied, record "lint not checked" and do not treat the mechanical checks as passed.
+Checked against: the intent, earlier specs, `pipeline/decisions/`, `pipeline/rules/`, `spec-generation-skill`. Run `python .claude/skills/spec-generation-skill/scripts/lint_spec.py <spec>` first and record its result. The reviewer has no shell: the orchestrator runs it and passes the output in. If none was supplied, record "lint not checked" and do not treat the mechanical checks as passed.
 
 - Every `FR` is one obligation, phrased "shall", and maps to a user story and at least one `AC`.
 - Every `AC` is pass/fail Given/When/Then; no banned vague wording (fast, quickly, user-friendly, appropriate, adequate, etc., and/or, as needed, robust, flexible, easy, support, handle) unless quantified.

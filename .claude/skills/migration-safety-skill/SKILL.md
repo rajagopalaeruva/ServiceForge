@@ -35,7 +35,7 @@ Any change to the shape of an existing model (`Technician`, `Job`, `JobStatus`, 
 3. **Checked against every consumer.** Run the script and work through every file it lists; do not rely on memory:
 
    ```
-   py .claude/skills/migration-safety-skill/scripts/find_consumers.py Technician Job [--json]
+   python .claude/skills/migration-safety-skill/scripts/find_consumers.py Technician Job [--json]
    ```
 
    It searches `backend/` and `frontend/src/app/` for each model name (whole word, case-sensitive). It is a starting list, not proof: also grep by hand for lowercase or derived names (`jobs`, `technicianId`) and endpoint paths. If a consumer isn't updated in the same change, the change isn't done. If it lists none, say so in the change summary.

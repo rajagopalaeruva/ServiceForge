@@ -33,5 +33,5 @@ Good: `* FR-14 / AC-17: with 3 units in stock, 10 concurrent requests for 1 unit
 ## Next ADR number
 
 ```
-py .claude/skills/bug-analysis-skill/scripts/next_id.py adr [--json]
+python .claude/skills/bug-analysis-skill/scripts/next_id.py adr [--json]
 ```

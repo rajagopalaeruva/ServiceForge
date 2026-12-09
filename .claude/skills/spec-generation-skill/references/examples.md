@@ -38,7 +38,7 @@ Good (one obligation, verifiable):
 ## Check before handing over
 
 ```
-py .claude/skills/spec-generation-skill/scripts/lint_spec.py pipeline/features/feature-N-<slug>.md
+python .claude/skills/spec-generation-skill/scripts/lint_spec.py pipeline/features/feature-N-<slug>.md
 ```
 
 Exit 1 means an error (duplicate ID, FR with no AC, AC naming no or an unknown FR). Warnings are banned wording; fix or quantify them.

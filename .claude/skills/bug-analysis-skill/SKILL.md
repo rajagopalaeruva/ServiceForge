@@ -27,7 +27,7 @@ A scaled-down version of normal defect management: **IEEE 1044** defect classifi
 One defect = one file `pipeline/bugs/bug-NNN-<slug>.md`, copied from `pipeline/bugs/_template.md`. Get the next number from the script, do not count by eye:
 
 ```
-py .claude/skills/bug-analysis-skill/scripts/next_id.py bug [--json]
+python .claude/skills/bug-analysis-skill/scripts/next_id.py bug [--json]
 ```
 
 Reuse the record for the same defect; mark true duplicates `Duplicate` and link the original. BUG-001 uses the earlier format and is grandfathered; do not rewrite it.

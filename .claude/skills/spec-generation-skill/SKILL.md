@@ -54,7 +54,7 @@ Section order: header table, 1 Business context, 2 Glossary/assumptions/constrai
 Run the script below if you have a shell. If you do not (the BA has none), ask the orchestrator to run it and pass the output back; the orchestrator runs it for you per `orchestrator-agent.md`. Do not claim the checks passed without output.
 
 ```
-py .claude/skills/spec-generation-skill/scripts/lint_spec.py pipeline/features/feature-N-<slug>.md [--json]
+python .claude/skills/spec-generation-skill/scripts/lint_spec.py pipeline/features/feature-N-<slug>.md [--json]
 ```
 
 It checks duplicate IDs, FR with no AC, AC with no or unknown FR (errors, exit 1) and banned vague wording in FR/AC/NFR rows (warnings). Fix every error before handing over; fix or quantify warnings. If it cannot run, say so; do not claim the checks passed.

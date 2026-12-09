@@ -74,8 +74,8 @@ Use this to repeat a reproduction against the real application.
 
 ## Feature verification, in order
 
-1. Run `py scripts/pipeline.py gate --role Tester --feature <n>` (older: `powershell -NoProfile -File scripts/check-gates.ps1 -Role Tester -Feature <n>`).
+1. Run `python scripts/pipeline.py gate --role Tester --feature <n>` (older: `powershell -NoProfile -File scripts/check-gates.ps1 -Role Tester -Feature <n>`).
 2. Write the tests from the spec and the ADR Confirmation items.
-3. Run `py scripts/pipeline.py traceability --feature <n>` (older: `powershell -NoProfile -File scripts/check-traceability.ps1 -Feature <n>`); every required ID must have a tagged test.
+3. Run `python scripts/pipeline.py traceability --feature <n>` (older: `powershell -NoProfile -File scripts/check-traceability.ps1 -Feature <n>`); every required ID must have a tagged test.
 4. Run the full backend suite. Feature 1 tests must still pass unchanged.
 5. Fill the spec's Test column and record the evidence. Set `Verified` only when every `Must` criterion passes and nothing required is unverified.

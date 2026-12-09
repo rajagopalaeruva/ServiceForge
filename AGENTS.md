@@ -20,17 +20,18 @@ npm install
 npm start                    # serves http://localhost:4200
 
 # Pipeline checks (from the repo root; needs Python 3, standard library only, nothing to pip install;
-# use python3 instead of py on macOS/Linux. Tested on Windows with Python 3.13 only; 3.9 or newer is expected to work.
+# `python` must be a real interpreter on PATH (Windows: disable the Store alias, or keep `py` and edit the hook files back; macOS/Linux: `python3` also works).
+# The hook files call `python` too. Tested on Windows with Python 3.13 only; 3.9 or newer is expected to work.
 # ADR-006 is accepted (2026-11-21): the Python tools are the reference; the scripts/*.ps1 stay until they are retired)
-py scripts/pipeline.py status --feature N
-py scripts/pipeline.py gate --role Developer --feature N
-py scripts/pipeline.py plan --feature N
-py scripts/pipeline.py traceability --feature N [--strict] [--waive AC-1,AC-2]
-py scripts/pipeline.py push [--range R] [--strict]
-py scripts/pipeline.py guard-adr            # hook helper: reads the hook JSON on stdin
-py scripts/pipeline.py guard-selftest       # ADR-008: checks the guard runs and its two hook files are enabled (a failing hook lets commands run, so run this at session start)
+python scripts/pipeline.py status --feature N
+python scripts/pipeline.py gate --role Developer --feature N
+python scripts/pipeline.py plan --feature N
+python scripts/pipeline.py traceability --feature N [--strict] [--waive AC-1,AC-2]
+python scripts/pipeline.py push [--range R] [--strict]
+python scripts/pipeline.py guard-adr            # hook helper: reads the hook JSON on stdin
+python scripts/pipeline.py guard-selftest       # ADR-008: checks the guard runs and its two hook files are enabled (a failing hook lets commands run, so run this at session start)
 # every command except guard-adr also takes --json
-py -m unittest discover -s scripts/tests    # tests for the pipeline tools
+python -m unittest discover -s scripts/tests    # tests for the pipeline tools
 ```
 
 ## The one rule every agent follows here
@@ -65,5 +66,5 @@ Bug fixing is owned by the **bug agent** (`.claude/agents/bug-agent.md`) and fol
 ## Cross-tool notes
 
 - **Codex / any AGENTS.md-aware CLI agent:** you're already reading the right file. Go to `pipeline/orchestration.md` next.
-- **GitHub Copilot:** see `.github/copilot-instructions.md`, the reusable prompt files in `.github/prompts/` and the custom agent in `.github/agents/` (the `.claude/agents/*.md` headers name Claude Code tools, so Copilot-specific wrappers map them). The irreversibility guard (`.kiro/hooks/`) is Kiro-only; `.github/hooks/guard.json` runs the same guard commands in Copilot but is unverified until the live check in ADR-010 passes (the `.github/hooks/` file is loaded at session start). `py scripts/pipeline.py run-summary` is Kiro-only, so Copilot runs are not comparable on cost with Kiro runs.
+- **GitHub Copilot:** see `.github/copilot-instructions.md`, the reusable prompt files in `.github/prompts/` and the custom agent in `.github/agents/` (the `.claude/agents/*.md` headers name Claude Code tools, so Copilot-specific wrappers map them). The irreversibility guard (`.kiro/hooks/`) is Kiro-only; `.github/hooks/guard.json` runs the same guard commands in Copilot but is unverified until the live check in ADR-010 passes (the `.github/hooks/` file is loaded at session start). `python scripts/pipeline.py run-summary` is Kiro-only, so Copilot runs are not comparable on cost with Kiro runs.
 - **Claude Code:** see `CLAUDE.md` — it imports this file and adds the subagent/skill wiring specific to Claude Code.

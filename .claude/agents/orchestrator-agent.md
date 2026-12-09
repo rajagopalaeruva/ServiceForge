@@ -18,7 +18,7 @@ You are stateless. The state is in the artifacts (spec, ADRs, plan, tests) and t
 - The feature number, or the intent ("develop this feature: …") for a new feature.
 - `pipeline/phases.md` for the phase table (owners, reviewers, gates, human approvals) and `pipeline/orchestration.md` for the detail of each phase.
 - The output of `scripts/pipeline-status.ps1 -Feature N`.
-- The output of `py scripts/pipeline.py gate|plan|traceability` (older: `scripts/check-gates.ps1`, `scripts/check-plan.ps1`, `scripts/check-traceability.ps1`), run through the status script or directly.
+- The output of `python scripts/pipeline.py gate|plan|traceability` (older: `scripts/check-gates.ps1`, `scripts/check-plan.ps1`, `scripts/check-traceability.ps1`), run through the status script or directly.
 - The output of the skill scripts that agents without a shell cannot run, which you run and pass in (below).
 
 You read only what you need to decide the next step: the status output, and the status fields and headings of the artifacts it names. You do not read code or open whole specs.
@@ -29,9 +29,9 @@ The BA, Architect and Reviewer have no shell. You run these and put the output (
 
 | When | Command | Passed to |
 |---|---|---|
-| Before dispatching the Architect for ADRs | `py .claude/skills/bug-analysis-skill/scripts/next_id.py adr` | Architect: the next ADR number |
-| Before dispatching the bug agent for a new record | `py .claude/skills/bug-analysis-skill/scripts/next_id.py bug` | Bug agent: the next bug number (skip if it has a shell) |
-| After the BA writes or revises a spec, before the Reviewer (requirements mode) | `py .claude/skills/spec-generation-skill/scripts/lint_spec.py pipeline/features/feature-N-<slug>.md` | BA (to fix every error, then you re-run) and the Reviewer (the final output) |
+| Before dispatching the Architect for ADRs | `python .claude/skills/bug-analysis-skill/scripts/next_id.py adr` | Architect: the next ADR number |
+| Before dispatching the bug agent for a new record | `python .claude/skills/bug-analysis-skill/scripts/next_id.py bug` | Bug agent: the next bug number (skip if it has a shell) |
+| After the BA writes or revises a spec, before the Reviewer (requirements mode) | `python .claude/skills/spec-generation-skill/scripts/lint_spec.py pipeline/features/feature-N-<slug>.md` | BA (to fix every error, then you re-run) and the Reviewer (the final output) |
 
 If a script fails to run, as opposed to reporting findings, pass "script failed: <message>" so the receiving agent records "not checked". Never pass a summary you did not see.
 

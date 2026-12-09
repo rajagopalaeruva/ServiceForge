@@ -30,7 +30,7 @@ description: Use whenever turning an Approved feature spec into Architecture Dec
 
 | What | Where |
 |---|---|
-| One ADR per file | `pipeline/decisions/adr/ADR-NNN-<slug>.md` (NNN zero-padded, never reused; `ADR-000` is the decision to adopt ADRs). The next number comes from `py .claude/skills/bug-analysis-skill/scripts/next_id.py adr`; the Architect has no shell, so the orchestrator runs it and passes the result in. Without it, read `_index.md` and the folder listing, and say which you used. |
+| One ADR per file | `pipeline/decisions/adr/ADR-NNN-<slug>.md` (NNN zero-padded, never reused; `ADR-000` is the decision to adopt ADRs). The next number comes from `python .claude/skills/bug-analysis-skill/scripts/next_id.py adr`; the Architect has no shell, so the orchestrator runs it and passes the result in. Without it, read `_index.md` and the folder listing, and say which you used. |
 | Template | `pipeline/decisions/adr/_template.md` |
 | Index and traceability | `pipeline/decisions/adr/_index.md` |
 

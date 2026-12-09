@@ -10,7 +10,7 @@ description: Use whenever reviewing a pipeline artifact (spec, ADR, work plan or
 - Do not use it for a standalone code diff review outside a plan task; that is `code-review-skill`.
 - Do not use it to write or fix an artifact, or to set `Approved` or `accepted`.
 - If the artifact, or a file the mode names (spec, ADRs, rules, plan), cannot be read, say so and stop; do not review from memory.
-- If `check-plan.ps1` (or `py scripts/pipeline.py plan --feature <n>`) fails to run, as opposed to reporting a finding, record it as "not checked" and raise a Question; do not treat it as a pass.
+- If `check-plan.ps1` (or `python scripts/pipeline.py plan --feature <n>`) fails to run, as opposed to reporting a finding, record it as "not checked" and raise a Question; do not treat it as a pass.
 - If the mode is unclear, ask which of the four modes applies.
 
 ## Principles
