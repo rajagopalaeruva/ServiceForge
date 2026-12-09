@@ -1,6 +1,6 @@
 # Feature N — Work plan and agent blueprint
 
-Small tasks, each with dependencies, an owner, and a check that says it is done. One file per feature (`feature-N-plan.md`); it replaces nothing in the spec or the ADRs. Phase 4 of `pipeline/orchestration.md`; checked by `scripts/check-plan.ps1`.
+Small tasks, each with dependencies, an owner, and a check that says it is done. One file per feature (`feature-N-plan.md`); it replaces nothing in the spec or the ADRs. Phase 4 of `pipeline/orchestration.md`; checked by `python scripts/pipeline.py plan`.
 
 | Field | Value |
 |---|---|

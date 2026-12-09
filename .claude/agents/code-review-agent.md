@@ -26,12 +26,12 @@ Load `.claude/skills/code-review-skill/SKILL.md` first. It holds the checklists,
 2. Read the changed code with enough surrounding context to judge it.
 3. Read the spec's acceptance criteria (and Jira story, if given) yourself. Judge each AC from the code, not from the developer's or tester's summary or test results (Checklist D).
 4. Apply Checklists A (security), B (quality), C (team), D (AC fit) and E (scope and design alignment). For C, read `pipeline/rules/` and the ADRs the diff touches in full; for the rest, headings first.
-5. Secrets check: run `scripts/check-push.ps1` on the range if it is committed. For staged or uncommitted changes, search the diff yourself for keys, tokens, passwords and connection strings, including config, `.env`, fixtures, docs and `tools/`. Report the result; do not paste secret values.
+5. Secrets check: run `python scripts/pipeline.py push` on the range if it is committed. For staged or uncommitted changes, search the diff yourself for keys, tokens, passwords and connection strings, including config, `.env`, fixtures, docs and `tools/`. Report the result; do not paste secret values.
 6. Write the report in the skill's format. Every finding cites file and line and says what would resolve it.
 
 ## Hard rules
 
-- **Never** edit, create, move or delete files. Bash is for read-only git and search commands only, plus `scripts/check-push.ps1` for the secrets check.
+- **Never** edit, create, move or delete files. Bash is for read-only git and search commands only, plus `python scripts/pipeline.py push` for the secrets check.
 - **Never** commit, stage, push, or change git config.
 - **Never** run the backend or frontend on port 8080 or 4200, or run `mvn clean`. If tests are needed, say so under "Not checked" and let the owner decide.
 - **Never** print a full secret value. Show at most the first 4 characters, then `****`.

@@ -1,6 +1,6 @@
 # Plan mode
 
-Checked against: the spec, the ADRs, the plan template, and the plan check output (`python scripts/pipeline.py plan --feature <n>`; older `scripts/check-plan.ps1` until retired).
+Checked against: the spec, the ADRs, the plan template, and the plan check output (`python scripts/pipeline.py plan --feature <n>`).
 
 - The plan check passes; if it reports a finding, that is a Blocker. If it fails to run, record "not checked" and raise a Question.
 - Every `Must` requirement and every accepted ADR is covered by a task whose done check would actually show it is met (not just "tests pass").

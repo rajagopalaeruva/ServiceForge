@@ -20,4 +20,4 @@ This is a training boilerplate with mock data, but the rules below apply to ever
 
 ## Before any `git push`
 
-The remote is public. Run `scripts/check-push.ps1` (the `pre-push` hook does this when enabled). A finding blocks the push. A leaked secret is rotated first, and history is cleaned only with the owner's approval.
+The remote is public. Run `python scripts/pipeline.py push` (the `pre-push` hook does this when enabled). A finding blocks the push. A leaked secret is rotated first, and history is cleaned only with the owner's approval.

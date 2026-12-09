@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Deterministic checks for a feature spec (spec-generation-skill quality gate).
 
-Usage: py lint_spec.py <spec.md> [--json]
+Usage: python lint_spec.py <spec.md> [--json]
 
 Errors (exit 1): duplicate IDs, an FR with no AC, an AC that names no FR or an unknown FR.
 Warnings (exit 0): banned vague wording in FR / AC / NFR rows (text in backticks is ignored).

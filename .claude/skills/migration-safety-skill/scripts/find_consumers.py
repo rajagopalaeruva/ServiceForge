@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """List every consumer of a model so none is missed when its shape changes.
 
-Usage: py find_consumers.py <Model> [<Model> ...] [--json]
+Usage: python find_consumers.py <Model> [<Model> ...] [--json]
 
 Searches backend/ and frontend/src/app/ for the whole word (case-sensitive). It is a starting list, not proof:
 it misses lowercase or derived names (`jobs`, `technicianId`) and endpoint paths, so also grep those by hand.

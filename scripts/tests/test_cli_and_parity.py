@@ -1,11 +1,6 @@
-"""CLI, regression and PowerShell parity tests for scripts/pipeline.py.
-
+"""CLI and regression tests for scripts/pipeline.py.
 Each test copies scripts/ into a throw-away repo layout, so the real pipeline files are never read.
-Parity tests run the original .ps1 script and the Python command on the same fixture and compare
-output text and exit code. They are skipped when Windows PowerShell is not available.
-
-Known, intended difference (not compared): `gate` prints the closing "GATE FAILED" line when the spec file
-is missing; check-gates.ps1 stops after the FAIL line.
+The PowerShell parity tests were removed with the .ps1 scripts (ADR-013, stage S0; tag pre-S0).
 """
 import json
 import shutil
@@ -20,7 +15,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from test_pipeline_tools import adr_text, plan_text, spec_text, task, write  # noqa: E402
 
 SCRIPTS = Path(__file__).resolve().parents[1]
-POWERSHELL = shutil.which("powershell") or shutil.which("pwsh")
 
 
 class Sandbox(unittest.TestCase):
@@ -47,12 +41,6 @@ class Sandbox(unittest.TestCase):
         p = subprocess.run([sys.executable, str(self.root / "scripts" / "pipeline.py"), *args],
                            capture_output=True, input=stdin, cwd=self.root)
         return p.stdout.decode("utf-8", "replace").replace("\r\n", "\n").strip(), p.returncode
-
-    def ps(self, script, *args):
-        p = subprocess.run([POWERSHELL, "-NoProfile", "-File", str(self.root / "scripts" / script), *args],
-                           capture_output=True, cwd=self.root)
-        return p.stdout.decode("utf-8", "replace").replace("\r\n", "\n").strip(), p.returncode
-
 
 class JsonShapeTests(Sandbox):
     def test_json_shape_per_command(self):
@@ -209,126 +197,6 @@ class RegressionTests(Sandbox):
         self.plan(plan_text("Approved", task("t-1", "FR-1", "T-2") + task("T-2", "FR-1", "t-1")))
         out, _ = self.py("plan", "--feature", "1")
         self.assertIn("dependency cycle: t-1 -> T-2 -> t-1", out)
-
-
-@unittest.skipUnless(POWERSHELL, "PowerShell not available")
-class ParityTests(Sandbox):
-    """Same fixture, original .ps1 vs Python command: identical text and exit code."""
-
-    def assert_same(self, ps_script, ps_args, py_args):
-        a = self.ps(ps_script, *ps_args)
-        b = self.py(*py_args)
-        self.assertEqual(a, b, f"{ps_script} {ps_args}")
-
-    def scenarios(self):
-        """Yield (name, builder) pairs; each builder writes its fixture into self.root."""
-        def s(spec_status, adrs=(), index=False, plan_status=None, rows=""):
-            def build():
-                self.spec(spec_text(spec_status))
-                for i, st in enumerate(adrs, 1):
-                    self.adr(f"ADR-00{i}-x.md", adr_text(st))
-                if index:
-                    self.index("| Feature | Reason |\n| 1 | none needed |\n")
-                if plan_status:
-                    self.plan(plan_text(plan_status, rows))
-            return build
-        rows = (task("T-1", "FR-1, ADR-1", st="Built") + task("T-2", "FR-2", "T-1")
-                + task("T-3", "AC-1", "T-2", st="Doing"))
-        return [
-            ("pre", s("Pre")), ("draft", s("Draft")), ("in-review", s("In Review")),
-            ("approved-no-adr", s("Approved")),
-            ("approved-proposed-adr", s("Approved", ["proposed", "accepted"])),
-            ("approved-no-plan", s("Approved", ["accepted"])),
-            ("plan-draft", s("Approved", ["accepted"], plan_status="Draft")),
-            ("plan-in-review", s("Approved", ["accepted"], plan_status="In Review")),
-            ("plan-approved", s("Approved", ["accepted", "rejected"], plan_status="Approved", rows=rows)),
-            ("implemented", s("Implemented", ["accepted"], plan_status="In Progress", rows=rows)),
-            ("verified-open", s("Verified", ["accepted"], plan_status="Approved", rows=rows)),
-            ("verified-done", s("Verified", ["accepted"], plan_status="Done", rows=rows)),
-            ("must-proposed", s("Approved", index=True)),
-            ("weird-status", s("Weird")),
-        ]
-
-    def test_status_parity_on_every_phase(self):
-        for name, build in self.scenarios():
-            with self.subTest(name):
-                shutil.rmtree(self.root / "pipeline", ignore_errors=True)
-                build()
-                self.assert_same("pipeline-status.ps1", ["-Feature", "1"], ["status", "--feature", "1"])
-
-    def test_status_parity_without_a_spec(self):
-        self.assert_same("pipeline-status.ps1", ["-Feature", "9"], ["status", "--feature", "9"])
-
-    def test_gate_parity(self):
-        for name, build in self.scenarios():
-            if name not in ("pre", "approved-no-adr", "approved-proposed-adr", "plan-approved", "implemented",
-                            "must-proposed", "verified-done"):
-                continue
-            shutil.rmtree(self.root / "pipeline", ignore_errors=True)
-            build()
-            for role in ("Architect", "Planner", "Developer", "Tester"):
-                with self.subTest(f"{name}/{role}"):
-                    self.assert_same("check-gates.ps1", ["-Role", role, "-Feature", "1"],
-                                     ["gate", "--role", role, "--feature", "1"])
-
-    def test_plan_parity(self):
-        good = task("T-1", "FR-1, FR-2")
-        bad = (task("T-1", "FR-1", "T-2") + task("T-2", "FR-9", "T-1", owner=" ") + task("T-3", deps="T-3, T-99")
-               + task("T-4", "FR-2", st="Withdrawn") + "| T-5 | short |\n")
-        for name, rows in (("good", good), ("bad", bad)):
-            with self.subTest(name):
-                shutil.rmtree(self.root / "pipeline", ignore_errors=True)
-                self.spec()
-                self.adr("ADR-007-x.md", adr_text("accepted"))
-                self.plan(plan_text("Approved", rows))
-                self.assert_same("check-plan.ps1", ["-Feature", "1"], ["plan", "--feature", "1"])
-
-    def test_traceability_parity(self):
-        self.spec()
-        write(self.root / "backend" / "src" / "test" / "T.java", "void F1_AC_1_x() {}")
-        self.assert_same("check-traceability.ps1", ["-Feature", "1"], ["traceability", "--feature", "1"])
-        self.assert_same("check-traceability.ps1", ["-Feature", "1", "-Strict"],
-                         ["traceability", "--feature", "1", "--strict"])
-        self.assert_same("check-traceability.ps1", ["-Feature", "1", "-Waive", "EC-1,AC-2"],
-                         ["traceability", "--feature", "1", "--waive", "EC-1,AC-2"])
-        self.spec("| **Status** | Approved |\n")
-        self.assert_same("check-traceability.ps1", ["-Feature", "1"], ["traceability", "--feature", "1"])
-
-    def test_case_and_utf16_parity(self):
-        self.spec()
-        self.assert_same("check-traceability.ps1", ["-Feature", "1", "-Waive", "ac-1,ec-1"],
-                         ["traceability", "--feature", "1", "--waive", "ac-1,ec-1"])
-        self.plan(plan_text("Approved", task("T-1", "FR-1, FR-2") + task("T-2", "AC-1", deps="t-1")))
-        self.assert_same("check-plan.ps1", ["-Feature", "1"], ["plan", "--feature", "1"])
-        self.index("| 1 | none |\n")
-        self.plan(plan_text("Approved", task("T-1", st="blocked") + task("T-2", st="Blocked")))
-        self.assert_same("pipeline-status.ps1", ["-Feature", "1"], ["status", "--feature", "1"])
-        (self.root / "pipeline" / "features" / "feature-1-demo.md").write_bytes(spec_text("Draft").encode("utf-16"))
-        self.assert_same("pipeline-status.ps1", ["-Feature", "1"], ["status", "--feature", "1"])
-
-    def test_role_and_id_case_parity(self):
-        self.spec("| **Status** | Approved |\n| FR-1 | a | Must | Approved |\n| ac-1 | x | must |\n"
-                  "| AC-2 | y | should |\n| EC-1 | e |\n")
-        self.plan(plan_text("Approved", task("t-1", "FR-1", "T-2") + task("T-2", "FR-1", "t-1")))
-        self.assert_same("check-gates.ps1", ["-Role", "developer", "-Feature", "1"],
-                         ["gate", "--role", "developer", "--feature", "1"])
-        self.assert_same("check-traceability.ps1", ["-Feature", "1"], ["traceability", "--feature", "1"])
-        self.assert_same("check-plan.ps1", ["-Feature", "1"], ["plan", "--feature", "1"])
-        self.adr("ADR-001-x.md", "---\nfeature: 1\n---\n")
-        self.plan("no status row\n")
-        self.assert_same("check-gates.ps1", ["-Role", "Developer", "-Feature", "1"],
-                         ["gate", "--role", "Developer", "--feature", "1"])
-
-    def test_guard_parity(self):
-        self.adr("ADR-001-x.md", adr_text("accepted"))
-        self.adr("ADR-002-y.md", adr_text("proposed"))
-        for payload in ('{"p":"pipeline/decisions/adr/ADR-001-x.md"}', '{"p":"pipeline/decisions/adr/ADR-002-y.md"}',
-                        '{"p":"C:\\\\r\\\\pipeline\\\\decisions\\\\adr\\\\ADR-001-x.md"}', ""):
-            with self.subTest(payload):
-                a = subprocess.run([POWERSHELL, "-NoProfile", "-File", str(self.root / "scripts" / "guard-accepted-adr.ps1")],
-                                   input=payload.encode(), capture_output=True, cwd=self.root).stdout.decode().strip()
-                b, _ = self.py("guard-adr", stdin=payload.encode())
-                self.assertEqual(json.loads(a) if a else None, json.loads(b) if b else None)
 
 
 if __name__ == "__main__":

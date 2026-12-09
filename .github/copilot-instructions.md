@@ -4,7 +4,7 @@ Read `AGENTS.md` at the repo root first — it is the tool-agnostic entry point 
 
 ## The pipeline
 
-Any "develop this feature: `<intent>`" request must go through the pipeline in `pipeline/orchestration.md` (summary in `pipeline/phases.md`): Requirements → ADR → Design review → Work plan → Build → Test → Review and merge. Start with `scripts/pipeline-status.ps1 -Feature N`. Do not jump straight to writing code for a new feature.
+Any "develop this feature: `<intent>`" request must go through the pipeline in `pipeline/orchestration.md` (summary in `pipeline/phases.md`): Requirements → ADR → Design review → Work plan → Build → Test → Review and merge. Start with `python scripts/pipeline.py status --feature N`. Do not jump straight to writing code for a new feature.
 
 Bug fixing adds to, rather than replaces, the feature roles and is owned by the bug agent. Follow that document's bug-fix route using a linked record under `pipeline/bugs/`.
 

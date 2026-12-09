@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Print the next free bug or ADR number.
 
-Usage: py next_id.py bug|adr [--json]
+Usage: python next_id.py bug|adr [--json]
 
 Run from anywhere inside the repo. Numbers are never reused: the next one is the
 highest existing number plus one, zero-padded to three digits.

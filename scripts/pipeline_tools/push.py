@@ -1,4 +1,4 @@
-"""Port of scripts/check-push.ps1. Read-only scan of outgoing commits for secrets and sensitive details.
+"""Port of the retired scripts/check-push script (tag pre-S0). Read-only scan of outgoing commits for secrets and sensitive details.
 
 Secret values are never returned in full: at most 4 leading characters, then ****.
 """
@@ -70,7 +70,7 @@ class _Out:
 
 def _git(args: list[str], cwd: Path | None) -> _Out:
     """Run git and return its output decoded as UTF-8. The bytes are not newline-translated, so a lone
-    CR inside an added line stays in that line and is scanned (check-push.ps1 loses the text after it)."""
+    CR inside an added line stays in that line and is scanned (the retired check-push script lost the text after it)."""
     p = subprocess.run(["git", *args], cwd=cwd, capture_output=True)
     return _Out(p.returncode, p.stdout.decode("utf-8", errors="replace"))
 

@@ -1,4 +1,4 @@
-"""Port of scripts/guard-accepted-adr.ps1. Hook helper: asks before an accepted ADR is edited.
+"""Port of the retired scripts/guard-accepted-adr script (tag pre-S0). Hook helper: asks before an accepted ADR is edited.
 
 Reads the hook JSON on stdin. Prints a permissionDecision of "ask" if it names an accepted ADR,
 otherwise prints nothing. Always exits 0.

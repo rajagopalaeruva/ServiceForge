@@ -1,6 +1,6 @@
 # MEM-ADR-001: Use a JSON file behind a small store interface for the memory store
 
-This is an ADR-style note for the memory tooling. It is not one of the product ADRs under `pipeline/decisions/adr/`, so it has no ADR number, no `_index.md` row, and is not checked by `scripts/check-gates.ps1`.
+This is an ADR-style note for the memory tooling. It is not one of the product ADRs under `pipeline/decisions/adr/`, so it has no ADR number, no `_index.md` row, and is not checked by `python scripts/pipeline.py gate`.
 
 | Field | Value |
 |---|---|

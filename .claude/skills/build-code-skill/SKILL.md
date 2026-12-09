@@ -78,5 +78,5 @@ Backend tests live under `backend/src/test/java/com/serviceforge/<layer>/`. How 
 
 ## Checks to run
 
-- Before building: `python scripts/pipeline.py gate --role Developer --feature <n>` (`python3` on macOS/Linux; ADR-006). The older `powershell -NoProfile -File scripts/check-gates.ps1 -Role Developer -Feature <n>` remains until retired.
+- Before building: `python scripts/pipeline.py gate --role Developer --feature <n>` (launcher `python`, ADR-014).
 - Before handing to the Tester: the full backend suite passes, and Feature 1 tests are unchanged.

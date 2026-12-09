@@ -22,7 +22,7 @@ npm start                    # serves http://localhost:4200
 # Pipeline checks (from the repo root; needs Python 3, standard library only, nothing to pip install;
 # `python` must be a real interpreter on PATH (Windows: disable the Store alias, or keep `py` and edit the hook files back; macOS/Linux: `python3` also works).
 # The hook files call `python` too. Tested on Windows with Python 3.13 only; 3.9 or newer is expected to work.
-# ADR-006 is accepted (2026-11-21): the Python tools are the reference; the scripts/*.ps1 stay until they are retired)
+# ADR-006 is accepted (2026-11-21): the Python tools are the reference; the scripts/*.ps1 were retired in stage S0, ADR-013, tag pre-S0)
 python scripts/pipeline.py status --feature N
 python scripts/pipeline.py gate --role Developer --feature N
 python scripts/pipeline.py plan --feature N
@@ -36,7 +36,7 @@ python -m unittest discover -s scripts/tests    # tests for the pipeline tools
 
 ## The one rule every agent follows here
 
-**"Develop this feature" is a standing instruction, not a one-off prompt.** Whenever anyone (human or agent) says "develop this feature: <intent>", the work must go through the pipeline defined in **[`pipeline/orchestration.md`](pipeline/orchestration.md)** (summary: [`pipeline/phases.md`](pipeline/phases.md)): Requirements → ADR → Design review → Work plan → Build → Test → Review and merge, coordinated by the Orchestrator agent, with a human approving at the gates listed there. Start with `scripts/pipeline-status.ps1 -Feature N`. Do not skip straight to writing code.
+**"Develop this feature" is a standing instruction, not a one-off prompt.** Whenever anyone (human or agent) says "develop this feature: <intent>", the work must go through the pipeline defined in **[`pipeline/orchestration.md`](pipeline/orchestration.md)** (summary: [`pipeline/phases.md`](pipeline/phases.md)): Requirements → ADR → Design review → Work plan → Build → Test → Review and merge, coordinated by the Orchestrator agent, with a human approving at the gates listed there. Start with `python scripts/pipeline.py status --feature N`. Do not skip straight to writing code.
 
 Bug fixing is owned by the **bug agent** (`.claude/agents/bug-agent.md`) and follows the [bug-fix route](pipeline/orchestration.md#bug-fix-route) in the same document, using one record per bug from `pipeline/bugs/_template.md`. Requirement gaps go to the BA's feature route. Analysis-only or documentation-only requests do not authorize a code fix.
 
@@ -50,11 +50,11 @@ Bug fixing is owned by the **bug agent** (`.claude/agents/bug-agent.md`) and fol
 | Feature requirements specifications (one file per feature; template in `.claude/skills/spec-generation-skill/references/spec-template.md`, lifecycle in `.claude/skills/spec-generation-skill/SKILL.md`; Feature 1 uses the earlier short format) | `pipeline/features/feature-N-<slug>.md` |
 | Decisions made while building a feature (what later features must remember) | `pipeline/decisions/feature-N-decisions.md` |
 | Architecture Decision Records (MADR; one file per design decision, written by the Architect before the Developer builds; template and index inside) | `pipeline/decisions/adr/ADR-NNN-<slug>.md`, `_template.md`, `_index.md` |
-| Work plans and agent blueprints (one per feature; template inside; coverage checked by `scripts/check-plan.ps1`) | `pipeline/plans/feature-N-plan.md`, `_template.md` |
+| Work plans and agent blueprints (one per feature; template inside; coverage checked by `python scripts/pipeline.py plan`) | `pipeline/plans/feature-N-plan.md`, `_template.md` |
 | Phase table (owners, reviewers, gates, human approvals) | `pipeline/phases.md` |
 | Bug records (template: `pipeline/bugs/_template.md`) | `pipeline/bugs/bug-NNN-<slug>.md` — severity/priority, evidence, root cause, impact, options, approval, and resolution per bug |
 | Project-wide rules | `pipeline/rules/*.md` — durable invariants, including `booking-conflicts.md` and `api-error-contract.md` |
-| Automated pipeline checks (status, entry gates, plan coverage, test traceability, ADR guard); usage in `pipeline/orchestration.md` | `scripts/*.ps1` |
+| Automated pipeline checks (status, entry gates, plan coverage, test traceability, ADR guard); usage in `pipeline/orchestration.md` | `scripts/pipeline.py` |
 | Standalone tools with their own dependencies and tests: the memory pipeline (`tools/memory_pipeline/`) and the dispatcher MCP server (`tools/mcp-server/`). Placing rule: ADR-007. | `tools/` |
 
 ## Coding conventions

@@ -30,7 +30,7 @@ Every new ADR goes through design review (Reviewer agent, design mode) before a 
 | [ADR-014](ADR-014-use-python-as-the-launcher-for-the-pipeline-commands.md) | Use `python` as the launcher for the pipeline commands | Replaces the launcher sentence of ADR-006 D6 (`py` / `python3`) by pointer; owner answer to ADR-011 Q-G; precondition of ADR-013 S0. | accepted | all | Process |
 ## Features without ADRs
 
-A feature appears here only when the Architect has recorded that it needs no ADR, with the reason. The Developer gate (`scripts/check-gates.ps1`) accepts a feature with no ADR files only if it has a row here.
+A feature appears here only when the Architect has recorded that it needs no ADR, with the reason. The Developer gate (`python scripts/pipeline.py gate`) accepts a feature with no ADR files only if it has a row here.
 
 | Feature | Reason |
 |---|---|
@@ -59,7 +59,7 @@ A feature appears here only when the Architect has recorded that it needs no ADR
 
 ## Developer gate
 
-The Developer may start Feature 2 only when every ADR above that applies to Feature 2 (ADR-001 to ADR-005) is `accepted` and the work plan `pipeline/plans/feature-2-plan.md` is `Approved`. ADR-000 is a process decision and does not gate a feature. Run `powershell -NoProfile -File scripts/check-gates.ps1 -Role Developer -Feature 2` to check this.
+The Developer may start Feature 2 only when every ADR above that applies to Feature 2 (ADR-001 to ADR-005) is `accepted` and the work plan `pipeline/plans/feature-2-plan.md` is `Approved`. ADR-000 is a process decision and does not gate a feature. Run `python scripts/pipeline.py gate --role Developer --feature 2` to check this.
 
 ## Traceability note
 

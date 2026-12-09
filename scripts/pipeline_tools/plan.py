@@ -1,4 +1,4 @@
-"""Port of scripts/check-plan.ps1. Read-only coverage check of a feature's work plan."""
+"""Port of the retired scripts/check-plan script (tag pre-S0). Read-only coverage check of a feature's work plan."""
 from __future__ import annotations
 
 import re

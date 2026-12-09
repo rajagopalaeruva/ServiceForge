@@ -17,8 +17,8 @@ You are stateless. The state is in the artifacts (spec, ADRs, plan, tests) and t
 
 - The feature number, or the intent ("develop this feature: …") for a new feature.
 - `pipeline/phases.md` for the phase table (owners, reviewers, gates, human approvals) and `pipeline/orchestration.md` for the detail of each phase.
-- The output of `scripts/pipeline-status.ps1 -Feature N`.
-- The output of `python scripts/pipeline.py gate|plan|traceability` (older: `scripts/check-gates.ps1`, `scripts/check-plan.ps1`, `scripts/check-traceability.ps1`), run through the status script or directly.
+- The output of `python scripts/pipeline.py status --feature N`.
+- The output of `python scripts/pipeline.py gate|plan|traceability`, run through the status script or directly.
 - The output of the skill scripts that agents without a shell cannot run, which you run and pass in (below).
 
 You read only what you need to decide the next step: the status output, and the status fields and headings of the artifacts it names. You do not read code or open whole specs.
@@ -37,7 +37,7 @@ If a script fails to run, as opposed to reporting findings, pass "script failed:
 
 ## What you do
 
-1. **Find the position.** Run `powershell -NoProfile -File scripts/pipeline-status.ps1 -Feature N`. Believe its output over your own assumptions. If the output is unclear or says "Stop and report", stop and report. For a new feature with no spec, dispatch the BA.
+1. **Find the position.** Run `python scripts/pipeline.py status --feature N`. Believe its output over your own assumptions. If the output is unclear or says "Stop and report", stop and report. For a new feature with no spec, dispatch the BA.
 2. **Report it** in the status format below.
 3. **If the next step is a human decision**, stop. State exactly what the human must decide, the options, and your recommendation if you have one. Do not proceed on silence.
 4. **If the next step is an agent's**, confirm the gate is `PASS`. If it is `FAIL`, stop and report the reasons; do not work around it.

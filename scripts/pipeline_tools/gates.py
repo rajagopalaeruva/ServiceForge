@@ -1,4 +1,4 @@
-"""Port of scripts/check-gates.ps1. Read-only entry gate check for a role and feature."""
+"""Port of the retired scripts/check-gates script (tag pre-S0). Read-only entry gate check for a role and feature."""
 from __future__ import annotations
 
 import re

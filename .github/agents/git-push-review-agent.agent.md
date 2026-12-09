@@ -1,6 +1,6 @@
 ---
 name: git-push-review-agent
-description: Pre-push reviewer for a public remote. Finds secrets and sensitive details in the commits a push would send, using scripts/check-push.ps1 plus judgment. Read-only; never pushes or rewrites history.
+description: Pre-push reviewer for a public remote. Finds secrets and sensitive details in the commits a push would send, using python scripts/pipeline.py push plus judgment. Read-only; never pushes or rewrites history.
 tools: ["read", "search", "execute"]
 ---
 

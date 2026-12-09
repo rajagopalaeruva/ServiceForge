@@ -1,4 +1,4 @@
-"""Port of scripts/check-traceability.ps1. Read-only: finds AC/EC IDs with no tagged test."""
+"""Port of the retired scripts/check-traceability script (tag pre-S0). Read-only: finds AC/EC IDs with no tagged test."""
 from __future__ import annotations
 
 import re

@@ -8,7 +8,7 @@ Anyone — human or agent — can kick this off with a single instruction:
 
 > **"Develop this feature: `<intent>`"**
 
-That one line is the only input. The **Orchestrator** (`.claude/agents/orchestrator-agent.md`) coordinates from there: it finds the feature's current phase from the artifacts' statuses (`scripts/pipeline-status.ps1 -Feature N`), runs the next gate, hands the work to the agent that owns the phase, and stops at every human gate. It never approves, writes artifacts or overrides a failed gate. Where a tool cannot nest agents, the main session follows the Orchestrator file and dispatches the others itself.
+That one line is the only input. The **Orchestrator** (`.claude/agents/orchestrator-agent.md`) coordinates from there: it finds the feature's current phase from the artifacts' statuses (`python scripts/pipeline.py status --feature N`), runs the next gate, hands the work to the agent that owns the phase, and stops at every human gate. It never approves, writes artifacts or overrides a failed gate. Where a tool cannot nest agents, the main session follows the Orchestrator file and dispatches the others itself.
 
 ## The phases
 
@@ -53,7 +53,7 @@ Changes after `Approved` are change requests: the BA revises the spec, bumps the
 - **Role definition:** `.claude/agents/architect-agent.md`
 - **Skill it loads:** `.claude/skills/adr-generation-skill/SKILL.md`
 - **What it must read first:** the approved spec, `AGENTS.md`, `build-code-skill`, `pipeline/decisions/adr/_index.md` (open an earlier ADR in full only if it touches the same area), the decision logs and rules for the areas the spec touches, and any open bug record in the same area.
-- **Entry gate:** run `scripts/check-gates.ps1 -Role Architect -Feature N`; it must pass (spec `Approved`). If not, stop and say so.
+- **Entry gate:** run `python scripts/pipeline.py gate --role Architect --feature N`; it must pass (spec `Approved`). If not, stop and say so.
 - **What it does:** finds the decisions the spec forces that are worth recording (the significance test in the skill), compares at least two real options for each against the spec's requirement IDs and the repo constraints, and writes one ADR per decision in MADR format at `pipeline/decisions/adr/ADR-NNN-<slug>.md`. Each ADR names how it will be confirmed (`AC-`/`EC-`/`NFR-` IDs). It updates `pipeline/decisions/adr/_index.md`. If a feature needs no ADR, the index records that with the reason. Requirement gaps go back to the BA, not into an ADR.
 - **Output:** ADRs with status `proposed`, the updated index, and the list of decisions a human must make. The Architect never sets `accepted`. Feature 1 predates ADRs and is not retrofitted.
 
@@ -78,9 +78,9 @@ Changes after `Approved` are change requests: the BA revises the spec, bumps the
 ### 4 — Work plan and agent blueprint (Architect, planner duty)
 
 - **Role definition:** the planner duty in `.claude/agents/architect-agent.md`; template `pipeline/plans/_template.md`
-- **Entry gate:** `scripts/check-gates.ps1 -Role Planner -Feature N` must pass (spec `Approved`, every ADR `accepted`).
+- **Entry gate:** `python scripts/pipeline.py gate --role Planner --feature N` must pass (spec `Approved`, every ADR `accepted`).
 - **What it does:** writes `pipeline/plans/feature-N-plan.md`: small tasks (`T-n`), each with the requirements and ADRs it covers, its dependencies, owner, inputs, output and a done check; a verification task for every ADR claim that is not yet proved; and the agent blueprint (which role or sub-agent does which task, what it may read, write and must not see, and where a human must approve).
-- **Coverage rule:** every `Must` functional requirement and every accepted ADR is covered by a task; every task has an owner and a done check; no dependency cycle. `scripts/check-plan.ps1 -Feature N` checks it.
+- **Coverage rule:** every `Must` functional requirement and every accepted ADR is covered by a task; every task has an owner and a done check; no dependency cycle. `python scripts/pipeline.py plan --feature N` checks it.
 - **Review:** the Reviewer agent (plan mode) records `RV-n` items in the plan; the human approves with the sign-off table. The Architect never sets `Approved`.
 - **Plan lifecycle:** `Draft → In Review → Approved → In Progress → Done`. The human sets `Approved`; the Developer sets `In Progress`; the Tester sets `Done`. Task statuses: Todo, Doing, Built (Developer), Verified (Tester).
 
@@ -89,7 +89,7 @@ Changes after `Approved` are change requests: the BA revises the spec, bumps the
 - **Role definition:** `.claude/agents/developer-agent.md`
 - **Skills it loads:** `.claude/skills/build-code-skill/SKILL.md` (stack conventions) and, if the change touches the data model, `.claude/skills/migration-safety-skill/SKILL.md`.
 - **Rules it must follow:** the Required invariant of each file under `pipeline/rules/*.md` that touches its layer, and every `accepted` ADR for the feature (read the ADR index first, then each listed ADR's Decision Outcome, Consequences and Confirmation).
-- **Entry gate:** run `scripts/check-gates.ps1 -Role Developer -Feature N`. It requires the spec Status to be `Approved` (signed off by a human), no `Must` requirement still `Proposed`, every ADR for the feature `accepted` (or a row in the index's "Features without ADRs" table), and the work plan `Approved` (or `In Progress`, `Done`). If it fails, stop and say so. Feature 1 is a pre-baked reference, not a build target.
+- **Entry gate:** run `python scripts/pipeline.py gate --role Developer --feature N`. It requires the spec Status to be `Approved` (signed off by a human), no `Must` requirement still `Proposed`, every ADR for the feature `accepted` (or a row in the index's "Features without ADRs" table), and the work plan `Approved` (or `In Progress`, `Done`). If it fails, stop and say so. Feature 1 is a pre-baked reference, not a build target.
 - **What it does:** builds the next ready task in the plan, one at a time, inside the spec and the ADRs, in the backend and/or frontend as the spec requires, without expanding scope beyond what the spec says. If the code would need to deviate from an accepted ADR, stop and return it to the Architect; do not edit the ADR. It records which files implement which `FR-n` in the spec's traceability matrix and sets each finished task `Built`. When every build task is `Built` it sets the spec Status `Implemented`.
 - **Output:** working code, committed.
 
@@ -97,8 +97,8 @@ Changes after `Approved` are change requests: the BA revises the spec, bumps the
 
 - **Role definition:** `.claude/agents/tester-agent.md`
 - **Skill it loads:** `.claude/skills/test-verification-skill/SKILL.md`
-- **Entry gate:** `scripts/check-gates.ps1 -Role Tester -Feature N` must pass.
-- **What it does:** writes and runs tests against the acceptance criteria (`AC-n`) and edge cases (`EC-n`) in the spec — not against what the code happens to do, but against what it was supposed to do. It also covers the Confirmation items of each accepted ADR for the feature, and the plan's verification tasks. Tests are tagged with the feature-scoped IDs they verify (for example `F2_AC_6_…`), `scripts/check-traceability.ps1 -Feature N` confirms every required ID has one, and the traceability matrix's Test column is filled in.
+- **Entry gate:** `python scripts/pipeline.py gate --role Tester --feature N` must pass.
+- **What it does:** writes and runs tests against the acceptance criteria (`AC-n`) and edge cases (`EC-n`) in the spec — not against what the code happens to do, but against what it was supposed to do. It also covers the Confirmation items of each accepted ADR for the feature, and the plan's verification tasks. Tests are tagged with the feature-scoped IDs they verify (for example `F2_AC_6_…`), `python scripts/pipeline.py traceability --feature N` confirms every required ID has one, and the traceability matrix's Test column is filled in.
 - **Output:** test results reported per `AC-n`/`EC-n`. If they fail, the loop returns to phase 5, not phase 1 — the spec doesn't change because the code didn't meet it. When every Must criterion passes, the Tester sets task statuses `Verified`, the plan `Done` and the spec Status `Verified`. A criterion that cannot be tested goes back to the BA as a requirement defect. A Confirmation item that cannot be tested goes back to the Architect as an ADR defect. Criteria that cannot be automated (for example UI, with no test runner) are reported "not verified, with the reason", and the human signs them off.
 
 ### 7 — Review and merge
@@ -108,15 +108,15 @@ Changes after `Approved` are change requests: the BA revises the spec, bumps the
 
 ## Automated checks
 
-Scripts under `scripts/` (PowerShell; run with `powershell -NoProfile -File scripts/<name>.ps1`) make the gates and traceability deterministic. They only read files and print PASS/FAIL; exit code 1 means stop.
+Scripts under `scripts/` (Python; run with `python scripts/pipeline.py <command>`) make the gates and traceability deterministic. They only read files and print PASS/FAIL; exit code 1 means stop.
 
 | Script | Use |
 |---|---|
-| `pipeline-status.ps1 -Feature N` | Current phase, owner, who it is waiting on, next gate result and next action; with a plan, task counts by status, tasks in progress, and tasks ready to start |
-| `check-gates.ps1 -Role <Architect\|Planner\|Developer\|Tester> -Feature N` | Entry gate: spec status, no `Must` requirement `Proposed`, ADR statuses, and (Developer, Tester) the plan status |
-| `check-plan.ps1 -Feature N` | Plan coverage rule: every `Must` FR and ADR covered, owners and done checks present, no dependency cycle |
-| `check-traceability.ps1 -Feature N` | Lists `Must` acceptance criteria and all edge cases that have no test tagged `F<N>_AC_<n>` / `F<N>_EC_<n>` |
-| `guard-accepted-adr.ps1` | Hook helper (`.kiro/hooks/guard-accepted-adr.json`): asks for confirmation before an edit to an `accepted` ADR |
+| `python scripts/pipeline.py status --feature N` | Current phase, owner, who it is waiting on, next gate result and next action; with a plan, task counts by status, tasks in progress, and tasks ready to start |
+| `python scripts/pipeline.py gate --role <Architect\|Planner\|Developer\|Tester> --feature N` | Entry gate: spec status, no `Must` requirement `Proposed`, ADR statuses, and (Developer, Tester) the plan status |
+| `python scripts/pipeline.py plan --feature N` | Plan coverage rule: every `Must` FR and ADR covered, owners and done checks present, no dependency cycle |
+| `python scripts/pipeline.py traceability --feature N` | Lists `Must` acceptance criteria and all edge cases that have no test tagged `F<N>_AC_<n>` / `F<N>_EC_<n>` |
+| `python scripts/pipeline.py guard-adr` | Hook helper (`.kiro/hooks/guard-accepted-adr.json`): asks for confirmation before an edit to an `accepted` ADR |
 
 ## Context discipline
 
@@ -191,6 +191,6 @@ The role files are `.claude/agents/`: `orchestrator-agent`, `ba-agent`, `archite
 - **Claude Code:** the role files are real Claude Code subagents (they have the frontmatter Claude Code expects). Say "develop this feature: `<intent>`" and the main session follows `orchestrator-agent` and dispatches the others per this document. Subagents may not be able to call other subagents, so the main session dispatches.
 - **GitHub Copilot:** use the matching prompt files in `.github/prompts/` (`orchestrator-agent`, `ba-agent`, `architect-agent`, `reviewer-agent`, `developer-agent`, `tester-agent`, `bug-agent`) as slash commands, in the order of the phases, or paste this document into a Copilot Chat session as context.
 - **Codex / any `AGENTS.md`-reading CLI agent:** `AGENTS.md` already points here. Give the same "develop this feature" instruction; the agent should read the role files as plain markdown (the YAML header is harmless to ignore) and follow the same phases.
-- **Anyone without an agent tool:** the role files are readable specs. Do the phases yourself, in order, and run `scripts/pipeline-status.ps1 -Feature N` to see where you are.
+- **Anyone without an agent tool:** the role files are readable specs. Do the phases yourself, in order, and run `python scripts/pipeline.py status --feature N` to see where you are.
 
 For bug fixes, use .claude/agents/bug-agent.md (or .github/prompts/bug-agent.prompt.md) for intake, analysis and the fix proposal, then the Tester, Developer and Tester role files in the order specified by the bug-fix route above, including the Tester step before implementation. This document is authoritative for ordering and checkpoints in every tool.

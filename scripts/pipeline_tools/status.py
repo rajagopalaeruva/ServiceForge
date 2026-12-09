@@ -1,4 +1,4 @@
-"""Port of scripts/pipeline-status.ps1. Read-only: reports phase, owner, gate and task progress."""
+"""Port of the retired scripts/pipeline-status script (tag pre-S0). Read-only: reports phase, owner, gate and task progress."""
 from __future__ import annotations
 
 import re
@@ -100,11 +100,11 @@ def build_status(feature: int, root: Path | None = None) -> tuple[dict[str, Any]
                           "Resolve review questions, then the human accepts the ADRs."), 0
         if plan is None:
             return report("4 Work plan", "Architect agent (planner duty)", "nobody",
-                          "Write pipeline/plans/feature-N-plan.md from the template, then run check-plan.ps1.",
+                          "Write pipeline/plans/feature-N-plan.md from the template, then run python scripts/pipeline.py plan.",
                           "Planner"), 0
         if plan_status == "Draft":
             return report("4 Work plan", "Architect agent (planner duty)", "nobody",
-                          "Finish the plan, run check-plan.ps1, set In Review."), 0
+                          "Finish the plan, run python scripts/pipeline.py plan, set In Review."), 0
         if plan_status == "In Review":
             return report("4 Work plan (review)", "Reviewer agent, then human",
                           "HUMAN: approve the plan",
@@ -114,7 +114,7 @@ def build_status(feature: int, root: Path | None = None) -> tuple[dict[str, Any]
                       "Developer"), 0
     if s == "Implemented":
         return report("6 Test", "Tester agent", "nobody",
-                      "Tester writes tests from the spec, runs them, then runs check-traceability.ps1.",
+                      "Tester writes tests from the spec, runs them, then runs python scripts/pipeline.py traceability.",
                       "Tester"), 0
     if s == "Verified":
         if plan_status == "Done":

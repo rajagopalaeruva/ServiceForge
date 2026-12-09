@@ -11,7 +11,7 @@ description: Use when reviewing a code diff for general quality and security aga
 - Do not review a change you made in this session.
 - If there is no diff or the scope cannot be resolved, stop and ask for a scope; do not review the whole repo.
 - If there is no shell tool, say so at the top of the report and stop; do not review from memory.
-- If `git diff` or `scripts/check-push.ps1` fails, report the failure under "Not checked" and do the secrets search by hand on the diff; do not report "no secrets" from a failed scan.
+- If `git diff` or `python scripts/pipeline.py push` fails, report the failure under "Not checked" and do the secrets search by hand on the diff; do not report "no secrets" from a failed scan.
 - If no spec can be found for feature work, say so under "Not checked"; the verdict cannot be NO ISSUES FOUND. For non-feature diffs, mark Checklist D not applicable.
 
 ## Principles
@@ -63,7 +63,7 @@ AC fit (Checklist D):
 |---|---|---|---|
 
 Scope and design (Checklist E): <changes not traceable to spec, story or ADR; ADR drift; or "none">
-Secrets: <check-push.ps1 result and/or manual diff search result; no values>
+Secrets: <python scripts/pipeline.py push result and/or manual diff search result; no values>
 
 | # | Severity | Where (file:line) | Finding | What would resolve it |
 |---|---|---|---|---|

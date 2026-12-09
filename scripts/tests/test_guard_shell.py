@@ -292,7 +292,7 @@ class RulesTest(RuleTableMixin, unittest.TestCase):
             ("npm install", ALLOW, "IR-9"),
             ("py -m unittest discover -s scripts/tests", ALLOW, "IR-9"),
             ("py scripts/pipeline.py status --feature 2", ALLOW, "IR-9"),
-            ("powershell -NoProfile -File scripts/pipeline-status.ps1 -Feature 2", ALLOW, "IR-9"),
+            ("python scripts/pipeline.py status --feature 2", ALLOW, "IR-9"),
             ("Get-Content pipeline/phases.md", ALLOW, "IR-9"),
             ("Select-String -Pattern rd file.txt", ALLOW, "IR-9"),
         ])

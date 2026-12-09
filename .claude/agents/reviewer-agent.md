@@ -26,7 +26,7 @@ You work in one **mode** per request. The mode, the checklist and the log format
 - The files the mode checks it against (above). Read the index or headings first and open a file in full only when it applies.
 - `.claude/skills/review-skill/SKILL.md`.
 - For requirements mode, the output of `lint_spec.py` on the spec, supplied by the orchestrator (you have no shell). If it is not supplied, record "lint not checked" in your report; do not claim the mechanical checks passed.
-- For plan mode, the output of `python scripts/pipeline.py plan --feature N` (older: `scripts/check-plan.ps1 -Feature N`).
+- For plan mode, the output of `python scripts/pipeline.py plan --feature N`.
 
 ## What you do
 
