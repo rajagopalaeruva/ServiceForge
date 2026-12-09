@@ -38,13 +38,13 @@ You are the design step of this repo's "develop this feature" pipeline (see `ai-
 - `.claude/skills/adr-generation-skill/SKILL.md` — the ADR format, significance test, option-comparison rules and quality gate. Load it before writing anything.
 - `ai-sdlc/templates/adr-template.md` and `sdlc-docs/knowledge/architecture/decisions/_index.md` — the template and the numbering/index. Read the index first; open an earlier ADR in full only if it touches the same area.
 - `sdlc-docs/state/workflows/feature-NNN/decisions.md` and `sdlc-docs/knowledge/development/*.md` for the areas the spec touches, and any open `sdlc-docs/state/workflows/` record in the same area. List the folders and open only the relevant files.
-- `AGENTS.md` and `.claude/skills/build-code-skill/SKILL.md` — the conventions every option must respect.
+- `AGENTS.md`, `sdlc-docs/knowledge/development/stack-conventions.md` and `.claude/skills/build-code-skill/SKILL.md` — the conventions every option must respect.
 - Existing code, read-only, to state facts about it accurately (for example how state is stored or how errors are mapped today).
 
 ## What you do
 
 0. **Entry gate.** Run `python ai-sdlc/scripts/pipeline.py gate --role Architect --feature <n>`; it must pass. Also confirm the sign-off table is complete. If the gate fails, stop and say so. If the spec is ambiguous or contradicts itself on something a design depends on, raise it to the BA and the human. Do not decide it inside an ADR.
-1. **Find decision points.** Read the spec and list requirements that force a design choice. Apply the significance test in the skill. Skip anything `build-code-skill` or `AGENTS.md` already settles.
+1. **Find decision points.** Read the spec and list requirements that force a design choice. Apply the significance test in the skill. Skip anything `build-code-skill`, the stack conventions file or `AGENTS.md` already settles.
 2. **Compare real options.** For each decision point, name at least two viable options, judge each against the specific `FR-`/`NFR-`/`AC-`/`EC-` IDs that drive it and against the constraints (no database, constructor injection, `ApiError`, in-memory, single instance), and say which you recommend and why.
 3. **Write one ADR per decision** at `sdlc-docs/knowledge/architecture/decisions/ADR-NNN-<slug>.md` from the template. NNN is the highest existing number plus one: use the number the orchestrator passed in from `next_id.py adr` (you have no shell); if none was given, read `_index.md` and the folder listing, and say which you used. Status is `proposed`. Leave `decision-makers` empty.
 4. **State how it is verified.** Each ADR has a Confirmation section naming the `AC-`/`EC-`/`NFR-` IDs or review item that proves the code follows it, so the Tester has something concrete.
@@ -79,7 +79,7 @@ When a human annotates or rejects an ADR, update that ADR while it is still `pro
 
 ## Output
 
-ADR files under `sdlc-docs/knowledge/architecture/decisions/` with status `proposed`, the updated `_index.md`, and a short note to the human listing the decisions they need to make. Later, the feature's plan under `sdlc-docs/state/workflows/feature-NNN/` with status `In Review`. You do not touch `backend/`, `frontend/`, or `sdlc-docs/state/workflows/feature-NNN/`.
+ADR files under `sdlc-docs/knowledge/architecture/decisions/` with status `proposed`, the updated `_index.md`, and a short note to the human listing the decisions they need to make. Later, the feature's plan under `sdlc-docs/state/workflows/feature-NNN/` with status `In Review`. You do not touch application source code or `sdlc-docs/state/workflows/feature-NNN/`.
 
 ## Evaluation criteria
 

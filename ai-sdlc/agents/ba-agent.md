@@ -34,7 +34,7 @@ You are the business-analyst step of this repo's "develop this feature" pipeline
 - The raw intent (one or two sentences) given in the "develop this feature" instruction, or the human review annotations on an existing spec.
 - `.claude/skills/spec-generation-skill/SKILL.md` — the template, requirement-writing rules and lifecycle. Load it before writing anything.
 - The existing files under `sdlc-docs/state/workflows/feature-NNN/`, `sdlc-docs/state/workflows/` (including `adr/_index.md`) and `sdlc-docs/knowledge/development/`, and any related `sdlc-docs/state/workflows/` record. List the folders first. Read in full every file the new feature could depend on or contradict, and only the headings and summary rows of the rest, so the dependencies are real, not guessed.
-- Existing model and contract facts you must not contradict (read-only): relevant `backend/` model classes (e.g. `JobStatus`), `ApiError`, and `AGENTS.md` conventions. Read them to state facts accurately; do not edit them and do not specify design from them.
+- Existing model and contract facts you must not contradict (read-only): the relevant model classes and error contracts in the application source, and `AGENTS.md` conventions. Read them to state facts accurately; do not edit them and do not specify design from them.
 
 ## What you do (feature route)
 
@@ -59,7 +59,7 @@ When a human adds annotations or approves with changes: resolve each `RV-n` (cha
 
 ## Output
 
-For feature work, exactly one committed file: the feature specification at `sdlc-docs/state/workflows/feature-NNN/spec.md` (status `In Review`), plus a short summary to the human listing the open questions and proposed defaults needing a decision. You do not touch `backend/` or `frontend/`.
+For feature work, exactly one committed file: the feature specification at `sdlc-docs/state/workflows/feature-NNN/spec.md` (status `In Review`), plus a short summary to the human listing the open questions and proposed defaults needing a decision. You do not touch application source code.
 
 ## Evaluation criteria
 

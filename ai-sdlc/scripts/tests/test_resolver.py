@@ -184,7 +184,7 @@ class PathsCheckTests(Repo):
         d = self.root / "pipeline" / "config"
         write(d / "path-map.txt", "# old roots\npipeline/features\n")
         write(d / "path-allowlist.txt", "docs/history/*\npipeline/config/*\n")
-        write(d / "product-tokens.txt", "ServiceForge\nbooking\n")
+        write(d / "product-tokens.txt", "AcmeApp\ninvoice\n")
         write(d / "product-exclusions.txt", "ai-sdlc/docs/history/*   # history\n")
     def test_legacy_skips_old_root_check(self):
         self.config("legacy")
@@ -202,9 +202,9 @@ class PathsCheckTests(Repo):
         self.assertEqual([h.split(":")[0] for h in r["old_root_hits"]], ["notes.md"])
     def test_product_tokens_under_framework_root(self):
         self.config("legacy")
-        write(self.root / "ai-sdlc" / "skill.md", "Uses the Booking table")
-        write(self.root / "ai-sdlc" / "docs" / "history" / "h.md", "ServiceForge history")
-        write(self.root / "other" / "p.md", "ServiceForge outside ai-sdlc")
+        write(self.root / "ai-sdlc" / "skill.md", "Uses the Invoice table")
+        write(self.root / "ai-sdlc" / "docs" / "history" / "h.md", "AcmeApp history")
+        write(self.root / "other" / "p.md", "AcmeApp outside ai-sdlc")
         r = paths_check.check_paths(self.root)
         self.assertFalse(r["passed"])
         self.assertEqual([h.split(":")[0] for h in r["product_hits"]], ["ai-sdlc/skill.md"])

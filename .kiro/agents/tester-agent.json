@@ -21,6 +21,13 @@
       {
         "capability": "fs_write",
         "match": [
+          "./sdlc-docs/state/workflows/**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
           "./backend/src/test/**"
         ],
         "effect": "allow"
@@ -29,13 +36,6 @@
         "capability": "fs_write",
         "match": [
           "./frontend/src/**"
-        ],
-        "effect": "allow"
-      },
-      {
-        "capability": "fs_write",
-        "match": [
-          "./sdlc-docs/state/workflows/**"
         ],
         "effect": "allow"
       },

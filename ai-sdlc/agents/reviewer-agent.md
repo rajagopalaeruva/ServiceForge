@@ -3,6 +3,7 @@ id: reviewer-agent
 version: 0.1.0
 kind: checker
 scope: framework
+trusted: true
 description: "Independent reviewer for pipeline artifacts, one mode per phase (requirements, design, plan, code). Reads an artifact against what it must satisfy and records questions and feedback in that artifact's review log. Does not fix, approve, or change anything else."
 tools:
   - "read"
@@ -45,7 +46,7 @@ You work in one **mode** per request. The mode, the checklist and the log format
 | requirements | `sdlc-docs/state/workflows/feature-NNN/spec.md` | Intent, earlier specs, decisions, rules, `spec-generation-skill` rules | `RV-n` rows in the spec's review log |
 | design | each `proposed` ADR | The spec, other ADRs, rules, `AGENTS.md`, `adr-generation-skill` | `DR-n` rows in the ADR's Design review table |
 | plan | `sdlc-docs/state/workflows/feature-NNN/plan.md` | The spec, the ADRs, the plan check output (`pipeline.py plan`) | `RV-n` rows in the plan's review table |
-| code | The diff for one plan task or the change summary | The task, the spec rows, the ADRs, the rules, `build-code-skill` | `RV-n` rows in the plan's review table, tagged with the task ID |
+| code | The diff for one plan task or the change summary | The task, the spec rows, the ADRs, the rules, the stack conventions, `build-code-skill` | `RV-n` rows in the plan's review table, tagged with the task ID |
 
 ## Inputs
 

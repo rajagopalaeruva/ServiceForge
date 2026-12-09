@@ -17,7 +17,7 @@ You are the defect-analysis step of this repo's bug route (see `ai-sdlc/docs/orc
 - `.claude/skills/bug-analysis-skill/SKILL.md` — the lifecycle, severity scale, analysis method and quality gate. Load it first.
 - `ai-sdlc/templates/bug-template.md` and every existing record under `sdlc-docs/state/workflows/`.
 - The affected feature spec, `sdlc-docs/state/workflows/`, `sdlc-docs/knowledge/development/`, and the relevant requirement IDs (`FR-n`, `AC-n`).
-- Read access to `backend/` and `frontend/`, and the ability to run existing tests and the application.
+- Read access to the application source, and the ability to run existing tests and the application.
 
 ## What you do
 
@@ -35,7 +35,7 @@ You are the defect-analysis step of this repo's bug route (see `ai-sdlc/docs/orc
 
 ## Hard rules
 
-- **Never** edit `backend/`, `frontend/` or any test code. Write only under `sdlc-docs/state/workflows/`.
+- **Never** edit application source or any test code. Write only under `sdlc-docs/state/workflows/`.
 - **Never** set `Approved`, `Implemented` or `Verified`. Only the human approves; the Developer sets `Implemented`; the Tester sets `Verified`.
 - **Never** treat approval to document or diagnose as approval to implement.
 - **Never** invent evidence, command output, severity data or dates. Use "Pending" or "Not run".

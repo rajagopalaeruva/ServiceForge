@@ -5,7 +5,7 @@ description: Use whenever writing, running or recording tests in this repo: feat
 
 # Test Verification Skill
 
-Load `.claude/skills/build-code-skill/SKILL.md` too: it holds the commands and the rules for running them safely, which apply here.
+Load `.claude/skills/build-code-skill/SKILL.md` too: it holds the rules for running commands safely, which apply here. The commands are in `sdlc-docs/knowledge/development/stack-conventions.md`.
 
 ## When NOT to use this, and on failure
 
@@ -43,7 +43,7 @@ The feature prefix keeps `AC-1` of Feature 2 apart from `AC-1` of a bug record. 
 - **Isolation.** A `@SpringBootTest` context holds in-memory state shared by every test in the class. Choose data so tests do not depend on order, or add `@DirtiesContext` where a test mutates shared state that another test reads.
 - **Concurrency tests** (for example Feature 2 AC-17) use a fixed number of threads released together with a latch, and assert totals (granted count, rejected count, final stock), not timing.
 - **Assert the contract:** HTTP status, the `ApiError` `message` where the spec fixes it, and that a rejected request changed no state (re-read the state afterwards).
-- **Frontend.** There is currently no test runner or spec file in `frontend/` (`package.json` has only `start` and `build`). Adding one is a new dependency and needs a recorded decision first. Until then, UI criteria cannot be automated: report them as **not verified, with the reason**, list them in the report, and do not invent a pass.
+- **UI.** If the stack conventions (`sdlc-docs/knowledge/development/stack-conventions.md`) say the UI has no test runner, UI criteria cannot be automated: report them as **not verified, with the reason**, list them in the report, and do not invent a pass. Adding a runner is a new dependency and needs a recorded decision first.
 
 ## Bug regressions
 
@@ -56,8 +56,8 @@ The feature prefix keeps `AC-1` of Feature 2 apart from `AC-1` of a bug record. 
 
 Use this to repeat a reproduction against the real application.
 
-1. Never use port 8080: it may be someone's own server. Pick a free port and start with `mvn -q spring-boot:run "-Dspring-boot.run.arguments=--server.port=<port>"` from `backend/`.
-2. Wait until `GET /api/technicians` answers, send the requests, then stop the process you started. Confirm the port is closed. Leave any process you did not start alone.
+1. Never use the application's default port: it may be someone's own server. Pick a free port and start the application with the run command in `sdlc-docs/knowledge/development/stack-conventions.md`.
+2. Wait until the read-only endpoint named in the stack conventions answers, send the requests, then stop the process you started. Confirm the port is closed. Leave any process you did not start alone.
 3. Report requests and responses as a table, not as raw logs.
 4. When a sub-agent is available, delegate the whole live check to it. Its brief must contain: the port to use, the exact requests to send and the response expected for each, the rule to stop only the process it started, and the required return format (table of request, status, body, plus "server stopped: yes/no"). It must not return raw logs or edit any file.
 

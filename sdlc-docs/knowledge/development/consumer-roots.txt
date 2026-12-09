@@ -1,0 +1,6 @@
+# Folders searched by ai-sdlc/skills/migration-safety-skill/scripts/find_consumers.py, relative to the repo root. One per line.
+# Optional: "skip: name1 name2" (folder names not searched) and "ext: .java .ts" (file types searched).
+backend
+frontend/src/app
+skip: target node_modules .angular dist
+ext: .java .ts .html .json .md

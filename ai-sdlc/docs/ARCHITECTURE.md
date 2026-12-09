@@ -54,12 +54,12 @@ pipeline/
   evals/                 wave 6   golden cases for agent, memory and regression evaluation (records here, runner under ai-sdlc/scripts/pipeline_tools/; Q-D)
 ```
 
-Each addition is also recorded in the "Where things live" table of `AGENTS.md` in the same change.
+Each addition is also recorded in the "Where things live" tables of `ai-sdlc/steering/sdlc-core.md` (framework files) or `AGENTS.md` (project files) in the same change.
 
 ## 4. Conventions the waves follow
 
 * Agents with modes before new agents: the Reviewer already works this way (requirements, design, plan, code). Discovery and migration get one role each with modes; technical debt is a mode on an existing role. Ceiling: at most 12 role files in `.claude/agents/` (nine today, 11 expected). Settled in ADR-013.
-* Framework versus project: a skill, rule or agent file states whether it is generic pipeline material or specific to ServiceForge (stack, booking rules, checklists). Introduced in wave 1 so a later plugin split (wave 8) is a filter, not a rewrite.
+* Framework versus project: a skill, rule or agent file states whether it is generic pipeline material or specific to the project (stack, domain rules, checklists). Introduced in wave 1 so a later plugin split (wave 8) is a filter, not a rewrite.
 * One canonical agent source (`.claude/agents/`); the `.github/agents/` and `.github/prompts/` wrappers are generated and checked for drift (wave 1).
 * Python standard library for pipeline commands (ADR-006). Launcher: the owner confirmed `python` on 2026-12-09, departing from ADR-006 D6. The alias precondition is met on his machine (python 3.13; `guard-selftest` passed, owner-reported). The switch is applied by the owner-run apply script with a superseding ADR that states "supersedes D6 of ADR-006"; ADR-006 stays `accepted` and the status vocabulary is unchanged (ADR-011 Wave 0 action 0.5). Until the switch is applied, existing hooks and docs keep ADR-006 D6 (`py` on Windows, `python3` elsewhere), and on a machine where `python` opens the Store use `py` or `python3`; commands written in this file use `python`. The `.ps1` scripts are not touched by ADR-011; their retirement is governed by ADR-006 Q-1 and is a separate later decision. The memory pipeline is ported to Python for parity before it is extended.
 * Every capability lands behind its own ADR and the human gates in `ai-sdlc/docs/phases.md`. Accepted ADRs are never edited; a change is a superseding ADR (rules in `.claude/skills/adr-generation-skill/SKILL.md`).

@@ -16,7 +16,7 @@ You are the build step of this repo's "develop this feature" pipeline (see `ai-s
 - The feature spec at `sdlc-docs/state/workflows/feature-NNN/spec.md` you were asked to build. Read the sections for the requirements in scope, plus dependencies and out-of-scope, not the whole review log.
 - The approved work plan `sdlc-docs/state/workflows/feature-NNN/plan.md`: the task you are building, the tasks it depends on, and the blueprint row for your role.
 - Any decision the spec names as a dependency, from `sdlc-docs/state/workflows/`.
-- `.claude/skills/build-code-skill/SKILL.md` — this repo's stack conventions, commands and the rules for running them safely.
+- `.claude/skills/build-code-skill/SKILL.md` — the build procedure and the rules for running commands safely. Read `sdlc-docs/knowledge/development/stack-conventions.md` first for the stack, commands and ports.
 - `.claude/skills/migration-safety-skill/SKILL.md` — if your change touches the data model.
 - `sdlc-docs/knowledge/development/*.md`: the Required invariant of each rule that touches your layer.
 - `sdlc-docs/knowledge/architecture/decisions/_index.md`, then Decision Outcome, Consequences and Confirmation of each ADR it lists for this feature.
@@ -36,7 +36,7 @@ For feature work, working code, committed, plus the updated spec file's artifact
 ## Evaluation criteria
 
 - Does the implementation match the spec's "in scope" exactly, without absorbing "out of scope" items?
-- Does it follow `build-code-skill`'s stack conventions?
+- Does it follow the stack conventions (`sdlc-docs/knowledge/development/stack-conventions.md`)?
 - Does it respect every currently-active rule under `sdlc-docs/knowledge/development/` and every accepted ADR for the feature?
 - Can you explain, live, why you built it this way and not another way?
 

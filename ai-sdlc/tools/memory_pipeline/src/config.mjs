@@ -49,5 +49,5 @@ export const SCALING = process.env.MEMORY_SCALING ?? "max";
 
 // Replay premise: Feature 2 spec v1.0 was baselined on 2026-11-12.
 export const REPLAY_AS_OF = PROJECT.replay?.asOf ?? "2026-11-12";
-export const REPLAY_NAMESPACE = PROJECT.replay?.namespace ?? "serviceforge:main:dev";
+export const REPLAY_NAMESPACE = PROJECT.replay?.namespace ?? "project:main:dev";
 export const REPLAY_FEATURES = PROJECT.replay?.features ?? [1, "all"];

@@ -11,7 +11,7 @@ from pipeline_tools import guard_shell, resolver  # noqa: E402
 class GuardFixTests(unittest.TestCase):
     def test_resolver_file_is_protected(self):
         self.assertTrue(guard_shell.is_protected("scripts/pipeline_tools/resolver.py"))
-        self.assertTrue(guard_shell.is_protected("ServiceForge/scripts/pipeline_tools/resolver.py"))
+        self.assertTrue(guard_shell.is_protected("AcmeApp/scripts/pipeline_tools/resolver.py"))
         self.assertFalse(guard_shell.is_protected("scripts/pipeline_tools/status.py"))
 
     def _root_with(self, protected):

@@ -1,10 +1,10 @@
 # Code mode
 
-Checked against: the plan task, the spec rows it covers, the accepted ADRs, the rules for the layer, `build-code-skill`.
+Checked against: the plan task, the spec rows it covers, the accepted ADRs, the rules for the layer, the stack conventions, `build-code-skill`.
 
 - The diff implements the task and nothing from out of scope.
 - It follows every accepted ADR; any deviation is a Blocker and is returned to the Architect.
-- It follows the rules (`api-error-contract`, `booking-conflicts`) and `build-code-skill` conventions.
+- It follows the rules (the files in `sdlc-docs/knowledge/development/`) and the stack conventions.
 - No existing contract changes unless the spec says so (Feature 1 endpoints, `Job` JSON).
 - Error handling, validation and "rejected requests change nothing" match the spec.
 - Shared state is guarded as the ADR requires; no raw collection is exposed.

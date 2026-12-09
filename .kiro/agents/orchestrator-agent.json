@@ -23,7 +23,9 @@
         "reviewer-agent",
         "tester-agent"
       ],
-      "trustedAgents": []
+      "trustedAgents": [
+        "reviewer-agent"
+      ]
     }
   },
   "permissions": {

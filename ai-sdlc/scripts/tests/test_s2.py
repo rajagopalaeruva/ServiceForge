@@ -61,7 +61,7 @@ class ExtraAdrDirsAreTemporaryTests(unittest.TestCase):
 class StateJsonGuardTests(unittest.TestCase):
     def test_state_json_is_protected_but_the_records_are_not(self):
         self.assertTrue(guard_shell.is_protected("sdlc-docs/state/workflows/feature-001/state.json"))
-        self.assertTrue(guard_shell.is_protected("ServiceForge/sdlc-docs/state/workflows/bug-004/state.json"))
+        self.assertTrue(guard_shell.is_protected("AcmeApp/sdlc-docs/state/workflows/bug-004/state.json"))
         self.assertFalse(guard_shell.is_protected("sdlc-docs/state/workflows/feature-001/spec.md"))
         self.assertFalse(guard_shell.is_protected("sdlc-docs/state/workflows/feature-001/state.md"))
 

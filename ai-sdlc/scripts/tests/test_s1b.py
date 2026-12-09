@@ -125,6 +125,8 @@ class Drift(KitCase):
     def setUp(self):
         super().setUp()
         self.root = Path(self.tmp)
+        (self.root / 'sdlc-docs/knowledge/development').mkdir(parents=True)  # S3b: the generator reads project values from here
+        shutil.copy(REPO / 'sdlc-docs/knowledge/development/project.yaml', self.root / 'sdlc-docs/knowledge/development/project.yaml')
         self.assertEqual(run("--kit", str(self.kit), "init", "--root", str(self.root))[0], 0)
     def check(self):
         return run("--kit", str(self.kit), "init", "--check", "--root", str(self.root))

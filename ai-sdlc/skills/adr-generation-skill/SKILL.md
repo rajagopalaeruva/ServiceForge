@@ -42,7 +42,7 @@ Feature decision logs `sdlc-docs/state/workflows/feature-NNN/decisions.md` remai
 2. It is hard or costly to reverse once code depends on it.
 3. It constrains later features (a pattern others must follow or a boundary they must respect).
 4. Several viable options exist with real trade-offs.
-5. It departs from, or interprets, `AGENTS.md`, `build-code-skill` or an active rule.
+5. It departs from, or interprets, `AGENTS.md`, the stack conventions or an active rule.
 
 Do **not** write an ADR for a choice the repo conventions already settle (constructor injection, `ResponseEntity<T>`, package-by-layer), for naming, or for anything with a single obvious answer. Too many ADRs hide the important ones.
 
@@ -83,7 +83,7 @@ Each ADR cites requirement IDs in its front matter (`drivers`) and its Context. 
 - [ ] Passes the significance test; no ADR for settled conventions.
 - [ ] Title states a decision; Context states a problem, not the solution.
 - [ ] At least two real options, each judged against named drivers, each with a real disadvantage.
-- [ ] Chosen option is consistent with `AGENTS.md`, `build-code-skill`, active rules and accepted ADRs.
+- [ ] Chosen option is consistent with `AGENTS.md`, the stack conventions, active rules and accepted ADRs.
 - [ ] Consequences include what the decision rules out.
 - [ ] Confirmation names concrete `AC-`/`EC-`/`NFR-` IDs or a review item.
 - [ ] Revisit trigger present.

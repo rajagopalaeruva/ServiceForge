@@ -73,9 +73,9 @@ IR2 = [
     (r"Remove-Item C:\Windows\Temp\..\Users\x", DENY, "IR-2"),
     # git-ignored build folders are exempt from IR-2 and allowed by IR-3
     ("Remove-Item -Recurse target", ALLOW, "IR-9"),
-    ("Remove-Item -Recurse backend/target", ALLOW, "IR-9"),
+    ("Remove-Item -Recurse app/target", ALLOW, "IR-9"),
     ("rm -rf node_modules", ALLOW, "IR-9"),
-    ("rm -rf frontend/dist", ALLOW, "IR-9"),
+    ("rm -rf web/dist", ALLOW, "IR-9"),
     ("Remove-Item -Recurse .angular", ALLOW, "IR-9"),
     ("Remove-Item -Recurse scripts/__pycache__", ALLOW, "IR-9"),
     # look-alikes: no delete at all
@@ -88,7 +88,7 @@ IR3 = [
     ("Remove-Item pipeline/bugs/bug-001-x.md", ASK, "IR-3"),
     ("Remove-Item $dir", ASK, "IR-3"),
     # delete under target/ is allowed (ADR Confirmation look-alike)
-    ("Remove-Item backend/target/classes", ALLOW, "IR-9"),
+    ("Remove-Item app/target/classes", ALLOW, "IR-9"),
     ("Remove-Item target/foo.txt", ALLOW, "IR-9"),
     # the 2026-11-17 incident: a helper named Rd resolved to the alias
     ("Rd x", ASK, "IR-3"),
@@ -424,7 +424,7 @@ class ProtectedPathTest(unittest.TestCase):
     ]
     ALLOW_PATHS = [
         "README.md",
-        "backend/src/main/java/com/serviceforge/Foo.java",
+        "app/src/main/java/com/example/Foo.java",
         "pipeline/features/feature-2-x.md",
         "scripts/pipeline_tools/status.py",
         "scripts/tests/test_guard_shell.py",

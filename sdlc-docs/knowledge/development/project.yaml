@@ -1,0 +1,5 @@
+# Project values the framework reads when it generates installed files (ai-sdlc/scripts/aisdlc.py init). S3b, ADR-012.
+# tester_write_paths: folders the tester-agent may write to besides sdlc-docs/state/workflows (generated into its permission rules).
+tester_write_paths:
+  - "backend/src/test"
+  - "frontend/src"

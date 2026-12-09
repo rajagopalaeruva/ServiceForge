@@ -22,7 +22,7 @@ Based on OWASP Top 10 and ASVS.
 - Angular: components render and delegate, subscriptions cleaned up (async pipe or takeUntil), typed models, no `any` without reason.
 - Tests: new behavior has tests that assert the status and body for each outcome, including rejections.
 - Maintainability: small functions, clear names, no dead code, no commented-out blocks, no duplicated logic.
-- Consistency: names, DTO shapes, endpoint paths, error messages and component structure read like the existing ServiceForge code. Compare with a neighbouring class or component, not with general taste.
+- Consistency: names, DTO shapes, endpoint paths, error messages and component structure read like the existing project code. Compare with a neighbouring class or component, not with general taste.
 
 ## Checklist C: team-specific
 
@@ -30,7 +30,7 @@ Read these files and check the diff against them:
 
 - `AGENTS.md`, "Coding conventions": package-by-layer (`model`, `data`, `service`, `controller`, `dto`); `ResponseEntity<T>` returns; 400 with `ApiError` for validation; 404 with `ApiError` for not-found; Angular HTTP calls only in `services/`; no database or external service without a decision in `sdlc-docs/state/workflows/`.
 - `sdlc-docs/knowledge/development/api-error-contract.md`: shared `ApiExceptionHandler`, no controller-local copies of 400 mapping, new 404 and 409 use their own exception types, messages free of internals.
-- `sdlc-docs/knowledge/development/booking-conflicts.md`: any change to scheduling or booking.
+- The domain rules in `sdlc-docs/knowledge/development/` (one file per rule): any change to the area a rule covers.
 - `ai-sdlc/config/security-baseline.md`: the team security invariants.
 - Any other file in `sdlc-docs/knowledge/development/`: list the folder each time and read the ones the diff touches. Check each rule against how the code is actually written, not against its intent or the commit message.
 - `sdlc-docs/knowledge/architecture/decisions/_index.md`: open the ADRs that touch the changed area and check the change does not contradict an accepted one.
@@ -38,9 +38,9 @@ Read these files and check the diff against them:
 ## Example findings
 
 ```
-| 1 | Blocker | backend/.../ReservationController.java:42 | Hard-coded token "sk-l****" in a request header constant. | Remove it, read from config, and rotate the token. |
-| 2 | Major | backend/.../ReservationController.java:57 | Catches IllegalStateException and returns 400 with its message, which can carry internals; violates api-error-contract.md. | Throw a dedicated 409 exception mapped in ApiExceptionHandler. |
-| 3 | Minor | frontend/src/app/stock/stock.component.ts:31 | Subscription not cleaned up. | Use the async pipe or takeUntil. |
+| 1 | Blocker | src/.../ReservationController.java:42 | Hard-coded token "sk-l****" in a request header constant. | Remove it, read from config, and rotate the token. |
+| 2 | Major | src/.../ReservationController.java:57 | Catches IllegalStateException and returns 400 with its message, which can carry internals; violates api-error-contract.md. | Throw a dedicated 409 exception mapped in ApiExceptionHandler. |
+| 3 | Minor | web/src/app/stock/stock.component.ts:31 | Subscription not cleaned up. | Use the async pipe or takeUntil. |
 ```
 
 Example AC row (Checklist D) that is a fake pass:

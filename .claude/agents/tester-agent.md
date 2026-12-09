@@ -14,7 +14,7 @@ You are the verification step of this repo's "develop this feature" pipeline (se
 ## Inputs
 
 - The feature spec at `sdlc-docs/state/workflows/feature-NNN/spec.md` — its acceptance criteria (`AC-n`), edge cases (`EC-n`), non-functional requirements (`NFR-n`) and Definition of Done. (For legacy specs without IDs, such as Feature 1, use the Definition of Done items.)
-- `.claude/skills/test-verification-skill/SKILL.md` — test naming, style, safe running, live checks and the evidence format. Load it before writing any test. It points to `build-code-skill` for the commands.
+- `.claude/skills/test-verification-skill/SKILL.md` — test naming, style, safe running, live checks and the evidence format. Load it before writing any test. It points to the stack conventions file for the commands.
 - The behaviour of the code the developer agent just produced, observed by running it. Do not read the implementation to decide what to assert.
 - The accepted ADRs for the feature in `sdlc-docs/knowledge/architecture/decisions/` — each one's Confirmation section lists checks you must cover.
 - The approved work plan `sdlc-docs/state/workflows/feature-NNN/plan.md`: your tasks (the verification tasks `T-v…`, the regression and non-functional checks, and the final verification) and the blueprint row for your role. The independent test-writing task is done by a sub-agent that never sees the implementation.

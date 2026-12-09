@@ -1,4 +1,4 @@
-﻿# Workflow: new feature. Derived from ServiceForge ai-sdlc/docs/phases.md (phases 1 to 7).
+# Workflow: new feature. Derived from ai-sdlc/docs/phases.md (phases 1 to 7).
 # 0.2.0 (ADR-015): phase on every stage; outputs declare kind (file, section, adr, product).
 id: feature
 version: 0.2.0
