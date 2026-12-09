@@ -1,0 +1,10 @@
+﻿# Old-root tokens (ADR-012 D4). Checked only when layout is v2. S1 seeds the pipeline/ folders; S2 and S3 extend this file.
+pipeline/features
+pipeline/plans
+pipeline/bugs
+pipeline/decisions
+pipeline/rules
+pipeline/memory
+pipeline/guardrails
+pipeline/validation
+pipeline/runs

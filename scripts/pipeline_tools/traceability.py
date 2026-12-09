@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from . import resolver
 from .common import read_lines, read_text, repo_root
 
 
@@ -19,10 +20,10 @@ def check_traceability(feature: int, strict: bool = False, waive: list[str] | No
         "waived": [], "message": None,
     }
 
-    specs = sorted((root / "pipeline" / "features").glob(f"feature-{feature}-*.md"))
+    specs = resolver.spec_files(root, feature)
     if not specs:
         return {**base, "passed": False,
-                "message": f"no spec file pipeline/features/feature-{feature}-*.md"}
+                "message": f"no spec file {resolver.spec_display(root, feature)}"}
     spec = specs[0]
 
     items = []

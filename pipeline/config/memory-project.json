@@ -1,0 +1,6 @@
+﻿{
+  "_comment": "Project data for the memory tool (ADR-012 Memory pointers). Paths are relative to the repo root. The memory folder comes from paths.json. S2 moves this file to sdlc-docs/memory/config/.",
+  "seedFile": "tools/memory_pipeline/data/replay-seed.json",
+  "sourcesFile": "tools/memory_pipeline/data/extract-sources.json",
+  "replay": { "asOf": "2026-11-12", "namespace": "serviceforge:main:dev", "features": [1, "all"] }
+}

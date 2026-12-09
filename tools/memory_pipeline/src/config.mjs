@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -6,12 +7,24 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 // memory_pipeline/src -> memory_pipeline -> tools -> repo root
 export const REPO_ROOT = path.resolve(here, "..", "..", "..");
 export const PIPELINE_DIR = path.resolve(here, "..");
+// Project data and the memory folder come from the resolver config (ADR-012, Memory pointers).
+// Defaults equal the pre-S1 values, so a missing config file changes nothing.
+function readJson(file) {
+  try { return JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "")); } catch { return {}; }
+}
+const PATHS = ["pipeline/config/paths.json", "ai-sdlc/config/paths.json"]
+  .map((p) => path.resolve(REPO_ROOT, p)).filter((p) => fs.existsSync(p)).map(readJson)[0] ?? {};
+const LAYOUT = process.env.PIPELINE_LAYOUT ?? PATHS.layout ?? "legacy";
+const MEMORY_REL = PATHS.layouts?.[LAYOUT]?.memory_dir ?? (LAYOUT === "v2" ? "sdlc-docs/memory" : "pipeline/memory");
+const PROJECT_FILES = ["pipeline/config/memory-project.json", "sdlc-docs/memory/config/memory-project.json"]
+  .map((p) => path.resolve(REPO_ROOT, p));
+const PROJECT = readJson(process.env.MEMORY_PROJECT_FILE ?? PROJECT_FILES.find((p) => fs.existsSync(p)) ?? "");
 // Store and state files stay in pipeline/memory (records, not code); see ADR-007.
-export const MEMORY_DIR = path.resolve(REPO_ROOT, "pipeline", "memory");
+export const MEMORY_DIR = path.resolve(REPO_ROOT, MEMORY_REL);
 export const DEFAULT_STORE_FILE = path.resolve(MEMORY_DIR, "memory_store.json");
-export const SEED_FILE = path.resolve(PIPELINE_DIR, "data", "replay-seed.json");
+export const SEED_FILE = path.resolve(REPO_ROOT, PROJECT.seedFile ?? "tools/memory_pipeline/data/replay-seed.json");
 // MEMORY_SOURCES_FILE and MEMORY_STATE_DIR exist so tests can run the hook without touching real files.
-export const EXTRACT_SOURCES_FILE = process.env.MEMORY_SOURCES_FILE ?? path.resolve(PIPELINE_DIR, "data", "extract-sources.json");
+export const EXTRACT_SOURCES_FILE = process.env.MEMORY_SOURCES_FILE ?? path.resolve(REPO_ROOT, PROJECT.sourcesFile ?? "tools/memory_pipeline/data/extract-sources.json");
 export const STATE_DIR = process.env.MEMORY_STATE_DIR ?? MEMORY_DIR;
 // Extracted records live apart from the hand-written replay seed, so the two never mix.
 export const EXTRACTED_STORE_FILE = path.join(STATE_DIR, "memory_store.extracted.json");
@@ -35,6 +48,6 @@ export const WEIGHTS = { relevance: 0.60, recency: 0.25, importance: 0.15 };
 export const SCALING = process.env.MEMORY_SCALING ?? "max";
 
 // Replay premise: Feature 2 spec v1.0 was baselined on 2026-11-12.
-export const REPLAY_AS_OF = "2026-11-12";
-export const REPLAY_NAMESPACE = "serviceforge:main:dev";
-export const REPLAY_FEATURES = [1, "all"];
+export const REPLAY_AS_OF = PROJECT.replay?.asOf ?? "2026-11-12";
+export const REPLAY_NAMESPACE = PROJECT.replay?.namespace ?? "serviceforge:main:dev";
+export const REPLAY_FEATURES = PROJECT.replay?.features ?? [1, "all"];

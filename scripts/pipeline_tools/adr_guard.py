@@ -9,6 +9,7 @@ import json
 import re
 from pathlib import Path
 
+from . import resolver
 from .common import adr_info, repo_root
 
 
@@ -19,9 +20,11 @@ def guard(raw: str, root: Path | None = None) -> str | None:
     root = root or repo_root()
     # JSON escapes backslashes as \\ ; normalise to forward slashes before matching a path.
     text = raw.replace("\\\\", "/").replace("\\/", "/")
-    for m in re.finditer(r'pipeline/decisions/adr/(ADR-\d+[^"/\s\\]*\.md)', text, re.I):
+    hits = [(rel, m) for rel in resolver.adr_dirs(root)
+            for m in re.finditer(re.escape(rel) + r'/(ADR-\d+[^"/\s\\]*\.md)', text, re.I)]
+    for rel, m in hits:
         name = m.group(1)
-        path = root / "pipeline" / "decisions" / "adr" / name
+        path = root / rel / name
         if not path.exists():
             continue
         info = adr_info(path)

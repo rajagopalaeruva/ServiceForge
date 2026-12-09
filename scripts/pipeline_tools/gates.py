@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from . import resolver
 from .common import adr_files, adr_info, no_adr_needed, read_lines, repo_root, status_word
 
 ROLES = ("Architect", "Planner", "Developer", "Tester")
@@ -19,9 +20,9 @@ def check_gate(role: str, feature: int, root: Path | None = None) -> dict[str, A
     passes: list[str] = []
     failures: list[str] = []
 
-    specs = sorted((root / "pipeline" / "features").glob(f"feature-{feature}-*.md"))
+    specs = resolver.spec_files(root, feature)
     if not specs:
-        failures.append(f"no spec file pipeline/features/feature-{feature}-*.md")
+        failures.append(f"no spec file {resolver.spec_display(root, feature)}")
         return _result(role, feature, passes, failures)
 
     spec = specs[0]
@@ -52,7 +53,7 @@ def check_gate(role: str, feature: int, root: Path | None = None) -> dict[str, A
                 passes.append(f"feature {feature} has no ADRs, recorded in the index as not needed")
             else:
                 failures.append(f"feature {feature} has no ADRs and no 'Features without ADRs' row "
-                                "in pipeline/decisions/adr/_index.md")
+                                f"in {resolver.product_index_rel(root)}")
         for adr in adrs:
             st = adr.status or ""
             if st.startswith("accepted"):
@@ -63,9 +64,9 @@ def check_gate(role: str, feature: int, root: Path | None = None) -> dict[str, A
                 failures.append(f"{adr.name} status is '{adr.status or ''}'; it must be accepted by a human")
 
     if kind in ("Developer", "Tester"):
-        plan = root / "pipeline" / "plans" / f"feature-{feature}-plan.md"
+        plan = resolver.plan_path(root, feature)
         if not plan.exists():
-            failures.append(f"no work plan pipeline/plans/feature-{feature}-plan.md")
+            failures.append(f"no work plan {resolver.plan_display(root, feature)}")
         else:
             ps = status_word(read_lines(plan))
             if ps in ("Approved", "In Progress", "Done"):

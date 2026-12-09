@@ -1,0 +1,34 @@
+﻿{
+  "_comment": "ADR-012 resolver config. layout: legacy (pipeline/ folders) or v2 (sdlc-docs/ and ai-sdlc/). Templates: {n} = number, {nnn} = number padded to 3. PIPELINE_LAYOUT overrides layout. Moves to ai-sdlc/config/ in S3.",
+  "layout": "legacy",
+  "layouts": {
+    "legacy": {
+      "spec": "pipeline/features/feature-{n}-*.md",
+      "plan": "pipeline/plans/feature-{n}-plan.md",
+      "bug": "pipeline/bugs/bug-{nnn}-*.md",
+      "product_adr_dir": "pipeline/decisions/adr",
+      "framework_adr_dir": "pipeline/decisions/adr",
+      "product_adr_index": "pipeline/decisions/adr/_index.md",
+      "run_summaries": "pipeline/runs/summaries",
+      "memory_dir": "pipeline/memory"
+    },
+    "v2": {
+      "spec": "sdlc-docs/state/workflows/feature-{nnn}/spec.md",
+      "plan": "sdlc-docs/state/workflows/feature-{nnn}/plan.md",
+      "bug": "sdlc-docs/state/workflows/bug-{nnn}/bug.md",
+      "product_adr_dir": "sdlc-docs/knowledge/architecture/decisions",
+      "framework_adr_dir": "ai-sdlc/docs/decisions",
+      "product_adr_index": "sdlc-docs/knowledge/architecture/decisions/_index.md",
+      "run_summaries": "sdlc-docs/state/runs/summaries",
+      "memory_dir": "sdlc-docs/memory"
+    }
+  },
+  "protected": [
+    "(^|/)\\.kiro/hooks(/|$)",
+    "(^|/)\\.github/hooks(/|$)",
+    "(^|/)\\.githooks(/|$)",
+    "(^|/)scripts/pipeline_tools/guard[^/]*$",
+    "^(AGENTS|CLAUDE)\\.md$",
+    "(^|/)\\.kiro/steering(/|$)"
+  ]
+}

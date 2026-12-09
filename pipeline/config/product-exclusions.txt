@@ -1,0 +1,7 @@
+﻿# Globs under ai-sdlc/ exempt from the product-token check. One reason per line (ADR-012 D4).
+ai-sdlc/docs/decisions/*      # framework ADRs name the product as history (for example ADR-007)
+ai-sdlc/docs/history/*        # history
+ai-sdlc/docs/evidence/*       # memory audit, store results, experiments: measured on the product replay data
+ai-sdlc/tools/memory_pipeline/test/*   # replay fixtures and sample namespaces
+ai-sdlc/tools/memory_pipeline/*-smoke.mjs   # sample namespaces
+ai-sdlc/tools/memory_pipeline/src/stores/qdrant-store.mjs   # hash salt serviceforge-memory: cannot change without changing every stored Qdrant id

@@ -13,6 +13,8 @@ import posixpath
 import re
 import tempfile
 from dataclasses import dataclass
+
+from . import resolver
 from pathlib import Path
 from typing import Iterable
 
@@ -45,9 +47,8 @@ WRAPPER_PATTERNS = [
     re.compile(r"""\b(?:iex|invoke-expression)\s+(["'])(.*?)\1""", re.I | re.S),
 ]
 CMD_C_BARE = re.compile(r"""cmd(?:\.exe)?\s+/c\s+([^"'\n].*)""", re.I)
-PROTECTED = [re.compile(p, re.I) for p in (
-    r"(^|/)\.kiro/hooks(/|$)", r"(^|/)\.github/hooks(/|$)", r"(^|/)\.githooks(/|$)", r"(^|/)scripts/pipeline_tools/guard[^/]*$",
-    r"^(AGENTS|CLAUDE)\.md$", r"(^|/)\.kiro/steering(/|$)")]
+# The list comes from the resolver config (ADR-012 stage protocol, step 6); the built-in default is the same list.
+PROTECTED = [re.compile(p, re.I) for p in resolver.protected_patterns()]
 
 
 def is_protected(path: str) -> bool:

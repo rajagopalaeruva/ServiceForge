@@ -6,6 +6,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import resolver
+
 # PowerShell compares strings without regard to case; the Python port must too.
 # Known status words are mapped to one canonical spelling so later `==` checks are safe.
 _CANON = {w.lower(): w for w in (
@@ -87,7 +89,7 @@ def status_word(lines: list[str]) -> str | None:
 
 def no_adr_needed(root: Path, feature: int) -> bool:
     """True if the ADR index has a 'Features without ADRs' row for this feature."""
-    index = root / "pipeline" / "decisions" / "adr" / "_index.md"
+    index = root / resolver.product_index_rel(root)
     return index.exists() and any(
         re.match(rf"^\|\s*{feature}\s*\|", ln) for ln in read_lines(index))
 
@@ -122,5 +124,5 @@ def adr_info(path: Path) -> AdrInfo | None:
 
 
 def adr_files(root: Path) -> list[Path]:
-    d = root / "pipeline" / "decisions" / "adr"
-    return sorted(d.glob("ADR-*.md")) if d.is_dir() else []
+    found = {p for rel in resolver.adr_dirs(root) if (root / rel).is_dir() for p in (root / rel).glob("ADR-*.md")}
+    return sorted(found)

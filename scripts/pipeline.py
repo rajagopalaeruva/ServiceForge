@@ -6,6 +6,7 @@
   python scripts/pipeline.py traceability  --feature N [--strict] [--waive AC-1,AC-2] [--json]
   python scripts/pipeline.py push          [--range RANGE] [--strict] [--json]
   python scripts/pipeline.py guard-adr     (hook helper, reads JSON on stdin)
+  python scripts/pipeline.py paths --check [--force] [--json]
 """
 import argparse
 import json
@@ -14,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from pipeline_tools import adr_guard, gates, guard_protected, guard_selftest, guard_shell, plan, push, run_summary, status, traceability  # noqa: E402
+from pipeline_tools import adr_guard, gates, guard_protected, guard_selftest, guard_shell, paths_check, plan, push, resolver, run_summary, status, traceability  # noqa: E402
 from pipeline_tools.common import repo_root, to_copilot  # noqa: E402
 
 
@@ -61,6 +62,9 @@ def main() -> int:
                    ("guard-protected", "Hook helper (ADR-008): ask before editing hook, guard or steering files")):
         add(_n, _h, feature=False, json_flag=False).add_argument("--format", choices=["kiro", "copilot"], default="kiro")
     add("guard-selftest", "Check that the ADR-008 guard runs and its hook files are enabled", feature=False)
+    pc = add("paths", "Check old-root paths and product names (ADR-012 D4)", feature=False)
+    pc.add_argument("--check", action="store_true", required=True)
+    pc.add_argument("--force", action="store_true", help="run the old-root check even when the layout is legacy")
     rs = add("run-summary", "Summarise an agent run from Kiro's session files (ADR-009)", feature=False)
     rs.add_argument("--session", default="latest", help="session id or 'latest'")
     rs.add_argument("--from", dest="start", default=None, help="ISO time, inclusive")
@@ -111,13 +115,17 @@ def main() -> int:
             folder = run_summary.find_session(a.session)
             r = run_summary.summarize(folder, start=a.start, end=a.end, force=a.force)
             if a.write and r["exit_code"] == 0:
-                path = run_summary.write_summary(r, a.label, repo_root() / "pipeline" / "runs" / "summaries")
+                path = run_summary.write_summary(r, a.label, resolver.summaries_dir(repo_root()))
                 sys.stderr.write(f"written: {path.name}\n")
         except run_summary.SummaryError as e:
             sys.stderr.write(f"run-summary: {e}\n")
             return 2
         emit(r, run_summary.format_text(r), a.json)
         return r["exit_code"]
+    if a.command == "paths":
+        r = paths_check.check_paths(force=a.force)
+        emit(r, paths_check.format_text(r), a.json)
+        return 0 if r["passed"] else 1
     if a.command == "guard-selftest":
         r = guard_selftest.run_selftest()
         emit(r, guard_selftest.format_text(r), a.json)

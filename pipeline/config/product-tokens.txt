@@ -1,0 +1,5 @@
+﻿# Product names that must not appear under ai-sdlc/ (case-insensitive). ADR-012 D4.
+backend/
+frontend/
+ServiceForge
+booking

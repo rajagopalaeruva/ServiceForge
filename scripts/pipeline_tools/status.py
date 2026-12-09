@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from . import resolver
 from .common import adr_files, adr_info, canon, no_adr_needed, read_lines, repo_root, status_word
 from .gates import check_gate
 
@@ -45,14 +46,14 @@ def task_summary(plan: Path) -> dict[str, Any] | None:
 def build_status(feature: int, root: Path | None = None) -> tuple[dict[str, Any], int]:
     """Return (result, exit_code). Exit 2 means bad input or an unrecognised status."""
     root = root or repo_root()
-    specs = sorted((root / "pipeline" / "features").glob(f"feature-{feature}-*.md"))
+    specs = resolver.spec_files(root, feature)
     if not specs:
         return ({
             "feature": feature, "slug": None, "spec_status": None,
             "phase": "1 Requirements (not started)", "owner": "BA agent",
             "waiting_on": "nobody", "gate": None, "tasks": None,
             "next_action": "BA agent writes the spec from the intent.",
-            "error": f"No spec file pipeline/features/feature-{feature}-*.md.",
+            "error": f"No spec file {resolver.spec_display(root, feature)}.",
         }, 2)
 
     spec = specs[0]
@@ -63,7 +64,7 @@ def build_status(feature: int, root: Path | None = None) -> tuple[dict[str, Any]
     proposed = [a for a in adrs if a.status == "proposed"]
     no_adr = no_adr_needed(root, feature)
 
-    plan = root / "pipeline" / "plans" / f"feature-{feature}-plan.md"
+    plan = resolver.plan_path(root, feature)
     plan = plan if plan.exists() else None
     plan_status = status_word(read_lines(plan)) if plan else None
 
@@ -100,7 +101,7 @@ def build_status(feature: int, root: Path | None = None) -> tuple[dict[str, Any]
                           "Resolve review questions, then the human accepts the ADRs."), 0
         if plan is None:
             return report("4 Work plan", "Architect agent (planner duty)", "nobody",
-                          "Write pipeline/plans/feature-N-plan.md from the template, then run python scripts/pipeline.py plan.",
+                          f"Write {resolver.plan_pattern(root)} from the template, then run python scripts/pipeline.py plan.",
                           "Planner"), 0
         if plan_status == "Draft":
             return report("4 Work plan", "Architect agent (planner duty)", "nobody",

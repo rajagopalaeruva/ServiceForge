@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from . import resolver
 from .common import adr_files, adr_info, canon, read_lines, repo_root
 
 
@@ -34,13 +35,13 @@ def check_plan(feature: int, root: Path | None = None) -> dict[str, Any]:
         return {"feature": feature, "passed": not unique, "problems": unique,
                 "plan": None, "tasks": None, "must_frs": None, "adrs": None, **extra}
 
-    specs = sorted((root / "pipeline" / "features").glob(f"feature-{feature}-*.md"))
-    plan_path = root / "pipeline" / "plans" / f"feature-{feature}-plan.md"
+    specs = resolver.spec_files(root, feature)
+    plan_path = resolver.plan_path(root, feature)
     if not specs:
         problems.append(f"no spec for feature {feature}")
         return result()
     if not plan_path.exists():
-        problems.append(f"no plan pipeline/plans/feature-{feature}-plan.md")
+        problems.append(f"no plan {resolver.plan_display(root, feature)}")
         return result()
 
     tasks: list[dict[str, str]] = []
