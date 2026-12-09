@@ -15,6 +15,7 @@ DEFAULT_PROTECTED = [
     r"(^|/)\.kiro/hooks(/|$)", r"(^|/)\.github/hooks(/|$)", r"(^|/)\.githooks(/|$)",
     r"(^|/)scripts/pipeline_tools/guard[^/]*$", r"^(AGENTS|CLAUDE)\.md$", r"(^|/)\.kiro/steering(/|$)",
     r"(^|/)(pipeline|ai-sdlc)/config/[^/]+$",  # the resolver config sets layout and ADR folders: editing it is a protected change
+    r"(^|/)scripts/pipeline_tools/resolver\.py$",  # holds DEFAULT_PROTECTED: editing it can shrink the guard
 ]
 LEGACY: dict[str, Any] = {
     "spec": "pipeline/features/feature-{n}-*.md",
@@ -56,11 +57,21 @@ def load(root: Path | None = None) -> dict[str, Any]:
     return {"layout": layout, "paths": layouts[layout], "protected": data.get("protected") or DEFAULT_PROTECTED}
 def layout(root: Path | None = None) -> str:
     return load(root)["layout"]
+def _is_regex(p: Any) -> bool:
+    """A config entry is used only if it is a non-empty string that compiles; others are ignored."""
+    import re
+    if not isinstance(p, str) or not p:
+        return False
+    try:
+        re.compile(p, re.I)
+    except re.error:
+        return False
+    return True
 def protected_patterns(root: Path | None = None) -> list[str]:
     """Built-in list plus any extra patterns from the config. A config can add protection, never remove it;
     an unreadable config leaves the built-in list (the guard must not fail to load)."""
     try:
-        extra = [p for p in load(root)["protected"] if p not in DEFAULT_PROTECTED]
+        extra = [p for p in load(root)["protected"] if p not in DEFAULT_PROTECTED and _is_regex(p)]
     except Exception:
         extra = []
     return DEFAULT_PROTECTED + extra
