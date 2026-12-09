@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: superseded
 date: 2026-12-09
 decision-makers:
 feature: all
@@ -196,3 +196,4 @@ Filled in by the Reviewer agent (design mode); the Architect writes each Resolut
 | 2026-12-09 | Owner decisions: DR-3, the `python` launcher is accepted as a departure from ADR-006 D6, with the Windows Store alias precondition recorded and a superseding ADR (D6 only) to follow; DR-17, ADR-010 is accepted first, then ADR-011 (ADR-010 already in Related). DR-3 and DR-17 marked Resolved (owner-approved); Q-G and Q-H answered. ADR-010 not edited; status and decision-makers unchanged. | Assistant, acting as Architect |
 | 2026-12-09 | Resolutions for DR-18 to DR-23. DR-18: Launcher note under D2 (`python` needs the alias fixed), contradiction with the Launcher paragraph removed. DR-19: superseding ADR (D6 only) per ADR-000, ADR-006 status line and index row only. DR-20: `.ps1` retirement recorded neutrally as a separate later owner decision under ADR-006 Q-1 (owner-approved). DR-21: wave plan fixed by the assistant. DR-22: this table repaired. DR-23: "fails none" aligned with the driver table. Status stays `proposed`. | Assistant, acting as Architect |
 | 2026-12-09 | Resolutions for DR-24 to DR-26 (owner approved). DR-24: immutability and supersession cited to `adr-generation-skill`, ADR-000 only for "supersedable". DR-25: ADR-006 stays `accepted`, the later ADR states "supersedes D6 of ADR-006", no new status. DR-26: alias precondition recorded as met on the owner's machine; the switch no longer described as waiting. Status stays `proposed`. | Assistant, acting as Architect |
+| 2026-12-09 | Marked superseded by ADR-012 (accepted the same day). Never accepted; no part of it binds. | Owner (Rajagopal Aeruva) |
