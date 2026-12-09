@@ -12,7 +12,7 @@ frontend/.angular/
 *.log
 .idea/
 
-# Personal Kiro steering (holds the owner's local notes-vault path); kept locally, not shared
+# Local Kiro steering (owner's working agreement); kept locally, not shared
 .kiro/steering/
 /tools/memory_pipeline/node_modules/
 __pycache__/

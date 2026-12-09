@@ -12,7 +12,7 @@ Checked 2026-11-19 on Kiro CLI, Windows. A temporary `Stop` hook ran a PowerShel
 Real payload (one line):
 
 ```json
-{"session_id":"sess_97763c19-0e35-41ee-9345-36d29aa7bbd1","hook_event_name":"Stop","cwd":"C:\\Users\\RajagopalAeruva\\RajaHome\\workspace\\AINativeEng\\codebase\\ServiceForge"}
+{"session_id":"sess_97763c19-0e35-41ee-9345-36d29aa7bbd1","hook_event_name":"Stop","cwd":"<workspace>\\ServiceForge"}
 ```
 
 ## Effect on the design (`memory-architecture.md`, section 6)
