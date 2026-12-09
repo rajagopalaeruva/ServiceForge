@@ -17,7 +17,8 @@ import { TASK_QUERY } from "./contract.mjs";
 
 const config = JSON.parse(fs.readFileSync(EXTRACT_SOURCES_FILE, "utf8"));
 const bugEntry = config.sources.find(s => s.kind === "bug-dir");
-const bugOnly = (entry = bugEntry) => ({ namespace: config.namespace, sources: [entry] });
+const bugOnly = (entry = { ...bugEntry, dir: BUG_DIR }) => ({ namespace: config.namespace, sources: [entry] });
+// Layout of the temporary repos below: flat files, as before S2. The real repo uses bug-NNN/bug.md folders.
 const BUG_DIR = "pipeline/bugs";
 
 const made = [];
@@ -26,11 +27,15 @@ after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true 
 const freshStore = () => new JsonStore(path.join(tmpDir("memtest-bug-"), "store.json"));
 const ids = r => r.items.map(i => i.id);
 
-/** A temporary repo holding a copy of pipeline/bugs (template included), at the same relative path. */
+/** A temporary repo with the real bug records written as flat files in BUG_DIR (template added when it exists). */
 function bugRepo() {
   const root = tmpDir("memtest-bugrepo-");
   fs.mkdirSync(path.join(root, BUG_DIR), { recursive: true });
-  for (const f of fs.readdirSync(path.join(REPO_ROOT, BUG_DIR))) fs.copyFileSync(path.join(REPO_ROOT, BUG_DIR, f), path.join(root, BUG_DIR, f));
+  const flat = { "bug-001": "bug-001-booking-overlap.md", "bug-002": "bug-002-job-time-range-validation.md",
+    "bug-003": "bug-003-validation-error-contract.md", "bug-004": "bug-004-non-scheduled-jobs-block-calendar.md" };
+  for (const [d, name] of Object.entries(flat)) fs.copyFileSync(path.join(REPO_ROOT, bugEntry.dir, d, "bug.md"), path.join(root, BUG_DIR, name));
+  const tpl = path.join(REPO_ROOT, "pipeline/bugs/_template.md");
+  if (fs.existsSync(tpl)) fs.copyFileSync(tpl, path.join(root, BUG_DIR, "_template.md"));
   return root;
 }
 const bugFile = (root, name) => path.join(root, BUG_DIR, name);
@@ -46,7 +51,7 @@ describe("bug extractor: real repo", () => {
 
   it("the config has a bug-dir entry and exactly four bug candidates come out, one per bug file", () => {
     assert.ok(bugEntry, "no bug-dir entry in extract-sources.json");
-    assert.equal(bugEntry.dir, BUG_DIR);
+    assert.equal(bugEntry.dir, "sdlc-docs/state/workflows");
     assert.deepEqual(bugs.map(c => c.id), ["mem-x-bug-001", "mem-x-bug-002", "mem-x-bug-003", "mem-x-bug-004"]);
     for (const c of bugs) {
       assert.equal(c.origin, "extract");
@@ -109,10 +114,10 @@ describe("bug extractor: real repo", () => {
 
   it("source_path points at the section the summary came from", () => {
     assert.deepEqual(bugs.map(c => c.source_path), [
-      "pipeline/bugs/bug-001-booking-overlap.md#expected-and-actual-behavior",
-      "pipeline/bugs/bug-002-job-time-range-validation.md#1-summary",
-      "pipeline/bugs/bug-003-validation-error-contract.md#1-summary",
-      "pipeline/bugs/bug-004-non-scheduled-jobs-block-calendar.md#1-summary"]);
+      "sdlc-docs/state/workflows/bug-001/bug.md#expected-and-actual-behavior",
+      "sdlc-docs/state/workflows/bug-002/bug.md#1-summary",
+      "sdlc-docs/state/workflows/bug-003/bug.md#1-summary",
+      "sdlc-docs/state/workflows/bug-004/bug.md#1-summary"]);
   });
 
   it("all candidates pass ingest against the real repo with zero discarded", async () => {
@@ -251,7 +256,7 @@ describe("bug extractor: changes in a temporary repo", () => {
 
   it("a config change (defaultDate) changes every bug hash, and sync reports them as changed", async () => {
     const { root, store, first } = await setup();
-    const second = extractAll(bugOnly({ ...bugEntry, defaultDate: "2026-11-13" }), { repoRoot: root });
+    const second = extractAll(bugOnly({ ...bugEntry, dir: BUG_DIR, defaultDate: "2026-11-13" }), { repoRoot: root });
     for (const c of second.candidates) assert.notEqual(c.source_hash, first.candidates.find(x => x.id === c.id).source_hash, c.id);
     const r = await sync(store, second.candidates, { repoRoot: root });
     assert.equal(r.changed.length, 4);

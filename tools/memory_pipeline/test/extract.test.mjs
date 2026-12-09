@@ -104,7 +104,10 @@ describe("extractor: real repo documents", () => {
   it("is deterministic and never edits a source file", () => {
     const files = [...new Set(config.sources.filter(s => s.path).map(s => s.path))].map(p => path.join(REPO_ROOT, p));
     const listed = dir => fs.readdirSync(path.join(REPO_ROOT, dir)).map(f => path.join(REPO_ROOT, dir, f));
-    const watched = [...files, ...listed("pipeline/decisions/adr"), ...listed("pipeline/bugs")];
+    const indexDirs = [...new Set(config.sources.filter(s => s.kind === "adr-index").map(s => path.posix.dirname(s.path)))];
+    const bugFiles = config.sources.filter(s => s.kind === "bug-dir").flatMap(s => fs.readdirSync(path.join(REPO_ROOT, s.dir), { withFileTypes: true })
+      .filter(e => e.isDirectory() && /^bug-\d+$/.test(e.name)).map(e => path.join(REPO_ROOT, s.dir, e.name, "bug.md")));
+    const watched = [...files, ...indexDirs.flatMap(d => listed(d)), ...bugFiles];
     const before = watched.map(sha);
     const again = extractAll(config, { repoRoot: REPO_ROOT });
     assert.deepEqual(again, result);
@@ -170,8 +173,8 @@ describe("sync: idempotent, changes only what changed", () => {
 });
 
 describe("sync: a changed or removed source section is detected (temporary copy of the repo files)", () => {
-  const rel = "pipeline/decisions/feature-1-decisions.md";
-  const rule = "pipeline/rules/booking-conflicts.md";
+  const rel = config.sources.find(s => s.kind === "decision-log" && s.feature === 1).path;
+  const rule = config.sources.find(s => s.kind === "rule" && /booking-conflicts/.test(s.path)).path;
   const cfg = { namespace: REPLAY_NAMESPACE, sources: config.sources.filter(s => s.path === rel || s.path === rule) };
   const bufferedId = "mem-x-f1-buffered-interval-detection";
   const exactId = "mem-x-f1-overlap-detection-compares-exact-start-times-not-intervals";
@@ -348,7 +351,7 @@ describe("extractor: status and date reading (F-3)", () => {
     assert.equal(earliestDate("no dates"), null);
   });
 
-  const rel = "pipeline/decisions/feature-1-decisions.md";
+  const rel = config.sources.find(s => s.kind === "decision-log" && s.feature === 1).path;
   const one = body => {
     const root = tmpDir("memtest-repo-");
     const dest = path.join(root, rel);
@@ -377,7 +380,7 @@ describe("extractor: status and date reading (F-3)", () => {
 });
 
 describe("extractor: source_hash covers the source entry settings and the extractor version (F-9)", () => {
-  const rel = "pipeline/decisions/feature-1-decisions.md";
+  const rel = config.sources.find(s => s.kind === "decision-log" && s.feature === 1).path;
   const root = () => {
     const r = tmpDir("memtest-repo-");
     copyInto(r, rel);

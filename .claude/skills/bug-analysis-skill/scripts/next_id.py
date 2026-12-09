@@ -11,9 +11,14 @@ import re
 import sys
 from pathlib import Path
 
+# (folders to scan, pattern for a file or folder name, label, path of the next record). Both the legacy and the
+# v2 layout are scanned, so numbers are never reused (ADR-012, ADR-015). The ADR path shown is the product folder;
+# framework ADRs (feature: all) stay in pipeline/decisions/adr until S3.
 KINDS = {
-    "bug": ("pipeline/bugs", r"^bug-(\d+)-", "BUG-{n}", "pipeline/bugs/bug-{n}-<slug>.md"),
-    "adr": ("pipeline/decisions/adr", r"^ADR-(\d+)-", "ADR-{n}", "pipeline/decisions/adr/ADR-{n}-<slug>.md"),
+    "bug": (("pipeline/bugs", "sdlc-docs/state/workflows"), r"^bug-(\d+)(?:-|\.md$|$)", "BUG-{n}",
+            "sdlc-docs/state/workflows/bug-{n}/bug.md"),
+    "adr": (("pipeline/decisions/adr", "sdlc-docs/knowledge/architecture/decisions"), r"^ADR-(\d+)-", "ADR-{n}",
+            "sdlc-docs/knowledge/architecture/decisions/ADR-{n}-<slug>.md"),
 }
 
 
@@ -33,9 +38,9 @@ def main(argv):
     if root is None:
         print("cannot find the repo root (no pipeline/ folder)")
         return 2
-    folder, pattern, label, path = KINDS[args[0]]
-    nums = [int(m.group(1)) for f in (root / folder).glob("*.md")
-            if (m := re.match(pattern, f.name))]
+    folders, pattern, label, path = KINDS[args[0]]
+    nums = [int(m.group(1)) for folder in folders if (root / folder).is_dir() for f in (root / folder).iterdir()
+            if (m := re.match(pattern, f.name)) and (f.is_dir() or f.suffix == ".md")]
     nxt = f"{(max(nums) if nums else -1) + 1:03d}"
     result = {"kind": args[0], "highest": max(nums) if nums else None,
               "next_id": label.format(n=nxt), "path": path.format(n=nxt)}

@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "id": "bug-002",
+  "type": "bug",
+  "number": 2,
+  "slug": "job-time-range-validation",
+  "workflow": {
+    "id": "bug",
+    "version": "0.2.0"
+  },
+  "status": "done",
+  "created": "2026-11-12T07:22:59Z",
+  "updated": "2026-12-08T13:56:39Z",
+  "current_stage": null,
+  "stages": [
+    {
+      "id": "triage",
+      "phase": "investigation",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "migrated"
+      },
+      "artifacts": [
+        {
+          "path": "sdlc-docs/state/workflows/bug-002/bug.md"
+        }
+      ],
+      "note": "",
+      "completed": "2026-12-08T13:56:39Z"
+    },
+    {
+      "id": "reproduce",
+      "phase": "investigation",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [
+        {
+          "path": "sdlc-docs/state/workflows/bug-002/bug.md"
+        }
+      ],
+      "note": "",
+      "completed": "2026-12-08T13:56:39Z"
+    },
+    {
+      "id": "fix-proposal",
+      "phase": "investigation",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "migrated"
+      },
+      "artifacts": [
+        {
+          "path": "sdlc-docs/state/workflows/bug-002/bug.md"
+        }
+      ],
+      "note": "",
+      "completed": "2026-12-08T13:56:39Z"
+    },
+    {
+      "id": "regression-test",
+      "phase": "development",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [
+        {
+          "path": "sdlc-docs/state/workflows/bug-002/bug.md"
+        }
+      ],
+      "note": "",
+      "completed": "2026-12-08T13:56:39Z"
+    },
+    {
+      "id": "implement",
+      "phase": "development",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [
+        {
+          "path": "sdlc-docs/state/workflows/bug-002/bug.md"
+        }
+      ],
+      "note": "",
+      "completed": "2026-12-08T13:56:39Z"
+    },
+    {
+      "id": "verify",
+      "phase": "validation",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "migrated"
+      },
+      "artifacts": [
+        {
+          "path": "sdlc-docs/state/workflows/bug-002/bug.md"
+        }
+      ],
+      "note": "",
+      "completed": "2026-12-08T13:56:39Z"
+    }
+  ],
+  "checkpoint": null,
+  "migrated_from": {
+    "paths": [
+      "pipeline/bugs/bug-002-job-time-range-validation.md"
+    ],
+    "commit": "eb9dafb",
+    "note": "S2 import (ADR-015 D-7)"
+  },
+  "title": "BUG-002 — Job accepted with end time at or before start time"
+}

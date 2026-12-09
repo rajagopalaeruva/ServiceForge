@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "id": "bug-003",
+  "type": "bug",
+  "number": 3,
+  "slug": "validation-error-contract",
+  "workflow": {
+    "id": "bug",
+    "version": "0.2.0"
+  },
+  "status": "done",
+  "created": "2026-11-12T07:22:59Z",
+  "updated": "2026-11-17T05:28:54Z",
+  "current_stage": null,
+  "stages": [
+    {
+      "id": "triage",
+      "phase": "investigation",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "migrated"
+      },
+      "artifacts": [
+        {
+          "path": "sdlc-docs/state/workflows/bug-003/bug.md"
+        }
+      ],
+      "note": "",
+      "completed": "2026-11-17T05:28:54Z"
+    },
+    {
+      "id": "reproduce",
+      "phase": "investigation",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [
+        {
+          "path": "sdlc-docs/state/workflows/bug-003/bug.md"
+        }
+      ],
+      "note": "",
+      "completed": "2026-11-17T05:28:54Z"
+    },
+    {
+      "id": "fix-proposal",
+      "phase": "investigation",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "migrated"
+      },
+      "artifacts": [
+        {
+          "path": "sdlc-docs/state/workflows/bug-003/bug.md"
+        }
+      ],
+      "note": "",
+      "completed": "2026-11-17T05:28:54Z"
+    },
+    {
+      "id": "regression-test",
+      "phase": "development",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [
+        {
+          "path": "sdlc-docs/state/workflows/bug-003/bug.md"
+        }
+      ],
+      "note": "",
+      "completed": "2026-11-17T05:28:54Z"
+    },
+    {
+      "id": "implement",
+      "phase": "development",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [
+        {
+          "path": "sdlc-docs/state/workflows/bug-003/bug.md"
+        }
+      ],
+      "note": "",
+      "completed": "2026-11-17T05:28:54Z"
+    },
+    {
+      "id": "verify",
+      "phase": "validation",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "migrated"
+      },
+      "artifacts": [
+        {
+          "path": "sdlc-docs/state/workflows/bug-003/bug.md"
+        }
+      ],
+      "note": "",
+      "completed": "2026-11-17T05:28:54Z"
+    }
+  ],
+  "checkpoint": null,
+  "migrated_from": {
+    "paths": [
+      "pipeline/bugs/bug-003-validation-error-contract.md"
+    ],
+    "commit": "eb9dafb",
+    "note": "S2 import (ADR-015 D-7)"
+  },
+  "title": "BUG-003 — Validation failures return Spring's default 400 body, not `ApiError`"
+}

@@ -16,6 +16,7 @@ DEFAULT_PROTECTED = [
     r"(^|/)scripts/pipeline_tools/guard[^/]*$", r"^(AGENTS|CLAUDE)\.md$", r"(^|/)\.kiro/steering(/|$)",
     r"(^|/)(pipeline|ai-sdlc)/config/[^/]+$",  # the resolver config sets layout and ADR folders: editing it is a protected change
     r"(^|/)scripts/pipeline_tools/resolver\.py$",  # holds DEFAULT_PROTECTED: editing it can shrink the guard
+    r"(^|/)sdlc-docs/state/workflows/[^/]+/state\.json$",  # ADR-015: only the state command writes it
 ]
 LEGACY: dict[str, Any] = {
     "spec": "pipeline/features/feature-{n}-*.md",
@@ -54,7 +55,9 @@ def load(root: Path | None = None) -> dict[str, Any]:
         layouts.setdefault(name, {}).update(values)
     if layout not in layouts:
         raise ValueError(f"unknown layout {layout!r}; choose from {', '.join(sorted(layouts))}")
-    return {"layout": layout, "paths": layouts[layout], "protected": data.get("protected") or DEFAULT_PROTECTED}
+    extra = [p for p in (data.get("extra_adr_dirs") or []) if isinstance(p, str) and p]
+    return {"layout": layout, "paths": layouts[layout], "protected": data.get("protected") or DEFAULT_PROTECTED,
+            "extra_adr_dirs": extra}
 def layout(root: Path | None = None) -> str:
     return load(root)["layout"]
 def _is_regex(p: Any) -> bool:
@@ -97,8 +100,9 @@ def bug_files(root: Path, n: int) -> list[Path]:
     return sorted(root.glob(rel)) if any(c in rel for c in "*?[") else ([root / rel] if (root / rel).is_file() else [])
 def adr_dirs(root: Path | None = None) -> list[str]:
     """Relative ADR folders to search, product first, without duplicates."""
-    p = load(root)["paths"]
-    return list(dict.fromkeys([p["product_adr_dir"], p["framework_adr_dir"]]))
+    cfg = load(root)
+    p = cfg["paths"]
+    return list(dict.fromkeys([p["product_adr_dir"], p["framework_adr_dir"], *cfg["extra_adr_dirs"]]))
 def product_index_rel(root: Path | None = None) -> str:
     return _p(root, "product_adr_index")
 def summaries_dir(root: Path) -> Path:

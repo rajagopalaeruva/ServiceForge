@@ -1,0 +1,159 @@
+{
+  "schema_version": 1,
+  "id": "feature-002",
+  "type": "feature",
+  "number": 2,
+  "slug": "parts-reservation",
+  "workflow": {
+    "id": "feature",
+    "version": "0.2.0"
+  },
+  "status": "done",
+  "created": "2026-11-11T14:16:14Z",
+  "updated": "2026-11-17T14:52:18Z",
+  "current_stage": null,
+  "stages": [
+    {
+      "id": "requirements",
+      "phase": "planning",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "migrated"
+      },
+      "artifacts": [
+        {
+          "path": "sdlc-docs/state/workflows/feature-002/spec.md"
+        }
+      ],
+      "note": "",
+      "completed": "2026-11-17T14:52:18Z"
+    },
+    {
+      "id": "adr",
+      "phase": "design",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [
+        {
+          "path": "sdlc-docs/knowledge/architecture/decisions/ADR-001-serialise-stock-changes-with-one-lock.md"
+        },
+        {
+          "path": "sdlc-docs/knowledge/architecture/decisions/ADR-002-validate-everything-then-apply.md"
+        },
+        {
+          "path": "sdlc-docs/knowledge/architecture/decisions/ADR-003-store-reservations-separately-from-jobs.md"
+        },
+        {
+          "path": "sdlc-docs/knowledge/architecture/decisions/ADR-004-map-errors-to-apierror-in-one-place.md"
+        },
+        {
+          "path": "sdlc-docs/knowledge/architecture/decisions/ADR-005-parse-quantity-strictly-on-the-reservation-request-only.md"
+        }
+      ],
+      "note": "",
+      "completed": "2026-11-17T05:19:23Z"
+    },
+    {
+      "id": "design-review",
+      "phase": "design",
+      "status": "skipped",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "migrated"
+      },
+      "artifacts": [],
+      "note": "ADR-001 to ADR-005 were accepted before design review existed (ADR index)"
+    },
+    {
+      "id": "plan",
+      "phase": "planning",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "migrated"
+      },
+      "artifacts": [
+        {
+          "path": "sdlc-docs/state/workflows/feature-002/plan.md"
+        }
+      ],
+      "note": "",
+      "completed": "2026-11-17T14:52:18Z"
+    },
+    {
+      "id": "build",
+      "phase": "development",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [
+        {
+          "path": "sdlc-docs/state/workflows/feature-002/plan.md"
+        }
+      ],
+      "note": "",
+      "completed": "2026-11-17T14:52:18Z"
+    },
+    {
+      "id": "test",
+      "phase": "testing",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "migrated"
+      },
+      "artifacts": [
+        {
+          "path": "sdlc-docs/state/workflows/feature-002/plan.md"
+        }
+      ],
+      "note": "",
+      "completed": "2026-11-17T14:52:18Z"
+    },
+    {
+      "id": "review",
+      "phase": "review",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "migrated"
+      },
+      "artifacts": [
+        {
+          "path": "sdlc-docs/state/workflows/feature-002/plan.md"
+        }
+      ],
+      "note": "",
+      "completed": "2026-11-17T14:52:18Z"
+    }
+  ],
+  "checkpoint": null,
+  "migrated_from": {
+    "paths": [
+      "pipeline/decisions/adr/ADR-001-serialise-stock-changes-with-one-lock.md",
+      "pipeline/decisions/adr/ADR-002-validate-everything-then-apply.md",
+      "pipeline/decisions/adr/ADR-003-store-reservations-separately-from-jobs.md",
+      "pipeline/decisions/adr/ADR-004-map-errors-to-apierror-in-one-place.md",
+      "pipeline/decisions/adr/ADR-005-parse-quantity-strictly-on-the-reservation-request-only.md",
+      "pipeline/decisions/feature-2-decisions.md",
+      "pipeline/features/feature-2-parts-reservation.md",
+      "pipeline/plans/feature-2-plan.md"
+    ],
+    "commit": "eb9dafb",
+    "note": "S2 import (ADR-015 D-7)"
+  },
+  "title": "Feature 2 — Parts Availability and Reservation"
+}

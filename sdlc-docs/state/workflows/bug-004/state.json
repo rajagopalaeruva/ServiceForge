@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "id": "bug-004",
+  "type": "bug",
+  "number": 4,
+  "slug": "non-scheduled-jobs-block-calendar",
+  "workflow": {
+    "id": "bug",
+    "version": "0.2.0"
+  },
+  "status": "deferred",
+  "created": "2026-11-12T07:22:59Z",
+  "updated": "2026-12-08T14:05:05Z",
+  "current_stage": "reproduce",
+  "stages": [
+    {
+      "id": "triage",
+      "phase": "investigation",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "migrated"
+      },
+      "artifacts": [
+        {
+          "path": "sdlc-docs/state/workflows/bug-004/bug.md"
+        }
+      ],
+      "note": "",
+      "completed": "2026-12-08T14:05:05Z"
+    },
+    {
+      "id": "reproduce",
+      "phase": "investigation",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [],
+      "note": ""
+    },
+    {
+      "id": "fix-proposal",
+      "phase": "investigation",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "pending"
+      },
+      "artifacts": [],
+      "note": ""
+    },
+    {
+      "id": "regression-test",
+      "phase": "development",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [],
+      "note": ""
+    },
+    {
+      "id": "implement",
+      "phase": "development",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [],
+      "note": ""
+    },
+    {
+      "id": "verify",
+      "phase": "validation",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "pending"
+      },
+      "artifacts": [],
+      "note": ""
+    }
+  ],
+  "checkpoint": null,
+  "migrated_from": {
+    "paths": [
+      "pipeline/bugs/bug-004-non-scheduled-jobs-block-calendar.md"
+    ],
+    "commit": "eb9dafb",
+    "note": "S2 import (ADR-015 D-7)"
+  },
+  "title": "BUG-004 — Completed and cancelled jobs still block a technician's calendar"
+}

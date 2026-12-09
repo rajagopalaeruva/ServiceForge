@@ -1,6 +1,7 @@
 """Port of the retired scripts/pipeline-status script (tag pre-S0). Read-only: reports phase, owner, gate and task progress."""
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import Any
@@ -43,6 +44,14 @@ def task_summary(plan: Path) -> dict[str, Any] | None:
     }
 
 
+def _state_slug(spec: Path) -> str | None:
+    """Slug from the workflow folder's state.json (ADR-015); None when there is no readable one."""
+    try:
+        return json.loads((spec.parent / "state.json").read_text(encoding="utf-8")).get("slug") or None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
 def build_status(feature: int, root: Path | None = None) -> tuple[dict[str, Any], int]:
     """Return (result, exit_code). Exit 2 means bad input or an unrecognised status."""
     root = root or repo_root()
@@ -57,7 +66,7 @@ def build_status(feature: int, root: Path | None = None) -> tuple[dict[str, Any]
         }, 2)
 
     spec = specs[0]
-    slug = re.sub(rf"^feature-{feature}-", "", spec.stem)
+    slug = _state_slug(spec) or re.sub(rf"^feature-{feature}-", "", spec.stem)
     spec_status = status_word(read_lines(spec))
 
     adrs = [a for a in (adr_info(p) for p in adr_files(root)) if a and a.feature == str(feature)]

@@ -1,6 +1,8 @@
 ﻿{
   "_comment": "ADR-012 resolver config. layout: legacy (pipeline/ folders) or v2 (sdlc-docs/ and ai-sdlc/). Templates: {n} = number, {nnn} = number padded to 3. PIPELINE_LAYOUT overrides layout. Moves to ai-sdlc/config/ in S3.",
-  "layout": "legacy",
+  "layout": "v2",
+  "extra_adr_dirs": ["pipeline/decisions/adr"],
+  "_extra_adr_dirs_note": "Framework ADRs stay in pipeline/decisions/adr until S3 (ADR-012); guards and gates search it as well. Remove this key in S3.",
   "layouts": {
     "legacy": {
       "spec": "pipeline/features/feature-{n}-*.md",

@@ -183,6 +183,7 @@ function fromRule(src, ctx) {
 }
 
 const BUG_FILE = /^bug-(\d+)-.*\.md$/;
+const BUG_DIRNAME = /^bug-(\d+)$/;
 
 /** Rows of the `| **Field** | Value |` table, by field name. */
 function metaTable(text) {
@@ -224,11 +225,19 @@ function fromBugDir(src, ctx) {
   const out = [], skipped = [];
   const dirFull = path.resolve(ctx.repoRoot, src.dir);
   if (!fs.existsSync(dirFull)) return { out, skipped: [{ source: src.dir, reason: "bug directory not found" }] };
-  const files = fs.readdirSync(dirFull).filter(f => BUG_FILE.test(f)).sort();
-  for (const file of files) {
-    const rel = `${src.dir}/${file}`;
+  // A record is a flat file `bug-NNN-slug.md` or a workflow folder `bug-NNN/bug.md` (ADR-015); the number comes from the name.
+  const entries = fs.readdirSync(dirFull, { withFileTypes: true }).map(e =>
+    e.isDirectory() && BUG_DIRNAME.test(e.name) && fs.existsSync(path.join(dirFull, e.name, "bug.md"))
+      ? { rel: `${src.dir}/${e.name}/bug.md`, num: BUG_DIRNAME.exec(e.name)[1] }
+      : e.isFile() && BUG_FILE.test(e.name) ? { rel: `${src.dir}/${e.name}`, num: BUG_FILE.exec(e.name)[1] } : null)
+    .filter(Boolean).sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
+  for (const e of fs.readdirSync(dirFull, { withFileTypes: true })) {
+    if (e.isDirectory() && BUG_DIRNAME.test(e.name) && !fs.existsSync(path.join(dirFull, e.name, "bug.md"))) {
+      skipped.push({ source: `${src.dir}/${e.name}`, reason: "no bug.md in the workflow folder" });
+    }
+  }
+  for (const { rel, num } of entries) {
     const text = read(ctx.repoRoot, rel);
-    const num = BUG_FILE.exec(file)[1];
     const titleM = /^# BUG-(\d+)\s*(?:[-\u2013\u2014]\s*)?(.*)$/m.exec(text);
     if (!titleM || Number(titleM[1]) !== Number(num) || !titleM[2].trim()) { skipped.push({ source: rel, reason: "no '# BUG-N - title' line that matches the file name" }); continue; }
     const title = titleM[2].trim();

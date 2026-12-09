@@ -27,7 +27,7 @@ class GuardSelftest(unittest.TestCase):
     def test_passes_on_this_repo(self):
         r = guard_selftest.run_selftest()
         self.assertTrue(r["passed"], guard_selftest.format_text(r))
-        self.assertEqual(len(r["checks"]), 9)
+        self.assertEqual(len(r["checks"]), 10)
 
     def test_fails_when_a_hook_is_disabled(self):
         with tempfile.TemporaryDirectory() as tmp:

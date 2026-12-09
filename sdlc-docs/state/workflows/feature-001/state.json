@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "id": "feature-001",
+  "type": "feature",
+  "number": 1,
+  "slug": "technician-availability",
+  "workflow": {
+    "id": "feature",
+    "version": "0.2.0"
+  },
+  "status": "done",
+  "created": "2026-11-10T14:51:40Z",
+  "updated": "2026-12-08T14:05:05Z",
+  "current_stage": null,
+  "stages": [
+    {
+      "id": "requirements",
+      "phase": "planning",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "migrated"
+      },
+      "artifacts": [
+        {
+          "path": "sdlc-docs/state/workflows/feature-001/spec.md"
+        }
+      ],
+      "note": "",
+      "completed": "2026-12-08T13:56:39Z"
+    },
+    {
+      "id": "adr",
+      "phase": "design",
+      "status": "skipped",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [],
+      "note": "pre-baked reference; no pipeline records of this stage exist"
+    },
+    {
+      "id": "design-review",
+      "phase": "design",
+      "status": "skipped",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "migrated"
+      },
+      "artifacts": [],
+      "note": "pre-baked reference; no pipeline records of this stage exist"
+    },
+    {
+      "id": "plan",
+      "phase": "planning",
+      "status": "skipped",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "migrated"
+      },
+      "artifacts": [],
+      "note": "pre-baked reference; no pipeline records of this stage exist"
+    },
+    {
+      "id": "build",
+      "phase": "development",
+      "status": "skipped",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [],
+      "note": "pre-baked reference; no pipeline records of this stage exist"
+    },
+    {
+      "id": "test",
+      "phase": "testing",
+      "status": "skipped",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "migrated"
+      },
+      "artifacts": [],
+      "note": "pre-baked reference; no pipeline records of this stage exist"
+    },
+    {
+      "id": "review",
+      "phase": "review",
+      "status": "skipped",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "migrated"
+      },
+      "artifacts": [],
+      "note": "pre-baked reference; no pipeline records of this stage exist"
+    }
+  ],
+  "checkpoint": null,
+  "migrated_from": {
+    "paths": [
+      "pipeline/decisions/feature-1-decisions.md",
+      "pipeline/features/feature-1-technician-availability.md"
+    ],
+    "commit": "eb9dafb",
+    "note": "S2 import (ADR-015 D-7)"
+  },
+  "title": "Feature 1 — Technician Availability Calendar"
+}
