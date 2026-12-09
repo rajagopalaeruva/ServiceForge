@@ -27,6 +27,7 @@ Every command except `guard-adr` also takes `--json`. A failing hook lets comman
 |---|---|
 | The orchestration pipeline (tool-agnostic, read this first) | `ai-sdlc/docs/orchestration.md` |
 | Phase table (owners, reviewers, gates, human approvals) | `ai-sdlc/docs/phases.md` |
+| Stage guides (how each stage is carried out, shared rules, examples) | `ai-sdlc/stages/` (index: `README.md`) |
 | Agent definitions (source) | `ai-sdlc/agents/*.md`; installed to `.claude/agents/` and `.kiro/agents/` by `init` |
 | Skills (reusable how-to knowledge) | `ai-sdlc/skills/*/SKILL.md`; installed to `.claude/skills/` and `.kiro/skills/` |
 | Templates (plan, bug record, ADR) | `ai-sdlc/templates/` |

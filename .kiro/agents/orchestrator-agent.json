@@ -14,7 +14,9 @@
   "allowedTools": [
     "read"
   ],
-  "resources": [],
+  "resources": [
+    "file://ai-sdlc/stages/common/*.md"
+  ],
   "toolsSettings": {
     "use_subagent": {
       "availableAgents": [

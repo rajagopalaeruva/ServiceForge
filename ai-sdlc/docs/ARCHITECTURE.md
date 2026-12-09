@@ -76,3 +76,7 @@ Decisions taken in chat with the owner the same day and carried into ADR-011: th
 ## 6. Keeping this file current
 
 ADR numbers after ADR-011 in the wave table of ADR-011 are non-binding reservations. When a wave starts, its ADR takes the next free number then, and the Architect updates ADR-011's table and this file. Exceptions to "nothing moves" are declared in ADR-011 (skill rename in wave 4, memory pipeline replacement in waves 1 to 3).
+
+<!-- s4a -->
+## Stage guides (KADR-001)
+`ai-sdlc/stages/` holds the step-by-step guides for workflow stages, derived from the owner's lifecycle template. Workflow definitions reference them with `guides:`; `aisdlc.py stages --check` verifies them. Mapping to the original template: `ai-sdlc/docs/evidence/template-mapping.md`.

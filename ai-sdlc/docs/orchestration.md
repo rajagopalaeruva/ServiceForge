@@ -194,3 +194,7 @@ The role files are `.claude/agents/`: `orchestrator-agent`, `ba-agent`, `archite
 - **Anyone without an agent tool:** the role files are readable specs. Do the phases yourself, in order, and run `python ai-sdlc/scripts/pipeline.py status --feature N` to see where you are.
 
 For bug fixes, use .claude/agents/bug-agent.md (or .github/prompts/bug-agent.prompt.md) for intake, analysis and the fix proposal, then the Tester, Developer and Tester role files in the order specified by the bug-fix route above, including the Tester step before implementation. This document is authoritative for ordering and checkpoints in every tool.
+
+<!-- s4a -->
+## Stage guides and conditional stages (KADR-001)
+The orchestrator loads the shared rules in `ai-sdlc/stages/common/` and reads a stage's guide when the stage starts. A conditional stage (`conditional: true`, with `criteria`) is evaluated with the human and either runs or is skipped with a recorded reason. Depth (minimal, standard, comprehensive), question files, the two-option human gate and honest metrics are defined in `ai-sdlc/stages/common/`. Review and test stay in the checker agents.

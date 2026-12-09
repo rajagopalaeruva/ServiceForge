@@ -1,7 +1,8 @@
 # Workflow: new feature. Derived from ai-sdlc/docs/phases.md (phases 1 to 7).
 # 0.2.0 (ADR-015): phase on every stage; outputs declare kind (file, section, adr, product).
+# 0.3.0 (KADR-001): stage guides (`guides:`), conditional stages (`conditional`, `criteria`), stages user-stories and workflow-planning.
 id: feature
-version: 0.2.0
+version: 0.3.0
 status: active
 description: "New feature from intent to merged, tested change."
 stages:
@@ -11,16 +12,46 @@ stages:
     checker: reviewer-agent
     gate: "Intent given"
     approval: true
+    guides:
+      - planning/requirements-analysis.md
     outputs:
       - id: spec
         kind: file
         file: spec.md
+  - id: user-stories
+    phase: planning
+    maker: ba-agent
+    checker: reviewer-agent
+    gate: "requirements stage done"
+    approval: false
+    conditional: true
+    criteria: "Execute for new or changed user-facing functionality, several user types, or complex business requirements. Skip for an internal refactor, an isolated bug fix, or an infrastructure or documentation change. When borderline, execute."
+    guides:
+      - planning/user-stories.md
+    outputs:
+      - id: stories
+        kind: file
+        file: planning/stories.md
+  - id: workflow-planning
+    phase: planning
+    maker: architect-agent
+    checker: reviewer-agent
+    gate: "requirements stage done"
+    approval: true
+    guides:
+      - planning/workflow-planning.md
+    outputs:
+      - id: workflow-plan
+        kind: file
+        file: planning/workflow-plan.md
   - id: adr
     phase: design
     maker: architect-agent
     checker: reviewer-agent
     gate: "gate --role Architect"
     approval: false
+    guides:
+      - design/solution-design.md
     outputs:
       - id: adr
         kind: adr
@@ -40,6 +71,8 @@ stages:
     checker: reviewer-agent
     gate: "gate --role Planner"
     approval: true
+    guides:
+      - design/technical-design.md
     outputs:
       - id: plan
         kind: file
@@ -54,6 +87,8 @@ stages:
     checker: reviewer-agent
     gate: "gate --role Developer"
     approval: false
+    guides:
+      - development/code-generation.md
     outputs:
       - id: code
         kind: product
@@ -63,6 +98,8 @@ stages:
     checker: null
     gate: "gate --role Tester"
     approval: true
+    guides:
+      - testing/build-and-test.md
     outputs:
       - id: tests
         kind: product

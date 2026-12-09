@@ -49,6 +49,10 @@ def run_all(s, defn, who="Owner"):
 def migrated(typ, n, statuses, wf="done", note="pre-baked", cur_cp=None):
     """Fixture for a D-7 row: statuses maps stage id to (status, approval-state)."""
     s, defn = S.new_state(KIT, typ, n, "old", at=T0)
+    if typ == "feature":  # migrated features keep workflow 0.2.0 (KADR-001 added stages in 0.3.0)
+        defn = S.definition(KIT, "feature", "0.2.0")
+        s["workflow"]["version"] = "0.2.0"
+        s["stages"] = [S._blank(d) for d in defn]
     s["migrated_from"] = {"paths": ["pipeline/old.md"], "commit": "3a3a01d", "note": note}
     for st in s["stages"]:
         status, ap = statuses.get(st["id"], ("pending", None))
@@ -194,7 +198,7 @@ class Commands(unittest.TestCase):
         s = S.apply(s, self.defn, "approve", at=T1, by="Owner")
         r = self.stage(s, "requirements")
         self.assertEqual((r["status"], r["approval"]["state"], r["completed"]), ("done", "approved", T1))
-        self.assertEqual(s["current_stage"], "adr")
+        self.assertEqual(s["current_stage"], self.defn[1]["id"])
 
     def test_stage_done_without_approval(self):
         s = run_all(self.s, self.defn)
@@ -221,7 +225,7 @@ class Commands(unittest.TestCase):
             S.apply(self.s, self.defn, "skip", at=T1, note="n")
         s = S.apply(self.s, self.defn, "skip", at=T1, note="n", by="Owner")
         self.assertEqual(self.stage(s, "requirements")["status"], "skipped")
-        self.assertEqual(s["current_stage"], "adr")
+        self.assertEqual(s["current_stage"], self.defn[1]["id"])
 
     def test_fail_blocks_workflow_and_retry_counts_attempt(self):
         s = S.apply(self.s, self.defn, "stage-start", at=T1)
@@ -277,12 +281,12 @@ class Commands(unittest.TestCase):
         shutil.copytree(KIT, kit, ignore=shutil.ignore_patterns("tools", "docs", "scripts", "node_modules", "__pycache__"))
         s, _ = S.new_state(kit, "feature", 1, "demo", at=T1)
         wf = kit / "workflows" / "feature.yaml"
-        text = wf.read_text(encoding="utf-8").replace("version: 0.2.0", "version: 0.3.0")
+        text = wf.read_text(encoding="utf-8").replace("version: 0.3.0", "version: 0.4.0")
         text += ("  - id: release\n    phase: review\n    maker: orchestrator-agent\n    checker: null\n"
                  "    gate: x\n    approval: true\n    outputs:\n      - id: notes\n        kind: product\n")
         wf.write_text(text, encoding="utf-8")
         s2, defn = S.migrate_workflow(s, kit, T1)
-        self.assertEqual(s2["workflow"]["version"], "0.3.0")
+        self.assertEqual(s2["workflow"]["version"], "0.4.0")
         self.assertEqual(s2["stages"][-1]["id"], "release")
         self.assertEqual(S.validate(s2, defn), [])
 

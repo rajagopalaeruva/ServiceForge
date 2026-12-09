@@ -167,6 +167,34 @@
           }
         }
       ]
+    },
+    "project_type": {
+      "enum": [
+        "greenfield",
+        "brownfield"
+      ]
+    },
+    "depth": {
+      "enum": [
+        "minimal",
+        "standard",
+        "comprehensive"
+      ]
+    },
+    "units": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {},
+          "status": {}
+        }
+      }
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",

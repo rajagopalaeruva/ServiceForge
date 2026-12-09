@@ -4,6 +4,7 @@
   python ai-sdlc/scripts/aisdlc.py policy --validate
   python ai-sdlc/scripts/aisdlc.py scopes --check [--repo DIR]
   python ai-sdlc/scripts/aisdlc.py workflows --check | --record
+  python ai-sdlc/scripts/aisdlc.py stages --check
   python ai-sdlc/scripts/aisdlc.py state <command> [id] --root DIR   (ADR-015; commands in the ADR, D-6)
 
 Optional --kit DIR points at another ai-sdlc folder (used by the tests).
@@ -328,6 +329,58 @@ def check_history(kit, wfs):
         if a != b:
             errs.append(f"workflow {name}: stages differ from the recorded copy of version {w.get('version')}; bump the version")
     return errs
+STAGE_REQUIRED = ["README.md", "common/process-overview.md", "common/state-and-audit.md", "common/approval-gates.md",
+                  "common/question-format.md", "common/content-validation.md", "common/depth-levels.md",
+                  "common/tooling-and-integrations.md", "common/custom-code-indexing.md", "planning/workspace-detection.md",
+                  "planning/requirements-analysis.md", "planning/user-stories.md", "planning/workflow-planning.md",
+                  "design/solution-design.md", "design/technical-design.md", "development/code-generation.md",
+                  "testing/build-and-test.md"]
+TEMPLATE_LEFTOVERS = re.compile(r"#\[\[file:|^inclusion:|sdlc-state\.md|sdlc-docs/(requirements|design|implementation|testing|deployment|maintenance)/", re.M)
+MD_LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
+
+def check_stages(kit, wfs):
+    """ai-sdlc/stages/ (KADR-001): required guides, no template leftovers, links resolve, workflow guides and criteria."""
+    errs = []
+    root = kit / "stages"
+    if not root.is_dir():
+        return ["stages/: folder missing"]
+    for rel in STAGE_REQUIRED:
+        if not (root / rel).is_file():
+            errs.append(f"stages/{rel}: missing")
+    for f in sorted(root.rglob("*.md")):
+        rel = f.relative_to(root).as_posix()
+        text = f.read_text(encoding="utf-8-sig")
+        for m in TEMPLATE_LEFTOVERS.finditer(text):
+            errs.append(f"stages/{rel}: template construct left over: {m.group(0).strip()!r}")
+        for m in MD_LINK.finditer(text):
+            t = m.group(1)
+            if "://" not in t and not t.startswith(("mailto:", "/")) and not (f.parent / t).exists():
+                errs.append(f"stages/{rel}: broken link {t}")
+    for name, w in wfs.items():
+        for s in w.get("stages") or []:
+            where = f"workflow {name}: stage {s.get('id')}"
+            g = s.get("guides")
+            if g is not None and (not isinstance(g, list) or not all(isinstance(x, str) for x in g)):
+                errs.append(f"{where}: guides must be a list of paths")
+                g = []
+            for x in g or []:
+                p = (root / x)
+                if "\\" in x or ":" in x or x.startswith("/") or ".." in x.split("/") or not p.is_file():
+                    errs.append(f"{where}: guide {x} not found under stages/")
+            c = s.get("conditional")
+            if c is not None and not isinstance(c, bool):
+                errs.append(f"{where}: conditional must be true or false")
+            if c is True and not str(s.get("criteria") or "").strip():
+                errs.append(f"{where}: a conditional stage needs criteria")
+            if s.get("criteria") and c is not True:
+                errs.append(f"{where}: criteria without conditional: true")
+    return errs
+
+def cmd_stages(args, kit):
+    errs = check_stages(kit, load_workflows(kit))
+    print("\n".join(errs) if errs else "STAGES OK")
+    return 1 if errs else 0
+
 def cmd_workflows(args, kit):
     agents = load_agents(kit)
     wfs = load_workflows(kit)
@@ -342,7 +395,7 @@ def cmd_workflows(args, kit):
                 n += 1
         print(f"recorded {n} workflow versions")
         return 0
-    errs = check_workflows(wfs, agents) + check_history(kit, wfs)
+    errs = check_workflows(wfs, agents) + check_history(kit, wfs) + check_stages(kit, wfs)
     print("\n".join(errs) if errs else "WORKFLOWS OK")
     return 1 if errs else 0
 def _git_head(root):
@@ -390,6 +443,17 @@ def cmd_state(args, kit):
             errs = st.validate(s, defn, folder.name) + st.consistency(s, folder, adr_dir) + st.hash_findings(s, root)
             print("\n".join(errs) if errs else f"STATE OK ({wid})")
             return 1 if errs else 0
+        if c == "audit":
+            text = args.user_input
+            if args.user_input_file:  # safer than a shell argument for verbatim text: "-" reads stdin
+                text = sys.stdin.read() if args.user_input_file == "-" else Path(args.user_input_file).read_text(encoding="utf-8-sig")
+            if not text or not args.response:
+                raise st.StateError("audit needs --user-input or --user-input-file, and --response (write \"(none)\" where there was no user input)")
+            entry = st.audit_entry(args.stage, text, args.response, args.context, args.at)
+            with st.Lock(folder), open(folder / "audit.md", "a", encoding="utf-8", newline="\n") as fh:
+                fh.write(entry)
+            print(f"audit entry appended ({wid})")
+            return 0
         if c == "resume":
             print(st.resume_text(s))
             return 0
@@ -399,6 +463,9 @@ def cmd_state(args, kit):
         with st.Lock(folder):
             if c == "migrate-workflow":
                 s, defn = st.migrate_workflow(s, kit, args.at)
+            elif c == "set-plan":
+                units = None if args.units is None else [x.strip() for x in args.units.split(",") if x.strip()]
+                s = st.set_plan(s, args.project_type, args.depth, units, args.at)
             elif c == "import":
                 s = json.loads(Path(args.file).read_text(encoding="utf-8"))
             else:
@@ -480,20 +547,24 @@ def main(argv=None):
     wg = w.add_mutually_exclusive_group(required=True)
     wg.add_argument("--check", action="store_true")
     wg.add_argument("--record", action="store_true")
+    t = sub.add_parser("stages")
+    t.add_argument("--check", action="store_true", required=True)
     z = sub.add_parser("state")
     z.add_argument("command", choices=["init", "stage-start", "stage-done", "approve", "reject", "skip", "fail",
                                        "block", "unblock", "rework", "defer", "undefer", "abandon", "checkpoint",
-                                       "migrate-workflow", "import", "check", "render", "resume", "schema"])
+                                       "migrate-workflow", "import", "check", "render", "resume", "schema", "set-plan", "audit"])
     z.add_argument("items", nargs="*")
     z.add_argument("--root", default=".")
     for o in ("slug", "title", "stage", "by", "note", "step", "commit", "to", "at", "file"):
+        z.add_argument(f"--{o}")
+    for o in ("project-type", "depth", "units", "user-input", "user-input-file", "response", "context"):  # set-plan and audit (KADR-001)
         z.add_argument(f"--{o}")
     z.add_argument("--dry-run", action="store_true")
     z.add_argument("--write", action="store_true")
     args = ap.parse_args(argv)
     kit = Path(args.kit)
     return {"init": cmd_init, "policy": cmd_policy, "scopes": cmd_scopes,
-            "workflows": cmd_workflows, "state": cmd_state}[args.cmd](args, kit)
+            "workflows": cmd_workflows, "state": cmd_state, "stages": cmd_stages}[args.cmd](args, kit)
 
 
 if __name__ == "__main__":

@@ -14,7 +14,10 @@ TYPES = ("feature", "bug", "migration", "discovery", "tech-debt")
 STATE_TYPES = ("feature", "bug")  # types that get a state.json now (ADR-015 D-1)
 TOP_REQUIRED = ("schema_version", "id", "type", "number", "slug", "workflow", "status", "created",
                 "updated", "current_stage", "stages", "checkpoint")
-TOP_OPTIONAL = ("title", "migrated_from")
+TOP_OPTIONAL = ("title", "migrated_from", "project_type", "depth", "units")
+PROJECT_TYPES = ("greenfield", "brownfield")  # KADR-001
+DEPTHS = ("minimal", "standard", "comprehensive")
+UNIT_STATUS = ("pending", "in_progress", "done")
 STAGE_REQUIRED = ("id", "phase", "status", "attempts", "rework_cycles", "approval")
 STAGE_OPTIONAL = ("started", "completed", "artifacts", "note")
 APPROVAL_KEYS = ("state", "by", "at")
@@ -42,7 +45,8 @@ def now():
 
 # ---------- workflow definitions ----------
 def _stage_def(s):
-    return {"id": s.get("id"), "phase": s.get("phase"), "approval": bool(s.get("approval"))}
+    return {"id": s.get("id"), "phase": s.get("phase"), "approval": bool(s.get("approval")),
+            "conditional": s.get("conditional") is True}
 
 
 def definition(kit, wf_id, version=None):
@@ -118,6 +122,24 @@ def validate(s, defn, folder=None):
     mig = s.get("migrated_from")
     if mig is not None:
         _keys(mig, ("paths", "commit"), ("note",), "migrated_from", errs)
+    if s.get("project_type") is not None and s["project_type"] not in PROJECT_TYPES:
+        errs.append(f"project_type must be one of {list(PROJECT_TYPES)}")
+    if s.get("depth") is not None and s["depth"] not in DEPTHS:
+        errs.append(f"depth must be one of {list(DEPTHS)}")
+    if s.get("units") is not None:
+        if not isinstance(s["units"], list):
+            errs.append("units must be a list")
+        else:
+            names = []
+            for u in s["units"]:
+                if _keys(u, ("name", "status"), (), "unit", errs):
+                    if not isinstance(u.get("name"), str) or not SLUG.match(u["name"]):
+                        errs.append(f"unit name {u.get('name')!r} must match ^[a-z0-9]+(-[a-z0-9]+)*$")
+                    if u.get("status") not in UNIT_STATUS:
+                        errs.append(f"unit status must be one of {list(UNIT_STATUS)}")
+                    names.append(u.get("name"))
+            if len(set(names)) != len(names):
+                errs.append("unit names must be unique")
     wstatus = s.get("status")
     if wstatus not in WF_STATUS:
         errs.append(f"status must be one of {list(WF_STATUS)}")
@@ -395,6 +417,11 @@ def render_md(s):
                    f"{st['attempts']} | {st['rework_cycles']} |")
         if st.get("note"):
             out.append(f"|  | note | {st['note']} |  |  |  |")
+    plan = [f"project type {s['project_type']}" if s.get("project_type") else "",
+            f"depth {s['depth']}" if s.get("depth") else "",
+            ("units " + ", ".join(f"{u['name']} ({u['status']})" for u in s["units"])) if s.get("units") else ""]
+    if any(plan):
+        out += ["", "Plan: " + "; ".join(p for p in plan if p)]
     cp = s.get("checkpoint")
     out += ["", "Checkpoint: " + (f"{cp['stage']}, {cp['step']} ({cp['at']}, commit {cp['commit']})" if cp else "none")]
     if s.get("migrated_from"):
@@ -504,6 +531,10 @@ def apply(s, defn, cmd, at=None, stage=None, by=None, note=None, step=None, comm
         _expect(st, "pending", "in_progress")
         if not note:
             raise StateError("skip needs --note")
+        if not adef[sid] and not any(d["id"] == sid and d.get("conditional") for d in defn):
+            if not by:  # KADR-001: only a conditional stage is skipped on the orchestrator's record alone
+                raise StateError("skipping a stage that is not conditional needs --by (the human who decided)")
+            note = f"{note} (skip decided by {by})"
         st.update(status="skipped", note=note)
         if adef[sid]:
             if not by:
@@ -605,6 +636,38 @@ def resume_text(s):
 
 
 # ---------- schema documentation ----------
+def set_plan(s, project_type=None, depth=None, units=None, at=None):
+    """Set the planning fields (KADR-001). units is a list of names, or "name:status". Returns a new state, not yet validated."""
+    if project_type is None and depth is None and units is None:
+        raise StateError("set-plan needs at least one of --project-type, --depth, --units")
+    s = copy.deepcopy(s)
+    if project_type is not None:
+        s["project_type"] = project_type
+    if depth is not None:
+        s["depth"] = depth
+    if units is not None and not units:
+        raise StateError("--units needs at least one name (the list replaces the current one)")
+    if units is not None:
+        old = {u.get("name"): u.get("status") for u in s.get("units") or [] if isinstance(u, dict)}
+        out = []
+        for x in units:
+            name, _, status = x.partition(":")
+            out.append({"name": name.strip(), "status": status.strip() or old.get(name.strip(), "pending")})
+        s["units"] = out
+    s["updated"] = at or now()
+    return s
+def _audit_value(v):
+    """One line stays in quotes; several lines become a quote block, so no line can start a heading or a --- rule."""
+    v = str(v).replace("\r\n", "\n").strip("\n")
+    if "\n" not in v:
+        return f'"{v}"'
+    return "\n" + "\n".join("> " + ln for ln in v.split("\n"))
+def audit_entry(stage, user_input, response, context=None, at=None):
+    """One audit.md entry in the template format (KADR-001). The caller appends it; nothing is rewritten."""
+    stage = " ".join(str(stage or "Interaction").split())
+    context = " ".join(str(context or "-").split())
+    return (f"\n## {stage}\n**Timestamp**: {at or now()}\n**User Input**: {_audit_value(user_input)}\n"
+            f"**AI Response**: {_audit_value(response)}\n**Context**: {context}\n---\n")
 def schema_doc():
     """JSON Schema for editors. Documentation only: the validator enforces the rules (ADR-015 D-6)."""
     def obj(req, opt):
@@ -621,5 +684,7 @@ def schema_doc():
     top["properties"].update({"type": {"enum": list(TYPES)}, "status": {"enum": list(WF_STATUS)},
                               "stages": {"type": "array", "items": stage},
                               "workflow": obj(WORKFLOW_KEYS, ()), "checkpoint": {"anyOf": [{"type": "null"}, obj(CHECKPOINT_KEYS, ())]},
-                              "migrated_from": {"anyOf": [{"type": "null"}, obj(("paths", "commit"), ("note",))]}})
+                              "migrated_from": {"anyOf": [{"type": "null"}, obj(("paths", "commit"), ("note",))]},
+                              "project_type": {"enum": list(PROJECT_TYPES)}, "depth": {"enum": list(DEPTHS)},
+                              "units": {"type": "array", "items": obj(("name", "status"), ())}})
     return json.dumps(top, indent=2) + "\n"

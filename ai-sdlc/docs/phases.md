@@ -56,3 +56,7 @@ Everything else runs unattended inside an approved plan. Remove a gate only afte
 | Retrofit design review for ADR-000 to ADR-005? | No. They were accepted by the human before the review step existed |
 | Merge gate in this training repo? | Light: a change summary, a code-mode review, one human approval |
 | Script extensions | `python ai-sdlc/scripts/pipeline.py gate --role Planner`, plan check in the Developer and Tester gates, `python ai-sdlc/scripts/pipeline.py plan`, `python ai-sdlc/scripts/pipeline.py status` |
+
+<!-- s4a -->
+## Planning stages and stage guides (KADR-001, feature workflow 0.3.0)
+Two stages sit between requirements (phase 1) and the ADR (phase 2): `user-stories` (conditional, no human approval) and `workflow-planning` (Architect agent, Reviewer in plan mode, **human approval**). Workspace detection is done by the orchestrator at workflow start. The phase numbers above are unchanged. Each stage names its guide in `ai-sdlc/workflows/feature.yaml` (`guides:`); the guides are in `ai-sdlc/stages/`.
