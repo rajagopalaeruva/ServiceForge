@@ -28,12 +28,12 @@ Based on OWASP Top 10 and ASVS.
 
 Read these files and check the diff against them:
 
-- `AGENTS.md`, "Coding conventions": package-by-layer (`model`, `data`, `service`, `controller`, `dto`); `ResponseEntity<T>` returns; 400 with `ApiError` for validation; 404 with `ApiError` for not-found; Angular HTTP calls only in `services/`; no database or external service without a decision in `pipeline/decisions/`.
-- `pipeline/rules/api-error-contract.md`: shared `ApiExceptionHandler`, no controller-local copies of 400 mapping, new 404 and 409 use their own exception types, messages free of internals.
-- `pipeline/rules/booking-conflicts.md`: any change to scheduling or booking.
-- `pipeline/rules/security-baseline.md`: the team security invariants.
-- Any other file in `pipeline/rules/`: list the folder each time and read the ones the diff touches. Check each rule against how the code is actually written, not against its intent or the commit message.
-- `pipeline/decisions/adr/_index.md`: open the ADRs that touch the changed area and check the change does not contradict an accepted one.
+- `AGENTS.md`, "Coding conventions": package-by-layer (`model`, `data`, `service`, `controller`, `dto`); `ResponseEntity<T>` returns; 400 with `ApiError` for validation; 404 with `ApiError` for not-found; Angular HTTP calls only in `services/`; no database or external service without a decision in `sdlc-docs/state/workflows/`.
+- `sdlc-docs/knowledge/development/api-error-contract.md`: shared `ApiExceptionHandler`, no controller-local copies of 400 mapping, new 404 and 409 use their own exception types, messages free of internals.
+- `sdlc-docs/knowledge/development/booking-conflicts.md`: any change to scheduling or booking.
+- `ai-sdlc/config/security-baseline.md`: the team security invariants.
+- Any other file in `sdlc-docs/knowledge/development/`: list the folder each time and read the ones the diff touches. Check each rule against how the code is actually written, not against its intent or the commit message.
+- `sdlc-docs/knowledge/architecture/decisions/_index.md`: open the ADRs that touch the changed area and check the change does not contradict an accepted one.
 
 ## Example findings
 

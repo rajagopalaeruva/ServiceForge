@@ -1,5 +1,5 @@
 #!/bin/sh
-# pre-push: scan outgoing commits for secrets and sensitive details (see scripts/pipeline.py, ADR-006).
+# pre-push: scan outgoing commits for secrets and sensitive details (see ai-sdlc/scripts/pipeline.py, ADR-006).
 # Enable once per clone:  git config core.hooksPath .githooks
 # Git passes: $1 = remote name, $2 = remote URL; stdin lines: <local ref> <local sha> <remote ref> <remote sha>
 #
@@ -11,7 +11,7 @@ status=0
 scan() {
   # $1 = revision range. stdin is redirected so the scanner cannot consume the ref lines being read.
   if python -c "import sys; sys.exit(sys.version_info < (3, 9))" >/dev/null 2>&1; then
-    python scripts/pipeline.py push --range "$1" </dev/null
+    python ai-sdlc/scripts/pipeline.py push --range "$1" </dev/null
   else
     echo "pre-push: no usable 'python' (version 3.9 or newer) on PATH; cannot scan. Install Python so that 'python' runs, then push again." >&2
     return 1

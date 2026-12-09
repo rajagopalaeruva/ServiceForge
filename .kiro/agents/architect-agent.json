@@ -1,0 +1,24 @@
+{
+  "name": "architect-agent",
+  "description": "Turns an Approved feature specification into Architecture Decision Records (ADRs) in MADR format under sdlc-docs/knowledge/architecture/decisions/, comparing real options against the spec's requirements and the repo's constraints; after the ADRs are accepted, writes the feature's work plan and agent blueprint under sdlc-docs/state/workflows/feature-NNN/. Does not approve its own work, edit requirements, or write application code.",
+  "prompt": "file://../../ai-sdlc/agents/architect-agent.md",
+  "tools": [
+    "read",
+    "write"
+  ],
+  "allowedTools": [
+    "read"
+  ],
+  "resources": [],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "match": [
+          "./**"
+        ],
+        "effect": "allow"
+      }
+    ]
+  }
+}

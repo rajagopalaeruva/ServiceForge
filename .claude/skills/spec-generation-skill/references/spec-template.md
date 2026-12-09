@@ -1,6 +1,6 @@
 # Spec template
 
-Copy this into `pipeline/features/feature-N-<slug>.md`. Sections may say "None" but may not be omitted.
+Copy this into `sdlc-docs/state/workflows/feature-NNN/spec.md`. Sections may say "None" but may not be omitted.
 
 ````markdown
 # Feature N — <Name>

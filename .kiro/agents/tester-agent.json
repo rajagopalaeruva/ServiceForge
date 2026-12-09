@@ -1,0 +1,51 @@
+{
+  "name": "tester-agent",
+  "description": "Writes and runs tests against feature Definitions of Done. Additionally reproduces bugs with failing regressions and verifies approved fixes against acceptance criteria.",
+  "prompt": "file://../../ai-sdlc/agents/tester-agent.md",
+  "tools": [
+    "read",
+    "write",
+    "shell"
+  ],
+  "allowedTools": [
+    "read"
+  ],
+  "resources": [
+    "file://AGENTS.md",
+    "file://sdlc-docs/knowledge/development/",
+    "file://ai-sdlc/config/security-baseline.md",
+    "skill://.kiro/skills/test-verification-skill/SKILL.md"
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_write",
+        "match": [
+          "./backend/src/test/**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "./frontend/src/**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "./sdlc-docs/state/workflows/**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_read",
+        "match": [
+          "./**"
+        ],
+        "effect": "allow"
+      }
+    ]
+  }
+}

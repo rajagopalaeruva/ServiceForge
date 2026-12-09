@@ -31,5 +31,5 @@ Start at **[`AGENTS.md`](AGENTS.md)**. It's the entry point for Claude Code, Git
 ## What's deliberately here
 
 - A real, working technician-booking flow (list technicians → view their jobs → book a new one).
-- A documented bug-fix training exercise in that flow, now resolved with pre-fix and post-fix evidence in `pipeline/bugs/bug-001-booking-overlap.md`; the original requirement and decision history are preserved.
+- A documented bug-fix training exercise in that flow, now resolved with pre-fix and post-fix evidence in `sdlc-docs/state/workflows/bug-001/bug.md`; the original requirement and decision history are preserved.
 - Pre-baked agent, skill, and pipeline artifacts, ready to extend — nothing about the *next* feature exists yet. That starts with you.

@@ -1,0 +1,27 @@
+{
+  "name": "code-review-agent",
+  "description": "Standalone, on-demand code reviewer for quality and security. Reviews a diff against industry standards (OWASP, Java/Spring, Angular) and this team's rules, and reports findings. Read-only. Separate from reviewer-agent, which checks pipeline artifacts.",
+  "prompt": "file://../../ai-sdlc/agents/code-review-agent.md",
+  "tools": [
+    "read",
+    "shell"
+  ],
+  "allowedTools": [
+    "read"
+  ],
+  "resources": [
+    "file://AGENTS.md",
+    "skill://.kiro/skills/code-review-skill/SKILL.md"
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "match": [
+          "./**"
+        ],
+        "effect": "allow"
+      }
+    ]
+  }
+}

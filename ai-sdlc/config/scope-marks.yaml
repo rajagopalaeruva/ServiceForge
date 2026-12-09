@@ -1,0 +1,15 @@
+﻿# Scope marks (S1b). framework = reusable in any project. project = specific to ServiceForge.
+# Agents carry their mark in their own frontmatter. Proposed by the assistant, owner to confirm.
+skills:
+  adr-generation-skill: framework
+  bug-analysis-skill: framework
+  build-code-skill: project
+  code-review-skill: framework
+  migration-safety-skill: project
+  review-skill: framework
+  spec-generation-skill: framework
+  test-verification-skill: framework
+rules:
+  api-error-contract: project
+  booking-conflicts: project
+  security-baseline: project

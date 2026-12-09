@@ -43,4 +43,4 @@ Any change to the shape of an existing model (`Technician`, `Job`, `JobStatus`, 
 
 ## When this is NOT enough
 
-If a change would require an actual database (to support real persistence, concurrent writes, or querying at a scale in-memory data can't handle), that's not a migration-safety question anymore — it's a bigger decision, and it must be recorded explicitly under `pipeline/decisions/` before any code changes, not discovered after the fact.
+If a change would require an actual database (to support real persistence, concurrent writes, or querying at a scale in-memory data can't handle), that's not a migration-safety question anymore — it's a bigger decision, and it must be recorded explicitly under `sdlc-docs/state/workflows/` before any code changes, not discovered after the fact.

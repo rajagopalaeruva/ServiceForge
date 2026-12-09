@@ -1,0 +1,36 @@
+﻿# Workflow: migration (Wave 5). Draft: stage names follow the plan, agents are placeholders until a Validator exists.
+id: migration
+version: 0.1.0
+status: draft
+description: "Assessment, PoC, incremental transformation, validation, cutover and rollback."
+stages:
+  - id: assessment
+    maker: architect-agent
+    checker: reviewer-agent
+    gate: "Migration requested"
+    approval: true
+    outputs: [assessment, compatibility-report]
+  - id: poc
+    maker: developer-agent
+    checker: reviewer-agent
+    gate: "assessment approved"
+    approval: true
+    outputs: [poc-result, rollback-point]
+  - id: transformation
+    maker: developer-agent
+    checker: reviewer-agent
+    gate: "poc approved"
+    approval: false
+    outputs: [code, build-change]
+  - id: validation
+    maker: tester-agent
+    checker: null
+    gate: "transformation built"
+    approval: true
+    outputs: [regression-evidence]
+  - id: cutover
+    maker: orchestrator-agent
+    checker: null
+    gate: "validation approved"
+    approval: true
+    outputs: [migration-record]

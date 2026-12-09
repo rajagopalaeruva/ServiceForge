@@ -28,7 +28,7 @@ Side states, each with a mandatory reason: `Routed to BA`, `Cannot Reproduce`, `
 
 Time from report to triage; reproducible (Y/N); phase introduced vs detected; number of reopens; regression tests added; whether a rule or decision was added.
 
-## Worked example (shape only; see `pipeline/bugs/bug-003-validation-error-contract.md` for a real record)
+## Worked example (shape only; see `sdlc-docs/state/workflows/bug-003/bug.md` for a real record)
 
 Evidence labelled by how it was obtained:
 

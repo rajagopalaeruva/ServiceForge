@@ -1,6 +1,6 @@
 # Design mode
 
-Checked against: the spec, `pipeline/decisions/adr/_index.md` and related ADRs, `pipeline/rules/`, `AGENTS.md`, `build-code-skill`, `adr-generation-skill`.
+Checked against: the spec, `sdlc-docs/knowledge/architecture/decisions/_index.md` and related ADRs, `sdlc-docs/knowledge/development/`, `AGENTS.md`, `build-code-skill`, `adr-generation-skill`.
 
 - The ADR passes the significance test and is one decision.
 - Context states a problem, not the solution, and cites requirement IDs that exist.

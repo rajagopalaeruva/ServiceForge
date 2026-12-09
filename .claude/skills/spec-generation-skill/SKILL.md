@@ -1,13 +1,13 @@
 ---
 name: spec-generation-skill
-description: Use whenever turning a raw feature intent into a committed requirements specification under pipeline/features/. This is the BA agent's primary skill — load it before writing or revising any spec. Defines the template, requirement-quality rules, traceability, and the review/approval lifecycle.
+description: Use whenever turning a raw feature intent into a committed requirements specification under sdlc-docs/state/workflows/feature-NNN/. This is the BA agent's primary skill — load it before writing or revising any spec. Defines the template, requirement-quality rules, traceability, and the review/approval lifecycle.
 ---
 
 # Spec Generation Skill
 
 ## When to use this
 
-- A "develop this feature" instruction arrives and no spec exists yet under `pipeline/features/` (create it).
+- A "develop this feature" instruction arrives and no spec exists yet under `sdlc-docs/state/workflows/feature-NNN/` (create it).
 - A human reviewer has annotated an existing spec, or a requirement must change (revise it under change control — see "Review, approval and change control").
 
 ## When NOT to use this, and on failure
@@ -31,7 +31,7 @@ This is a lightweight application of widely used SDLC requirements practice, sca
 
 ## The one-file rule
 
-Every feature has exactly **one** spec file: `pipeline/features/feature-N-<slug>.md`. It is the complete requirements document. Do not create a second requirements file for the same feature — two files drift apart. (Feature 1 uses the earlier short format and is grandfathered; do not rewrite it.)
+Every feature has exactly **one** spec file: `sdlc-docs/state/workflows/feature-NNN/spec.md`. It is the complete requirements document. Do not create a second requirements file for the same feature — two files drift apart. (Feature 1 uses the earlier short format and is grandfathered; do not rewrite it.)
 
 ## Requirement-writing rules
 
@@ -40,7 +40,7 @@ Every feature has exactly **one** spec file: `pipeline/features/feature-N-<slug>
 3. **Verifiable.** Every `FR` maps to at least one `AC`. An `AC` is a pass/fail Given/When/Then a tester can turn into one test. If it cannot be phrased pass/fail, do not write it — raise a `Q-n` instead.
 4. **Banned vague wording** unless quantified: *fast, quickly, user-friendly, appropriate, adequate, etc., and/or, as needed, robust, flexible, easy, support, handle*. Replace with a number, a status code, a named field, or an observable outcome.
 5. **No design or implementation.** State observable behaviour and constraints, not classes, endpoints' internal structure, or algorithms. An HTTP status or an existing contract (e.g. `ApiError`) is a *behavioural* requirement and is allowed; choosing a class or URL path is the Developer's job.
-6. **Consistency.** No two requirements may conflict, and nothing may contradict a decision in `pipeline/decisions/` or a rule in `pipeline/rules/` unless a dependency row explicitly supersedes it.
+6. **Consistency.** No two requirements may conflict, and nothing may contradict a decision in `sdlc-docs/state/workflows/` or a rule in `sdlc-docs/knowledge/development/` unless a dependency row explicitly supersedes it.
 7. **Do not guess.** Every ambiguity becomes a `Q-n` with a *proposed default* and the requirement that depends on it is marked `Proposed`. Never silently pick one reading.
 
 ## The template
@@ -54,14 +54,14 @@ Section order: header table, 1 Business context, 2 Glossary/assumptions/constrai
 Run the script below if you have a shell. If you do not (the BA has none), ask the orchestrator to run it and pass the output back; the orchestrator runs it for you per `orchestrator-agent.md`. Do not claim the checks passed without output.
 
 ```
-python .claude/skills/spec-generation-skill/scripts/lint_spec.py pipeline/features/feature-N-<slug>.md [--json]
+python .claude/skills/spec-generation-skill/scripts/lint_spec.py sdlc-docs/state/workflows/feature-NNN/spec.md [--json]
 ```
 
 It checks duplicate IDs, FR with no AC, AC with no or unknown FR (errors, exit 1) and banned vague wording in FR/AC/NFR rows (warnings). Fix every error before handing over; fix or quantify warnings. If it cannot run, say so; do not claim the checks passed.
 
 ## How to fill in "Depends on" / section 3 correctly
 
-Never write "the previous feature". Open that feature's file under `pipeline/decisions/` and name the *specific* decision (by its heading) and the value it fixes — e.g. "Feature 1, *Decision: buffered interval detection* — a booked job occupies `[start, end + 45 min)`". State what this feature *relies on* and what it *must not change*. If the real dependency is on a model or status (e.g. a job being `SCHEDULED`), say that rather than naming an unrelated decision. Also list any applicable `pipeline/rules/*.md` file.
+Never write "the previous feature". Open that feature's file under `sdlc-docs/state/workflows/` and name the *specific* decision (by its heading) and the value it fixes — e.g. "Feature 1, *Decision: buffered interval detection* — a booked job occupies `[start, end + 45 min)`". State what this feature *relies on* and what it *must not change*. If the real dependency is on a model or status (e.g. a job being `SCHEDULED`), say that rather than naming an unrelated decision. Also list any applicable `sdlc-docs/knowledge/development/*.md` file.
 
 ## How to fill in "Out of scope" correctly
 

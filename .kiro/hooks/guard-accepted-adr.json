@@ -8,7 +8,7 @@
       "matcher": "fs_write|str_replace|fs_append|delete_file",
       "action": {
         "type": "command",
-        "command": "python scripts/pipeline.py guard-adr",
+        "command": "python ai-sdlc/scripts/pipeline.py guard-adr",
         "timeout": 20
       }
     }

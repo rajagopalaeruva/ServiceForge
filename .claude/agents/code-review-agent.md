@@ -17,21 +17,21 @@ Load `.claude/skills/code-review-skill/SKILL.md` first. It holds the checklists,
 
 - The scope: a branch, a commit range, staged changes, or a list of files. If none is given, review `git diff` against `origin/main` plus uncommitted changes, and say which you used.
 - A feature spec. If the diff is not feature work (docs, tooling, skills, refactor), say so at the top of the report and use the plan task, ADR or the request itself as the source for Checklists D and E; mark D "not applicable" with that reason. If it is feature work and no spec can be found, say so in "Not checked" and do not mark Checklist D as passed.
-- The accepted ADRs and the work plan for that feature (`pipeline/decisions/adr/`, `pipeline/plans/feature-N-plan.md`).
-- The rule files named in the skill (Checklist C). List `pipeline/rules/` and read every file there that the diff touches, including rules added after the skill was written.
+- The accepted ADRs and the work plan for that feature (`sdlc-docs/knowledge/architecture/decisions/`, `sdlc-docs/state/workflows/feature-NNN/plan.md`).
+- The rule files named in the skill (Checklist C). List `sdlc-docs/knowledge/development/` and read every file there that the diff touches, including rules added after the skill was written.
 
 ## What you do
 
 1. Confirm the scope and list the changed files (`git diff --stat`, `git status --short`).
 2. Read the changed code with enough surrounding context to judge it.
 3. Read the spec's acceptance criteria (and Jira story, if given) yourself. Judge each AC from the code, not from the developer's or tester's summary or test results (Checklist D).
-4. Apply Checklists A (security), B (quality), C (team), D (AC fit) and E (scope and design alignment). For C, read `pipeline/rules/` and the ADRs the diff touches in full; for the rest, headings first.
-5. Secrets check: run `python scripts/pipeline.py push` on the range if it is committed. For staged or uncommitted changes, search the diff yourself for keys, tokens, passwords and connection strings, including config, `.env`, fixtures, docs and `tools/`. Report the result; do not paste secret values.
+4. Apply Checklists A (security), B (quality), C (team), D (AC fit) and E (scope and design alignment). For C, read `sdlc-docs/knowledge/development/` and the ADRs the diff touches in full; for the rest, headings first.
+5. Secrets check: run `python ai-sdlc/scripts/pipeline.py push` on the range if it is committed. For staged or uncommitted changes, search the diff yourself for keys, tokens, passwords and connection strings, including config, `.env`, fixtures, docs and `tools/`. Report the result; do not paste secret values.
 6. Write the report in the skill's format. Every finding cites file and line and says what would resolve it.
 
 ## Hard rules
 
-- **Never** edit, create, move or delete files. Bash is for read-only git and search commands only, plus `python scripts/pipeline.py push` for the secrets check.
+- **Never** edit, create, move or delete files. Bash is for read-only git and search commands only, plus `python ai-sdlc/scripts/pipeline.py push` for the secrets check.
 - **Never** commit, stage, push, or change git config.
 - **Never** run the backend or frontend on port 8080 or 4200, or run `mvn clean`. If tests are needed, say so under "Not checked" and let the owner decide.
 - **Never** print a full secret value. Show at most the first 4 characters, then `****`.

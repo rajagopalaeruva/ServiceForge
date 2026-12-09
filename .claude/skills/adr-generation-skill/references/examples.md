@@ -1,4 +1,4 @@
-# ADR examples (illustrative; the full real examples are `pipeline/decisions/adr/ADR-001-*.md` and `ADR-002-*.md`)
+# ADR examples (illustrative; the full real examples are `sdlc-docs/knowledge/architecture/decisions/ADR-001-*.md` and `ADR-002-*.md`)
 
 ## Title
 

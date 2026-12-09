@@ -1,0 +1,24 @@
+{
+  "name": "ba-agent",
+  "description": "Turns feature intents into a complete, reviewable requirements specification (user stories, requirements, acceptance criteria, edge cases, dependencies, NFRs, metrics, traceability) and revises it from human review annotations. Additionally clarifies violated requirements and acceptance criteria for bugs. Does not approve its own work, diagnose technical root causes, or write application code.",
+  "prompt": "file://../../ai-sdlc/agents/ba-agent.md",
+  "tools": [
+    "read",
+    "write"
+  ],
+  "allowedTools": [
+    "read"
+  ],
+  "resources": [],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "match": [
+          "./**"
+        ],
+        "effect": "allow"
+      }
+    ]
+  }
+}

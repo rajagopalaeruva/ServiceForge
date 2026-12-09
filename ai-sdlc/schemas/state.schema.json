@@ -1,0 +1,174 @@
+{
+  "type": "object",
+  "required": [
+    "schema_version",
+    "id",
+    "type",
+    "number",
+    "slug",
+    "workflow",
+    "status",
+    "created",
+    "updated",
+    "current_stage",
+    "stages",
+    "checkpoint"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {},
+    "id": {},
+    "type": {
+      "enum": [
+        "feature",
+        "bug",
+        "migration",
+        "discovery",
+        "tech-debt"
+      ]
+    },
+    "number": {},
+    "slug": {},
+    "workflow": {
+      "type": "object",
+      "required": [
+        "id",
+        "version"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {},
+        "version": {}
+      }
+    },
+    "status": {
+      "enum": [
+        "not_started",
+        "in_progress",
+        "blocked",
+        "deferred",
+        "done",
+        "abandoned"
+      ]
+    },
+    "created": {},
+    "updated": {},
+    "current_stage": {},
+    "stages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "phase",
+          "status",
+          "attempts",
+          "rework_cycles",
+          "approval"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {},
+          "phase": {},
+          "status": {
+            "enum": [
+              "pending",
+              "in_progress",
+              "awaiting_approval",
+              "done",
+              "skipped",
+              "failed",
+              "blocked"
+            ]
+          },
+          "attempts": {},
+          "rework_cycles": {},
+          "approval": {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "enum": [
+                  "not_required",
+                  "pending",
+                  "approved",
+                  "rejected",
+                  "migrated"
+                ]
+              },
+              "by": {},
+              "at": {}
+            }
+          },
+          "started": {},
+          "completed": {},
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "path"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "path": {},
+                "anchor": {},
+                "sha256": {}
+              }
+            }
+          },
+          "note": {}
+        }
+      }
+    },
+    "checkpoint": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "stage",
+            "step",
+            "at",
+            "commit"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "stage": {},
+            "step": {},
+            "at": {},
+            "commit": {}
+          }
+        }
+      ]
+    },
+    "title": {},
+    "migrated_from": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "paths",
+            "commit"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "paths": {},
+            "commit": {},
+            "note": {}
+          }
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI SDLC workflow state (ADR-015), schema_version 1"
+}

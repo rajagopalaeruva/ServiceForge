@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Guard irreversible shell commands (ADR-008)",
+      "trigger": "PreToolUse",
+      "matcher": "shell",
+      "description": "Parses the shell command and denies or asks before irreversible actions: history rewrite, recursive or wildcard deletes, download-and-run, port 8080, push, commit. Rules IR-1 to IR-7 in ADR-008. Enabled on 2026-11-25 after the live check. Set enabled to false to switch off.",
+      "action": {
+        "type": "command",
+        "command": "python ai-sdlc/scripts/pipeline.py guard-shell",
+        "timeout": 20
+      },
+      "enabled": true
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+# Framework policies. Validate with: python ai-sdlc-kit/scripts/aisdlc.py policy --validate
+version: 1
+checker_independence: true
+defaults:
+  max_retries: 2
+  max_iterations: 3
+  on_limit: escalate
+stages:
+  - workflow: feature
+    stage: build
+    max_retries: 3
+  - workflow: feature
+    stage: requirements
+    max_iterations: 4
+# Token budgets are set in Wave 7. null means no budget yet.
+budgets:
+  per_stage_tokens: null

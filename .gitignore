@@ -14,5 +14,7 @@ frontend/.angular/
 
 # Local Kiro steering (owner's working agreement); kept locally, not shared
 .kiro/steering/
-/tools/memory_pipeline/node_modules/
+/ai-sdlc/tools/memory_pipeline/node_modules/
+# S3a: the old pipeline/ folder keeps only derived files (memory_store.extracted.json, sync.log); delete it when convenient
+/pipeline/
 __pycache__/

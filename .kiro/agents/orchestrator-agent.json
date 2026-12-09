@@ -1,0 +1,68 @@
+{
+  "name": "orchestrator-agent",
+  "description": "Coordinates a feature through the pipeline phases. Reads the artifacts' statuses, runs the next gate, dispatches the owning agent with a scoped brief, stops at every human gate, and reports status. Never approves, writes artifacts, or overrides a failed gate.",
+  "prompt": "file://../../ai-sdlc/agents/orchestrator-agent.md",
+  "tools": [
+    "read",
+    "shell",
+    "use_subagent",
+    "subagent/code-review-agent",
+    "subagent/git-push-review-agent",
+    "subagent/reviewer-agent",
+    "subagent/tester-agent"
+  ],
+  "allowedTools": [
+    "read"
+  ],
+  "resources": [],
+  "toolsSettings": {
+    "use_subagent": {
+      "availableAgents": [
+        "code-review-agent",
+        "git-push-review-agent",
+        "reviewer-agent",
+        "tester-agent"
+      ],
+      "trustedAgents": []
+    }
+  },
+  "permissions": {
+    "rules": [
+      {
+        "capability": "subagent",
+        "match": [
+          "code-review-agent"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "subagent",
+        "match": [
+          "git-push-review-agent"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "subagent",
+        "match": [
+          "reviewer-agent"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "subagent",
+        "match": [
+          "tester-agent"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_read",
+        "match": [
+          "./**"
+        ],
+        "effect": "allow"
+      }
+    ]
+  }
+}

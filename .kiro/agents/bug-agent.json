@@ -1,0 +1,25 @@
+{
+  "name": "bug-agent",
+  "description": "Owns the defect lifecycle record. Triages, reproduces, root-causes, assesses impact, writes findings and fix options for a reported bug under sdlc-docs/state/workflows/, then hands off to the human, Developer and Tester. Does not write application code or tests and does not approve its own proposals.",
+  "prompt": "file://../../ai-sdlc/agents/bug-agent.md",
+  "tools": [
+    "read",
+    "write",
+    "shell"
+  ],
+  "allowedTools": [
+    "read"
+  ],
+  "resources": [],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "match": [
+          "./**"
+        ],
+        "effect": "allow"
+      }
+    ]
+  }
+}

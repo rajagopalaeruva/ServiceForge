@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Confirm before editing hooks, guards or steering (ADR-008)",
+      "trigger": "PreToolUse",
+      "matcher": "fs_write|str_replace|fs_append|delete_file",
+      "description": "Asks the human before a file tool edits .kiro/hooks, .githooks, the guard code, .kiro/steering, AGENTS.md or CLAUDE.md. Rule IR-8 in ADR-008. Enabled on 2026-11-25 after the live check. Set enabled to false to switch off.",
+      "action": {
+        "type": "command",
+        "command": "python ai-sdlc/scripts/pipeline.py guard-protected",
+        "timeout": 20
+      },
+      "enabled": true
+    }
+  ]
+}

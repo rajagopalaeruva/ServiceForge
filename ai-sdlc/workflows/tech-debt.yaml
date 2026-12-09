@@ -1,0 +1,35 @@
+﻿# Workflow: tech-debt mode. Takes one debt item from the technical-debt register and removes it
+# without changing behaviour. Entry: an item with status Open in knowledge/technical-debt/.
+id: tech-debt
+version: 0.1.0
+status: draft
+description: "Assess, prioritise and remediate one technical-debt item with no behaviour change."
+mode: tech-debt
+constraints:
+  - "No new features and no change to accepted acceptance criteria."
+  - "Existing tests pass before and after; a characterization test is added when none covers the code."
+stages:
+  - id: assess
+    maker: architect-agent
+    checker: reviewer-agent
+    gate: "Debt item Open"
+    approval: false
+    outputs: [debt-assessment]
+  - id: prioritise
+    maker: architect-agent
+    checker: reviewer-agent
+    gate: "assess done"
+    approval: true
+    outputs: [remediation-plan]
+  - id: remediate
+    maker: developer-agent
+    checker: reviewer-agent
+    gate: "gate --role Developer"
+    approval: false
+    outputs: [code]
+  - id: verify
+    maker: tester-agent
+    checker: null
+    gate: "remediate built"
+    approval: true
+    outputs: [test-evidence, debt-item-closed]

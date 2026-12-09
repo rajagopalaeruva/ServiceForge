@@ -18,7 +18,7 @@ Load `.claude/skills/build-code-skill/SKILL.md` too: it holds the commands and t
 ## Principles
 
 1. **Test the spec, not the code.** Derive each test from an `AC-n`, `EC-n`, `NFR-n` or ADR Confirmation item. Do not read the implementation to decide what to assert.
-2. **One tagged test per ID, at least.** The tag is in the test name, so `python scripts/pipeline.py traceability` can find it.
+2. **One tagged test per ID, at least.** The tag is in the test name, so `python ai-sdlc/scripts/pipeline.py traceability` can find it.
 3. **Never weaken a test to make it pass.** If a test fails, report which ID failed and why. If the criterion cannot be tested, return it to the BA (requirement) or the Architect (ADR) instead of guessing.
 4. **Evidence is executed, or it says "not run".** Never write a result you did not observe.
 
@@ -33,7 +33,7 @@ Load `.claude/skills/build-code-skill/SKILL.md` too: it holds the commands and t
 | ADR Confirmation item | `ADR<nnn>_` plus the IDs it names | `ADR001_AC_17_tenConcurrentRequests` (also tag `F2_AC_17`) |
 | Bug regression | `BUG<nnn>_AC<n>_` | `BUG003_AC1_blankCustomerNameReturns400…` |
 
-The feature prefix keeps `AC-1` of Feature 2 apart from `AC-1` of a bug record. The `U` in `F2U_` marks the Developer's own unit tests: `python scripts/pipeline.py traceability` counts only `F<n>_` tags, so it proves the independent tests exist and is not satisfied by the Developer's tests. A parameterised test carries the tag in the method name; one tag may be shared by the cases of one criterion. Put the matching ID in the display name or a comment when a table of cases covers several IDs.
+The feature prefix keeps `AC-1` of Feature 2 apart from `AC-1` of a bug record. The `U` in `F2U_` marks the Developer's own unit tests: `python ai-sdlc/scripts/pipeline.py traceability` counts only `F<n>_` tags, so it proves the independent tests exist and is not satisfied by the Developer's tests. A parameterised test carries the tag in the method name; one tag may be shared by the cases of one criterion. Put the matching ID in the display name or a comment when a table of cases covers several IDs.
 
 ## Test style (backend)
 
@@ -74,8 +74,8 @@ Use this to repeat a reproduction against the real application.
 
 ## Feature verification, in order
 
-1. Run `python scripts/pipeline.py gate --role Tester --feature <n>`.
+1. Run `python ai-sdlc/scripts/pipeline.py gate --role Tester --feature <n>`.
 2. Write the tests from the spec and the ADR Confirmation items.
-3. Run `python scripts/pipeline.py traceability --feature <n>`; every required ID must have a tagged test.
+3. Run `python ai-sdlc/scripts/pipeline.py traceability --feature <n>`; every required ID must have a tagged test.
 4. Run the full backend suite. Feature 1 tests must still pass unchanged.
 5. Fill the spec's Test column and record the evidence. Set `Verified` only when every `Must` criterion passes and nothing required is unverified.

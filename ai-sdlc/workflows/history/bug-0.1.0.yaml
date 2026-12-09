@@ -1,0 +1,30 @@
+﻿# Workflow: bug. Stage list is a first cut from bug-agent and tester-agent duties; confirm in Wave 2.
+id: bug
+version: 0.1.0
+status: active
+description: "Defect intake, reproduction, fix and verification."
+stages:
+  - id: triage
+    maker: bug-agent
+    checker: reviewer-agent
+    gate: "Bug reported"
+    approval: true
+    outputs: [bug-record]
+  - id: reproduce
+    maker: tester-agent
+    checker: null
+    gate: "triage approved"
+    approval: false
+    outputs: [failing-regression-test]
+  - id: fix
+    maker: developer-agent
+    checker: reviewer-agent
+    gate: "gate --role Developer"
+    approval: false
+    outputs: [code]
+  - id: verify
+    maker: tester-agent
+    checker: null
+    gate: "fix built"
+    approval: true
+    outputs: [test-evidence]

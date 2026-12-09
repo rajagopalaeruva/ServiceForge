@@ -8,7 +8,7 @@
       "defaultDate": "2026-11-17", "dateNote": "date of the Feature 2 ADR acceptances" },
     { "kind": "adr-index", "path": "sdlc-docs/knowledge/architecture/decisions/_index.md",
       "defaultDate": "2026-11-17" },
-    { "kind": "adr-index", "path": "pipeline/decisions/adr/_index.md",
+    { "kind": "adr-index", "path": "ai-sdlc/docs/decisions/_index.md",
       "defaultDate": "2026-11-17" },
     { "kind": "rule", "path": "sdlc-docs/knowledge/development/booking-conflicts.md",
       "defaultDate": "2026-11-11", "dateNote": "date BUG-001 was verified" },

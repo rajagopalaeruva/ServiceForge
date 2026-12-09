@@ -1,6 +1,6 @@
 ---
 name: bug-analysis-skill
-description: Use whenever a defect is reported or discovered — to intake, triage, reproduce, root-cause, assess impact, record findings and propose fixes in a bug record under pipeline/bugs/. This is the bug agent's primary skill. Load it before creating or updating any bug record.
+description: Use whenever a defect is reported or discovered — to intake, triage, reproduce, root-cause, assess impact, record findings and propose fixes in a bug record under sdlc-docs/state/workflows/. This is the bug agent's primary skill. Load it before creating or updating any bug record.
 ---
 
 # Bug Analysis Skill
@@ -8,7 +8,7 @@ description: Use whenever a defect is reported or discovered — to intake, tria
 ## When to use this
 
 - A "fix this bug" request arrives, or anyone (human or agent) discovers a defect while doing other work.
-- An existing `pipeline/bugs/bug-NNN-<slug>.md` needs analysis, a fix proposal, or a status change.
+- An existing `sdlc-docs/state/workflows/bug-NNN/bug.md` needs analysis, a fix proposal, or a status change.
 
 ## When NOT to use this, and on failure
 
@@ -16,7 +16,7 @@ description: Use whenever a defect is reported or discovered — to intake, tria
 - An analysis-only or documentation-only request never authorizes a code fix.
 - If the bug cannot be reproduced, record `Cannot Reproduce` with what is needed; do not guess a root cause.
 - If a command, test run or live check fails for setup reasons (port clash, missing dependency, compile error), report it as a setup failure, fix only your own setup (never application code), and retry once. If it still fails, record the evidence as `Inspected` and say reproduction was not achieved.
-- If `pipeline/bugs/_template.md` is missing, stop and report it.
+- If `ai-sdlc/templates/bug-template.md` is missing, stop and report it.
 
 ## Standards this skill applies
 
@@ -24,7 +24,7 @@ A scaled-down version of normal defect management: **IEEE 1044** defect classifi
 
 ## The one-record rule
 
-One defect = one file `pipeline/bugs/bug-NNN-<slug>.md`, copied from `pipeline/bugs/_template.md`. Get the next number from the script, do not count by eye:
+One defect = one file `sdlc-docs/state/workflows/bug-NNN/bug.md`, copied from `ai-sdlc/templates/bug-template.md`. Get the next number from the script, do not count by eye:
 
 ```
 python .claude/skills/bug-analysis-skill/scripts/next_id.py bug [--json]
@@ -64,7 +64,7 @@ Record both, each with a one-line reason. The definitions of S1–S4 and P1–P4
 
 ## Impact and sweep (do not skip)
 
-- **Blast radius:** who else calls this code or consumes this data? Which other features depend on it (check `pipeline/features/*` dependencies)?
+- **Blast radius:** who else calls this code or consumes this data? Which other features depend on it (check `sdlc-docs/state/workflows/feature-NNN/spec.md` dependencies)?
 - **Similar-defect sweep:** search the repo for the same pattern and record the result, even if the answer is "none found".
 - **Data impact:** could bad data already exist? (In this repo state is in-memory, so say so.)
 - **Security / safety impact:** state "none identified" explicitly if so.
@@ -108,7 +108,7 @@ The status chain, side states and history rule are in `references/severity-statu
 
 ## Preventive action (CAPA)
 
-Every closed defect records at least one preventive action or an explicit "none needed" with reason: a new test, a rule in `pipeline/rules/`, a decision in `pipeline/decisions/`, a requirement change (via BA change control), or a review-checklist item. Preserve the historical failure and the superseded approach; do not erase them.
+Every closed defect records at least one preventive action or an explicit "none needed" with reason: a new test, a rule in `sdlc-docs/knowledge/development/`, a decision in `sdlc-docs/state/workflows/`, a requirement change (via BA change control), or a review-checklist item. Preserve the historical failure and the superseded approach; do not erase them.
 
 ## Metrics to record on close
 

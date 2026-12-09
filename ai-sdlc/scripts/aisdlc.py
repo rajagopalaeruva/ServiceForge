@@ -1,0 +1,448 @@
+"""AI SDLC framework tools. Run from the repository root.
+
+  python ai-sdlc/scripts/aisdlc.py init [--check] [--root DIR]    install ai-sdlc/ into .kiro/, .claude/, .githooks/; --check = drift test
+  python ai-sdlc/scripts/aisdlc.py policy --validate
+  python ai-sdlc/scripts/aisdlc.py scopes --check [--repo DIR]
+  python ai-sdlc/scripts/aisdlc.py workflows --check | --record
+  python ai-sdlc/scripts/aisdlc.py state <command> [id] --root DIR   (ADR-015; commands in the ADR, D-6)
+
+Optional --kit DIR points at another ai-sdlc folder (used by the tests).
+Exit codes: 0 ok, 1 findings, 2 usage or unreadable input.
+"""
+import argparse
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from aisdlc_lib import state as st  # noqa: E402
+from aisdlc_lib.miniyaml import YamlError, loads  # noqa: E402
+
+KIT = Path(__file__).resolve().parents[1]  # ai-sdlc/
+ROOT = Path(__file__).resolve().parents[2]  # repository root
+KINDS = {"orchestrator", "maker", "checker"}
+SCOPES = {"framework", "project"}
+TOOLS = {"read", "search", "write", "edit", "shell", "delegate"}
+OUT_KINDS = {"file", "section", "adr", "product"}
+SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
+
+
+def read_yaml(path):
+    try:
+        return loads(Path(path).read_text(encoding="utf-8-sig"))
+    except (OSError, YamlError) as e:
+        raise SystemExit(f"cannot read {path}: {e}") from None
+
+
+def load_agents(kit):
+    agents = {}
+    for f in sorted((kit / "agents").glob("*.md")):
+        m = re.match(r"^---\n(.*?)\n---\n", f.read_text(encoding="utf-8-sig"), re.S)
+        if not m:
+            raise SystemExit(f"{f.name}: no frontmatter")
+        try:
+            agents[f.stem] = loads(m.group(1))
+        except YamlError as e:
+            raise SystemExit(f"{f.name}: {e}") from None
+    return agents
+
+
+def check_agents(agents):
+    errs = []
+    for name, a in agents.items():
+        def bad(msg):
+            errs.append(f"agent {name}: {msg}")
+        if a.get("id") != name:
+            bad(f"id '{a.get('id')}' does not match file name")
+        if not SEMVER.match(str(a.get("version", ""))):
+            bad("version must be x.y.z")
+        if a.get("kind") not in KINDS:
+            bad(f"kind must be one of {sorted(KINDS)}")
+        if a.get("scope") not in SCOPES:
+            bad(f"scope must be one of {sorted(SCOPES)}")
+        if not a.get("description"):
+            bad("description missing")
+        tools = a.get("tools") or []
+        for t in tools:
+            if t not in TOOLS:
+                bad(f"unknown tool '{t}'")
+        res = a.get("resources") or {}
+        c = a.get("contract") or {}
+        for k in ("inputs", "outputs", "refuses"):
+            if not c.get(k):
+                bad(f"contract.{k} missing or empty")
+        if a.get("kind") == "checker":
+            if not (res.get("files") or res.get("skills")):
+                bad("checker needs a narrow resources list (files or skills)")
+            if "edit" in tools and not a.get("write_paths"):
+                bad("checker with edit needs write_paths")
+    return errs
+
+
+CLAUDE_TOOL = {"read": ["Read"], "search": ["Grep", "Glob"], "write": ["Write"], "edit": ["Edit"], "shell": ["Bash"],
+               "delegate": ["Task"]}
+
+
+def split_agent(text):
+    m = re.match(r"(?s)^---\n(.*?)\n---\n(.*)$", text.replace("\r\n", "\n"))
+    if not m:
+        raise SystemExit("agent definition without frontmatter")
+    return m.group(1), m.group(2)
+
+
+def claude_agent(a, body):
+    """The Claude Code subagent file for a definition (installed to .claude/agents/)."""
+    tools = []
+    for t in a.get("tools") or []:
+        tools += [c for c in CLAUDE_TOOL[t] if c not in tools]
+    return (f"---\nname: {a['id']}\ndescription: {a['description']}\ntools: {', '.join(tools)}\nmodel: inherit\n---\n" + body)
+
+
+def kiro_agent(a, out_dir, kit, checkers=()):
+    """Kiro V3 agent file (installed to .kiro/agents/). Written in the V3 format so kiro-cli does not rewrite it
+    (spike, Wave 1.5; re-checked at S3: a V3 file without `kiroUpgrade` loads and stays unchanged)."""
+    tools, rules = [], []
+
+    def add(x):
+        if x not in tools:
+            tools.append(x)
+    for t in a.get("tools") or []:
+        if t in ("read", "search"):
+            add("read")
+        elif t in ("write", "edit"):
+            add("write")
+        elif t == "shell":
+            add("shell")
+        elif t == "delegate":
+            add("use_subagent")
+    res = a.get("resources") or {}
+    resources = [f"file://{p}" for p in res.get("files") or []]
+    resources += [f"skill://.kiro/skills/{s}/SKILL.md" for s in res.get("skills") or []]
+    rel = os.path.relpath(kit / "agents" / f"{a['id']}.md", out_dir).replace("\\", "/")
+    doc = {"name": a["id"], "description": a["description"], "prompt": f"file://{rel}", "tools": tools,
+           "allowedTools": [t for t in tools if t == "read"], "resources": resources}
+    if "use_subagent" in tools:
+        names = [c for c in checkers if c != a["id"]]
+        tools += [f"subagent/{c}" for c in names]
+        doc["toolsSettings"] = {"use_subagent": {"availableAgents": names, "trustedAgents": []}}
+        rules += [{"capability": "subagent", "match": [c], "effect": "allow"} for c in names]
+    for p in a.get("write_paths") or []:
+        rules.append({"capability": "fs_write", "match": ["./" + p.strip("/") + "/**"], "effect": "allow"})
+    rules.append({"capability": "fs_read", "match": ["./**"], "effect": "allow"})
+    doc["permissions"] = {"rules": rules}
+    return json.dumps(doc, indent=2) + "\n"
+
+
+def norm(b):
+    return b.replace(b"\r\n", b"\n")
+
+
+def install_targets(kit, root):
+    """Every installed file for this framework: {path relative to root: bytes}. Pure, so --check and --apply agree."""
+    kit, root = Path(kit), Path(root)
+    out = {}
+    agents = load_agents(kit)
+    errs = check_agents(agents)
+    if errs:
+        raise SystemExit("\n".join(errs))
+    checkers = [n for n, a in agents.items() if a.get("kind") == "checker"]
+    for n, a in agents.items():
+        _, body = split_agent((kit / "agents" / f"{n}.md").read_text(encoding="utf-8-sig"))
+        out[f".claude/agents/{n}.md"] = claude_agent(a, body).encode("utf-8")
+        out[f".kiro/agents/{n}.json"] = kiro_agent(a, root / ".kiro" / "agents", kit, checkers).encode("utf-8")
+    for f in sorted((kit / "skills").rglob("*")) if (kit / "skills").is_dir() else []:
+        if f.is_file() and "__pycache__" not in f.parts:
+            rel = f.relative_to(kit / "skills").as_posix()
+            out[f".claude/skills/{rel}"] = out[f".kiro/skills/{rel}"] = f.read_bytes()
+    for sub, dest in (("hooks/kiro", ".kiro/hooks"), ("hooks/githooks", ".githooks"), ("steering", ".kiro/steering/sdlc")):
+        d = kit / sub
+        for f in sorted(d.glob("*")) if d.is_dir() else []:
+            if f.is_file():
+                out[f"{dest}/{f.name}"] = norm(f.read_bytes()) if dest == ".githooks" else f.read_bytes()
+    return out
+
+
+def cmd_init(args, kit):
+    """Install the framework into .kiro/, .claude/ and .githooks/. --check reports drift and writes nothing."""
+    root = Path(args.root).resolve()
+    want = install_targets(kit, root)
+    managed = (".claude/agents", ".kiro/agents")
+    drift = []
+    for rel, data in want.items():
+        p = root / rel
+        if not p.is_file():
+            drift.append(f"missing {rel}")
+        elif (p.read_bytes() != data) if rel.startswith(".githooks/") else (norm(p.read_bytes()) != norm(data)):
+            drift.append(f"differs {rel}")  # shell hooks must be byte-equal (LF only, .gitattributes eol=lf)
+    for d in managed:  # an installed agent file without a definition
+        folder = root / d
+        have = {f"{d}/{f.name}" for f in folder.glob("*") if f.is_file() and f.suffix in (".md", ".json")} if folder.is_dir() else set()
+        drift += [f"orphan {rel}" for rel in sorted(have - set(want))]
+    if args.check:
+        print("\n".join(drift) if drift else f"INIT OK ({len(want)} installed files equal their source)")
+        return 1 if drift else 0
+    changed = 0
+    for rel, data in want.items():
+        p = root / rel
+        if not p.is_file() or (p.read_bytes() != data if rel.startswith(".githooks/") else norm(p.read_bytes()) != norm(data)):
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(data)
+            changed += 1
+    orphans = [d for d in drift if d.startswith("orphan ")]
+    print(f"init: {len(want)} installed files, {changed} written" + (f"; not removed: {orphans}" if orphans else ""))
+    return 0
+
+
+def load_workflows(kit):
+    return {f.stem: read_yaml(f) for f in sorted((kit / "workflows").glob("*.yaml"))}
+
+
+def check_workflows(wfs, agents):
+    errs = []
+    for name, w in wfs.items():
+        def bad(msg):
+            errs.append(f"workflow {name}: {msg}")
+        if w.get("id") != name:
+            bad("id does not match file name")
+        if not SEMVER.match(str(w.get("version", ""))):
+            bad("version must be x.y.z")
+        if w.get("status") not in ("active", "draft"):
+            bad("status must be active or draft")
+        seen = set()
+        stages = w.get("stages") or []
+        if not stages:
+            bad("no stages")
+        for s in stages:
+            sid = s.get("id")
+            def sbad(msg):
+                bad(f"stage {sid}: {msg}")
+            if not sid or sid in seen:
+                sbad("missing or duplicate id")
+            seen.add(sid)
+            mk, ck = s.get("maker"), s.get("checker")
+            if mk not in agents:
+                sbad(f"unknown maker '{mk}'")
+            if ck is not None and ck not in agents:
+                sbad(f"unknown checker '{ck}'")
+            if ck is not None and ck == mk:
+                sbad("maker and checker are the same agent")
+            if ck is not None and ck in agents and agents[ck].get("kind") != "checker":
+                sbad(f"checker '{ck}' is not a checker agent")
+            if ck is None and mk in agents and agents[mk].get("kind") in ("maker", "orchestrator") \
+                    and not s.get("approval"):
+                sbad("a maker stage with no checker needs a human approval")
+            if not isinstance(s.get("approval"), bool):
+                sbad("approval must be true or false")
+            if not s.get("gate"):
+                sbad("gate missing")
+            if not s.get("outputs"):
+                sbad("outputs missing")
+            if w.get("status") == "active":
+                if not s.get("phase"):
+                    sbad("phase missing")
+                for o in s.get("outputs") or []:
+                    if not isinstance(o, dict) or not o.get("id"):
+                        sbad("an output must be a map with an id")
+                        continue
+                    k = o.get("kind")
+                    if k not in OUT_KINDS:
+                        sbad(f"output {o.get('id')}: kind must be one of {sorted(OUT_KINDS)}")
+                    elif k == "file" and not o.get("file"):
+                        sbad(f"output {o['id']}: kind file needs file")
+                    elif k == "section" and not o.get("in"):
+                        sbad(f"output {o['id']}: kind section needs in")
+    return errs
+
+
+def check_history(kit, wfs):
+    """Every active workflow version is recorded in workflows/history/ and the copy has the same stages."""
+    errs = []
+    hist = kit / "workflows" / "history"
+    for f in sorted(hist.glob("*.yaml")) if hist.is_dir() else []:
+        w = read_yaml(f)
+        if f.stem != f"{w.get('id')}-{w.get('version')}":
+            errs.append(f"history {f.name}: file name must be <id>-<version>.yaml")
+    for name, w in wfs.items():
+        if w.get("status") != "active":
+            continue
+        copy_ = hist / f"{name}-{w.get('version')}.yaml"
+        if not copy_.is_file():
+            errs.append(f"workflow {name}: version {w.get('version')} is not recorded; run workflows --record")
+            continue
+        a = [(s.get("id"), s.get("phase")) for s in w.get("stages") or []]
+        b = [(s.get("id"), s.get("phase")) for s in read_yaml(copy_).get("stages") or []]
+        if a != b:
+            errs.append(f"workflow {name}: stages differ from the recorded copy of version {w.get('version')}; bump the version")
+    return errs
+def cmd_workflows(args, kit):
+    agents = load_agents(kit)
+    wfs = load_workflows(kit)
+    if args.record:
+        hist = kit / "workflows" / "history"
+        hist.mkdir(exist_ok=True)
+        n = 0
+        for name, w in wfs.items():
+            if w.get("status") == "active" and not (hist / f"{name}-{w.get('version')}.yaml").is_file():
+                (hist / f"{name}-{w.get('version')}.yaml").write_text(
+                    (kit / "workflows" / f"{name}.yaml").read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+                n += 1
+        print(f"recorded {n} workflow versions")
+        return 0
+    errs = check_workflows(wfs, agents) + check_history(kit, wfs)
+    print("\n".join(errs) if errs else "WORKFLOWS OK")
+    return 1 if errs else 0
+def _git_head(root):
+    import subprocess
+    try:
+        r = subprocess.run(["git", "-C", str(root), "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=10)
+        return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
+    except (OSError, subprocess.SubprocessError):
+        return None
+def cmd_state(args, kit):
+    root = Path(args.root)
+    wdir = root / "sdlc-docs" / "state" / "workflows"
+    adr_dir = root / "sdlc-docs" / "knowledge" / "architecture" / "decisions"
+    c = args.command
+    try:
+        if c == "schema":
+            doc = st.schema_doc()
+            if args.write:
+                p = kit / "schemas" / "state.schema.json"
+                p.parent.mkdir(exist_ok=True)
+                p.write_text(doc, encoding="utf-8", newline="\n")
+                print(f"wrote {p}")
+            else:
+                print(doc, end="")
+            return 0
+        if c == "init":
+            typ, num = args.items[0], int(args.items[1])
+            s, defn = st.new_state(kit, typ, num, args.slug, args.title, args.at)
+            if args.dry_run:
+                print(json.dumps(s, indent=2))
+                return 0
+            folder = wdir / s["id"]
+            if folder.exists():
+                raise st.StateError(f"{s['id']} already exists (numbers are never reused)")
+            folder.mkdir(parents=True)
+            with st.Lock(folder):
+                st.write(folder, s, defn)
+            print(f"created {folder}")
+            return 0
+        wid = args.items[0]
+        folder = wdir / wid
+        s = st.load(folder)
+        defn = st.definition(kit, s["workflow"]["id"], s["workflow"]["version"])
+        if c == "check":
+            errs = st.validate(s, defn, folder.name) + st.consistency(s, folder, adr_dir) + st.hash_findings(s, root)
+            print("\n".join(errs) if errs else f"STATE OK ({wid})")
+            return 1 if errs else 0
+        if c == "resume":
+            print(st.resume_text(s))
+            return 0
+        if c == "render":
+            (folder / "state.md").write_text(st.render_md(s), encoding="utf-8", newline="\n")
+            return 0
+        with st.Lock(folder):
+            if c == "migrate-workflow":
+                s, defn = st.migrate_workflow(s, kit, args.at)
+            elif c == "import":
+                s = json.loads(Path(args.file).read_text(encoding="utf-8"))
+            else:
+                s = st.apply(s, defn, c, at=args.at, stage=args.stage, by=args.by, note=args.note, step=args.step,
+                             commit=args.commit or _git_head(root), to=args.to)
+            st.write(folder, s, defn)
+        print(f"{c} ok ({wid}: {s['status']}, current stage {s['current_stage']})")
+        return 0
+    except (st.StateError, IndexError, ValueError, OSError) as e:
+        print(f"state {c}: {e}")
+        return 1
+def check_policy(pol, wfs):
+    errs = []
+    if not isinstance(pol, dict) or pol.get("version") != 1:
+        return ["policies: version must be 1"]
+    if not isinstance(pol.get("checker_independence"), bool):
+        errs.append("policies: checker_independence must be true or false")
+    d = pol.get("defaults") or {}
+    def limits(where, o):
+        for k in ("max_retries", "max_iterations"):
+            if k in o and (not isinstance(o[k], int) or isinstance(o[k], bool) or o[k] < 0):
+                errs.append(f"{where}: {k} must be an integer >= 0")
+        if "on_limit" in o and o["on_limit"] not in ("escalate", "stop"):
+            errs.append(f"{where}: on_limit must be escalate or stop")
+    for k in ("max_retries", "max_iterations", "on_limit"):
+        if k not in d:
+            errs.append(f"policies defaults: {k} missing")
+    limits("policies defaults", d)
+    for i, o in enumerate(pol.get("stages") or []):
+        w, s = o.get("workflow"), o.get("stage")
+        if w not in wfs:
+            errs.append(f"policies stages[{i}]: unknown workflow '{w}'")
+        elif s not in [x.get("id") for x in wfs[w].get("stages") or []]:
+            errs.append(f"policies stages[{i}]: workflow '{w}' has no stage '{s}'")
+        limits(f"policies stages[{i}]", o)
+    b = (pol.get("budgets") or {}).get("per_stage_tokens")
+    if b is not None and (not isinstance(b, int) or isinstance(b, bool) or b < 0):
+        errs.append("policies budgets: per_stage_tokens must be null or an integer >= 0")
+    return errs
+
+
+def cmd_policy(args, kit):
+    agents = load_agents(kit)
+    errs = check_agents(agents) + check_workflows(load_workflows(kit), agents)
+    errs += check_policy(read_yaml(kit / "config" / "policies.yaml"), load_workflows(kit))
+    print("\n".join(errs) if errs else "POLICY OK")
+    return 1 if errs else 0
+
+
+def cmd_scopes(args, kit):
+    marks = read_yaml(kit / "config" / "scope-marks.yaml")
+    repo = Path(args.repo)
+    found = {"skills": {p.parent.name for p in repo.glob("ai-sdlc/skills/*/SKILL.md")},
+             "rules": {p.stem for p in [*repo.glob("sdlc-docs/knowledge/development/*.md"),
+                                        *repo.glob("ai-sdlc/config/security-baseline.md")]}}
+    errs = []
+    for kind, names in found.items():
+        have = marks.get(kind) or {}
+        errs += [f"{kind}: '{n}' has no scope mark" for n in sorted(names - set(have))]
+        errs += [f"{kind}: mark for '{n}' but no such file" for n in sorted(set(have) - names)]
+        errs += [f"{kind}: '{n}' has invalid scope '{v}'" for n, v in sorted(have.items()) if v not in SCOPES]
+    print("\n".join(errs) if errs else "SCOPES OK")
+    return 1 if errs else 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="aisdlc")
+    ap.add_argument("--kit", default=str(KIT))
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    a = sub.add_parser("init")
+    a.add_argument("--check", action="store_true")
+    a.add_argument("--root", default=str(ROOT))
+    p = sub.add_parser("policy")
+    p.add_argument("--validate", action="store_true", required=True)
+    s = sub.add_parser("scopes")
+    s.add_argument("--check", action="store_true", required=True)
+    s.add_argument("--repo", default=str(ROOT))
+    w = sub.add_parser("workflows")
+    wg = w.add_mutually_exclusive_group(required=True)
+    wg.add_argument("--check", action="store_true")
+    wg.add_argument("--record", action="store_true")
+    z = sub.add_parser("state")
+    z.add_argument("command", choices=["init", "stage-start", "stage-done", "approve", "reject", "skip", "fail",
+                                       "block", "unblock", "rework", "defer", "undefer", "abandon", "checkpoint",
+                                       "migrate-workflow", "import", "check", "render", "resume", "schema"])
+    z.add_argument("items", nargs="*")
+    z.add_argument("--root", default=".")
+    for o in ("slug", "title", "stage", "by", "note", "step", "commit", "to", "at", "file"):
+        z.add_argument(f"--{o}")
+    z.add_argument("--dry-run", action="store_true")
+    z.add_argument("--write", action="store_true")
+    args = ap.parse_args(argv)
+    kit = Path(args.kit)
+    return {"init": cmd_init, "policy": cmd_policy, "scopes": cmd_scopes,
+            "workflows": cmd_workflows, "state": cmd_state}[args.cmd](args, kit)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

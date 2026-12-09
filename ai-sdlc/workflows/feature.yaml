@@ -1,0 +1,81 @@
+﻿# Workflow: new feature. Derived from ServiceForge ai-sdlc/docs/phases.md (phases 1 to 7).
+# 0.2.0 (ADR-015): phase on every stage; outputs declare kind (file, section, adr, product).
+id: feature
+version: 0.2.0
+status: active
+description: "New feature from intent to merged, tested change."
+stages:
+  - id: requirements
+    phase: planning
+    maker: ba-agent
+    checker: reviewer-agent
+    gate: "Intent given"
+    approval: true
+    outputs:
+      - id: spec
+        kind: file
+        file: spec.md
+  - id: adr
+    phase: design
+    maker: architect-agent
+    checker: reviewer-agent
+    gate: "gate --role Architect"
+    approval: false
+    outputs:
+      - id: adr
+        kind: adr
+  - id: design-review
+    phase: design
+    maker: reviewer-agent
+    checker: null
+    gate: "adr stage done"
+    approval: true
+    outputs:
+      - id: design-review-rows
+        kind: section
+        in: adr
+  - id: plan
+    phase: planning
+    maker: architect-agent
+    checker: reviewer-agent
+    gate: "gate --role Planner"
+    approval: true
+    outputs:
+      - id: plan
+        kind: file
+        file: plan.md
+      - id: decisions
+        kind: file
+        file: decisions.md
+        optional: true
+  - id: build
+    phase: development
+    maker: developer-agent
+    checker: reviewer-agent
+    gate: "gate --role Developer"
+    approval: false
+    outputs:
+      - id: code
+        kind: product
+  - id: test
+    phase: testing
+    maker: tester-agent
+    checker: null
+    gate: "gate --role Tester"
+    approval: true
+    outputs:
+      - id: tests
+        kind: product
+      - id: test-evidence
+        kind: section
+        in: spec.md
+  - id: review
+    phase: review
+    maker: code-review-agent
+    checker: null
+    gate: "test stage done"
+    approval: true
+    outputs:
+      - id: review-findings
+        kind: section
+        in: plan.md

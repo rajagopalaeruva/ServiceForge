@@ -1,0 +1,25 @@
+{
+  "name": "developer-agent",
+  "description": "Implements committed feature specifications following stack conventions and active rules. Additionally diagnoses bugs, proposes fixes, and implements approved, regression-backed corrections.",
+  "prompt": "file://../../ai-sdlc/agents/developer-agent.md",
+  "tools": [
+    "read",
+    "write",
+    "shell"
+  ],
+  "allowedTools": [
+    "read"
+  ],
+  "resources": [],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "match": [
+          "./**"
+        ],
+        "effect": "allow"
+      }
+    ]
+  }
+}

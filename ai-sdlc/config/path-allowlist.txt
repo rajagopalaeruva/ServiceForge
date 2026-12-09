@@ -1,0 +1,17 @@
+# Files allowed to name an old root: history, ADRs and the path map itself (ADR-012 D4). Reviewed file; one reason per line.
+ai-sdlc/config/*   # the check's own config lists the old roots
+ai-sdlc/docs/decisions/*   # framework ADRs name old paths as history
+sdlc-docs/knowledge/architecture/decisions/*   # product ADRs
+ai-sdlc/docs/path-map.md
+ai-sdlc/docs/history/*
+ai-sdlc/docs/evidence/*   # measured evidence and experiments keep the paths they were written with
+ai-sdlc/scripts/tests/*   # tests build legacy and v2 layouts in temp folders on purpose
+ai-sdlc/scripts/pipeline_tools/resolver.py   # holds the legacy layout table
+ai-sdlc/scripts/pipeline_tools/paths_check.py   # names the config folders
+ai-sdlc/tools/memory_pipeline/src/config.mjs   # legacy-layout fallbacks, as in resolver.py
+ai-sdlc/tools/memory_pipeline/test/*   # fixtures build the legacy layout
+sdlc-docs/state/*   # records quote the paths they were written with (ADR-012 D3: moved records are not edited)
+sdlc-docs/knowledge/*   # same
+sdlc-docs/memory/*   # same: seed and extracted records carry the source paths of their time
+backend/*   # product code comments cite rule files by their old path; the product layer is unchanged in S3
+.github/*   # Copilot wrappers and guard: ADR-010 is deferred, no stage edits them

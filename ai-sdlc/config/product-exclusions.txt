@@ -1,0 +1,29 @@
+﻿# Globs under ai-sdlc/ exempt from the product-token check. One reason per line (ADR-012 D4).
+ai-sdlc/docs/decisions/*      # framework ADRs name the product as history (for example ADR-007)
+ai-sdlc/docs/history/*        # history
+ai-sdlc/docs/evidence/*       # memory audit, store results, experiments: measured on the product replay data
+ai-sdlc/tools/memory_pipeline/test/*   # replay fixtures and sample namespaces
+ai-sdlc/tools/memory_pipeline/*-smoke.mjs   # sample namespaces
+ai-sdlc/tools/memory_pipeline/src/stores/qdrant-store.mjs   # hash salt serviceforge-memory: cannot change without changing every stored Qdrant id
+ai-sdlc/config/*   # the check's own config lists the product tokens and the project scope marks
+ai-sdlc/docs/path-map.md   # history of moves
+# S3a: files that still name the product; S3b rewrites each one neutrally and removes its line
+ai-sdlc/agents/architect-agent.md   # S3b
+ai-sdlc/agents/ba-agent.md   # S3b
+ai-sdlc/agents/bug-agent.md   # S3b
+ai-sdlc/agents/tester-agent.md   # S3b
+ai-sdlc/docs/ARCHITECTURE.md   # S3b
+ai-sdlc/scripts/tests/test_guard_shell.py   # S3b
+ai-sdlc/scripts/tests/test_resolver.py   # S3b
+ai-sdlc/scripts/tests/test_resolver_guard.py   # S3b
+ai-sdlc/scripts/tests/test_s2.py   # S3b
+ai-sdlc/skills/build-code-skill/SKILL.md   # S3b
+ai-sdlc/skills/code-review-skill/references/checklists.md   # S3b
+ai-sdlc/skills/migration-safety-skill/SKILL.md   # S3b
+ai-sdlc/skills/migration-safety-skill/scripts/find_consumers.py   # S3b
+ai-sdlc/skills/review-skill/references/code-mode.md   # S3b
+ai-sdlc/skills/test-verification-skill/SKILL.md   # S3b
+ai-sdlc/tools/memory_pipeline/src/config.mjs   # S3b
+ai-sdlc/workflows/feature.yaml   # S3b
+ai-sdlc/workflows/history/feature-0.1.0.yaml   # S3b
+ai-sdlc/workflows/history/feature-0.2.0.yaml   # S3b

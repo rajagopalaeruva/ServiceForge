@@ -1,0 +1,625 @@
+"""Workflow state (ADR-015): validator, commands, consistency check, writer. Standard library only."""
+import copy
+import json
+import os
+import re
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .miniyaml import YamlError, loads
+
+SCHEMA_VERSION = 1
+TYPES = ("feature", "bug", "migration", "discovery", "tech-debt")
+STATE_TYPES = ("feature", "bug")  # types that get a state.json now (ADR-015 D-1)
+TOP_REQUIRED = ("schema_version", "id", "type", "number", "slug", "workflow", "status", "created",
+                "updated", "current_stage", "stages", "checkpoint")
+TOP_OPTIONAL = ("title", "migrated_from")
+STAGE_REQUIRED = ("id", "phase", "status", "attempts", "rework_cycles", "approval")
+STAGE_OPTIONAL = ("started", "completed", "artifacts", "note")
+APPROVAL_KEYS = ("state", "by", "at")
+CHECKPOINT_KEYS = ("stage", "step", "at", "commit")
+ARTIFACT_KEYS = ("path", "anchor", "sha256")
+MIGRATED_KEYS = ("paths", "commit", "note")
+WORKFLOW_KEYS = ("id", "version")
+STAGE_STATUS = ("pending", "in_progress", "awaiting_approval", "done", "skipped", "failed", "blocked")
+ACTIVE = ("in_progress", "awaiting_approval", "failed", "blocked")
+APPROVAL_STATE = ("not_required", "pending", "approved", "rejected", "migrated")
+WF_STATUS = ("not_started", "in_progress", "blocked", "deferred", "done", "abandoned")
+SLUG = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+TS = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+SHA = re.compile(r"^[0-9a-f]{64}$")
+STALE_LOCK_SECONDS = 600
+
+
+class StateError(Exception):
+    pass
+
+
+def now():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+# ---------- workflow definitions ----------
+def _stage_def(s):
+    return {"id": s.get("id"), "phase": s.get("phase"), "approval": bool(s.get("approval"))}
+
+
+def definition(kit, wf_id, version=None):
+    """Stage list of a workflow at one version: current file if it matches, else the history copy."""
+    kit = Path(kit)
+    cur = kit / "workflows" / f"{wf_id}.yaml"
+    for path in ([cur] if cur.is_file() else []) + [kit / "workflows" / "history" / f"{wf_id}-{version}.yaml"]:
+        if path.is_file():
+            try:
+                w = loads(path.read_text(encoding="utf-8-sig"))
+            except YamlError as e:
+                raise StateError(f"{path.name}: {e}") from None
+            if version is None or str(w.get("version")) == str(version):
+                return [_stage_def(s) for s in w.get("stages") or []]
+    raise StateError(f"no definition of workflow '{wf_id}' version '{version}'")
+
+
+def current_version(kit, wf_id):
+    p = Path(kit) / "workflows" / f"{wf_id}.yaml"
+    if not p.is_file():
+        raise StateError(f"no workflow file {p.name}")
+    return str(loads(p.read_text(encoding="utf-8-sig")).get("version"))
+
+
+# ---------- validator ----------
+def _keys(obj, required, optional, where, errs):
+    if not isinstance(obj, dict):
+        errs.append(f"{where}: must be an object")
+        return False
+    for k in required:
+        if k not in obj:
+            errs.append(f"{where}: missing key '{k}'")
+    for k in obj:
+        if k not in required and k not in optional:
+            errs.append(f"{where}: unknown key '{k}'")
+    return True
+
+
+def _ts(v, where, errs, allow_none=True):
+    if v is None and allow_none:
+        return
+    if not isinstance(v, str) or not TS.match(v):
+        errs.append(f"{where}: must be ISO 8601 UTC like 2026-01-01T00:00:00Z")
+
+
+def _int(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def validate(s, defn, folder=None):
+    """Return a list of findings (empty means valid). defn is the stage list of the recorded version."""
+    errs = []
+    if not _keys(s, TOP_REQUIRED, TOP_OPTIONAL, "state", errs):
+        return errs
+    if s.get("schema_version") != SCHEMA_VERSION:
+        errs.append(f"schema_version must be {SCHEMA_VERSION}")
+    t, n = s.get("type"), s.get("number")
+    if t not in TYPES:
+        errs.append(f"type must be one of {list(TYPES)}")
+    if not _int(n) or not 1 <= n <= 999:
+        errs.append("number must be an integer from 1 to 999")
+    elif t in TYPES and s.get("id") != f"{t}-{n:03d}":
+        errs.append(f"id '{s.get('id')}' must equal '{t}-{n:03d}'")
+    if folder is not None and s.get("id") != folder:
+        errs.append(f"id '{s.get('id')}' differs from folder name '{folder}'")
+    if not isinstance(s.get("slug"), str) or not SLUG.match(s["slug"]):
+        errs.append("slug must match ^[a-z0-9]+(-[a-z0-9]+)*$")
+    wf = s.get("workflow")
+    if _keys(wf, WORKFLOW_KEYS, (), "workflow", errs) and wf.get("id") != t:
+        errs.append(f"workflow.id '{wf.get('id')}' must equal type '{t}'")
+    _ts(s.get("created"), "created", errs, False)
+    _ts(s.get("updated"), "updated", errs, False)
+    mig = s.get("migrated_from")
+    if mig is not None:
+        _keys(mig, ("paths", "commit"), ("note",), "migrated_from", errs)
+    wstatus = s.get("status")
+    if wstatus not in WF_STATUS:
+        errs.append(f"status must be one of {list(WF_STATUS)}")
+    stages = s.get("stages")
+    if not isinstance(stages, list) or not stages:
+        errs.append("stages must be a non-empty list")
+        return errs
+    ids = [x.get("id") if isinstance(x, dict) else None for x in stages]
+    want = [(d["id"], d["phase"]) for d in defn]
+    have = [(x.get("id"), x.get("phase")) if isinstance(x, dict) else (None, None) for x in stages]
+    if have != want:
+        errs.append(f"stage list differs from the workflow definition: have {have}, want {want}")
+    adef = {d["id"]: d["approval"] for d in defn}
+    seen_open = False
+    active = 0
+    for st in stages:
+        if not isinstance(st, dict):
+            errs.append("stage: must be an object")
+            continue
+        sid = st.get("id")
+        w = f"stage {sid}"
+        _keys(st, STAGE_REQUIRED, STAGE_OPTIONAL, w, errs)
+        status = st.get("status")
+        if status not in STAGE_STATUS:
+            errs.append(f"{w}: status must be one of {list(STAGE_STATUS)}")
+        for k in ("attempts", "rework_cycles"):
+            if not _int(st.get(k)) or st.get(k) < 0:
+                errs.append(f"{w}: {k} must be an integer >= 0")
+        for k in ("started", "completed"):
+            _ts(st.get(k), f"{w}: {k}", errs)
+        ap = st.get("approval")
+        astate = None
+        if _keys(ap, ("state",), ("by", "at"), f"{w}: approval", errs):
+            astate = ap.get("state")
+            if astate not in APPROVAL_STATE:
+                errs.append(f"{w}: approval.state must be one of {list(APPROVAL_STATE)}")
+            needs = adef.get(sid)
+            if needs is False and astate in ("pending", "approved", "rejected"):
+                errs.append(f"{w}: approval '{astate}' on a stage that needs no approval")
+            if needs is True and astate == "not_required":
+                errs.append(f"{w}: 'not_required' on a stage that needs approval")
+            if astate == "approved":
+                if not ap.get("by") or not ap.get("at"):
+                    errs.append(f"{w}: approved needs 'by' and 'at'")
+                _ts(ap.get("at"), f"{w}: approval.at", errs)
+            if astate == "migrated" and mig is None:
+                errs.append(f"{w}: approval 'migrated' needs migrated_from")
+        for a in st.get("artifacts") or []:
+            if _keys(a, ("path",), ARTIFACT_KEYS[1:], f"{w}: artifact", errs) and a.get("sha256") is not None \
+                    and not SHA.match(str(a["sha256"])):
+                errs.append(f"{w}: artifact sha256 must be 64 hex characters")
+        if status in ("done", "skipped"):
+            if seen_open:
+                errs.append(f"{w}: '{status}' after a stage that is not done or skipped")
+        else:
+            seen_open = True
+        if status in ACTIVE:
+            active += 1
+        if status == "done":
+            if st.get("completed") is None and mig is None:
+                errs.append(f"{w}: done needs 'completed'")
+            if astate not in ("approved", "not_required", "migrated"):
+                errs.append(f"{w}: done needs approval approved, not_required or migrated")
+        if status == "awaiting_approval" and astate != "pending":
+            errs.append(f"{w}: awaiting_approval needs approval 'pending'")
+        if status == "skipped":
+            if not str(st.get("note") or "").strip():
+                errs.append(f"{w}: skipped needs a note")
+            if adef.get(sid) and astate not in ("approved", "migrated"):
+                errs.append(f"{w}: skipping an approval stage needs approval approved or migrated")
+    if active > 1:
+        errs.append("more than one stage is in_progress, awaiting_approval, failed or blocked")
+    sts = [st.get("status") for st in stages if isinstance(st, dict)]
+    open_ids = [st.get("id") for st in stages if isinstance(st, dict) and st.get("status") not in ("done", "skipped")]
+    all_closed = not open_ids
+    expect_cur = open_ids[0] if open_ids else None
+    if s.get("current_stage") != expect_cur:
+        errs.append(f"current_stage must be {expect_cur!r}")
+    if all_closed and wstatus != "done":
+        errs.append("all stages are done or skipped, so status must be 'done'")
+    if wstatus == "done" and not all_closed:
+        errs.append("status 'done' needs every stage done or skipped")
+    if wstatus == "not_started" and any(x != "pending" for x in sts):
+        errs.append("status 'not_started' needs every stage pending")
+    if any(x in ("failed", "blocked") for x in sts) and wstatus != "blocked":
+        errs.append("a failed or blocked stage needs workflow status 'blocked'")
+    cp = s.get("checkpoint")
+    if cp is None:
+        if wstatus not in ("not_started", "done", "abandoned") and mig is None:
+            errs.append("checkpoint may be null only for not_started, done, abandoned or migrated workflows")
+    elif _keys(cp, CHECKPOINT_KEYS, (), "checkpoint", errs):
+        if cp.get("stage") not in ids:
+            errs.append("checkpoint.stage is not a stage of this workflow")
+        _ts(cp.get("at"), "checkpoint.at", errs, False)
+    return errs
+
+
+# ---------- consistency with the Markdown rows (D-5 table) ----------
+SPEC_WORDS = ("In Review", "In Progress", "Implemented", "Approved", "Verified", "Pre", "Draft", "Done")
+SPEC_OK = {"Approved", "In Progress", "Implemented", "Verified", "Done"}
+PLAN_OK = {"Approved", "In Progress", "Done"}
+BUG_ORDER = ["New", "Triaged", "Reproduced", "Analysed", "Fix Proposed", "Approved", "Regression Reproduced",
+             "Implemented", "Verified", "Closed"]
+BUG_NEED = {"triage": "Triaged", "reproduce": "Reproduced", "fix-proposal": "Approved",
+            "regression-test": "Regression Reproduced", "implement": "Implemented", "verify": "Verified"}
+
+
+def _status_cell(path):
+    try:
+        for line in Path(path).read_text(encoding="utf-8-sig").splitlines():
+            m = re.match(r"^\|\s*\*\*Status\*\*\s*\|\s*([^|]*?)\s*\|", line)
+            if m:
+                return m.group(1).strip("` ")
+    except OSError:
+        pass
+    return None
+
+
+def _word(cell, words):
+    for w in sorted(words, key=len, reverse=True):
+        if cell and cell.lower().startswith(w.lower()):
+            return w
+    return None
+
+
+def _tasks(plan):
+    out = []
+    try:
+        lines = Path(plan).read_text(encoding="utf-8-sig").splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        if re.match(r"^\|\s*(T-[\w]+)\s*\|", line, re.I):
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if len(cells) >= 10:
+                out.append(cells[9])
+    return out
+
+
+def _adr_info(adr_dir, number):
+    """Statuses of the product ADRs written for one feature (front matter `feature:`)."""
+    res = []
+    for f in sorted(Path(adr_dir).glob("ADR-*.md")) if Path(adr_dir).is_dir() else []:
+        fm = re.match(r"^---\n(.*?)\n---", f.read_text(encoding="utf-8-sig").replace("\r\n", "\n"), re.S)
+        if not fm:
+            continue
+        feat = re.search(r"^feature:\s*(\S+)", fm.group(1), re.M)
+        stat = re.search(r"^status:\s*(\S+)", fm.group(1), re.M)
+        if feat and feat.group(1) == str(number):
+            res.append(stat.group(1) if stat else "")
+    return res
+
+
+def _no_adr_row(adr_dir, number):
+    idx = Path(adr_dir) / "_index.md"
+    if not idx.is_file():
+        return False
+    t = idx.read_text(encoding="utf-8-sig")
+    m = re.search(r"## Features without ADRs(.*?)(\n## |\Z)", t, re.S)
+    return bool(m and re.search(rf"^\|\s*{number}\s*\|", m.group(1), re.M))
+
+
+def consistency(s, folder, adr_dir=None):
+    """Compare stages marked done with the Markdown rows (ADR-015 D-5). Returns findings."""
+    folder = Path(folder)
+    errs = []
+    mig = s.get("migrated_from") is not None
+    st = {x["id"]: x["status"] for x in s["stages"]}
+
+    def done(i):
+        return st.get(i) == "done"
+    if s["type"] == "feature":
+        if done("requirements"):
+            w = _word(_status_cell(folder / "spec.md"), SPEC_WORDS)
+            if not (w in SPEC_OK or (w == "Pre" and mig)):
+                errs.append(f"requirements is done but spec.md Status is {w!r}")
+        if adr_dir is not None and (done("adr") or done("design-review")):
+            adrs = _adr_info(adr_dir, s["number"])
+            if done("adr") and not adrs and not _no_adr_row(adr_dir, s["number"]):
+                errs.append("adr is done but the feature has no ADR file and no 'Features without ADRs' row")
+            if done("design-review") and "proposed" in adrs:
+                errs.append("design-review is done but an ADR of the feature is still 'proposed'")
+        if done("plan"):
+            w = _word(_status_cell(folder / "plan.md"), ("In Progress", "Approved", "Done", "Draft", "In Review"))
+            if w not in PLAN_OK:
+                errs.append(f"plan is done but plan.md Status is {w!r}")
+        tasks = _tasks(folder / "plan.md")
+        if done("build") and tasks and any(t not in ("Built", "Verified") for t in tasks):
+            errs.append("build is done but a plan task is not Built or Verified")
+        if done("test") and tasks and (any(t not in ("Built", "Verified") for t in tasks) or "Verified" not in tasks):
+            errs.append("test is done but a plan task is still open or none is Verified")
+    elif s["type"] == "bug":
+        cell = _status_cell(folder / "bug.md")
+        w = _word(cell, BUG_ORDER + ["Deferred", "Routed to BA", "Cannot Reproduce", "Duplicate", "Rejected", "Reopened"])
+        if w in BUG_ORDER:
+            for sid, need in BUG_NEED.items():
+                if done(sid) and BUG_ORDER.index(w) < BUG_ORDER.index(need):
+                    errs.append(f"{sid} is done but bug.md Status is {w!r} (needs {need} or later)")
+        elif any(done(sid) for sid in BUG_NEED) and not mig and w is None:
+            errs.append("a stage is done but bug.md has no Status row")
+    return errs
+
+
+# ---------- frozen-artifact hash ----------
+def adr_hash(path):
+    t = Path(path).read_bytes().decode("utf-8-sig").replace("\r\n", "\n")
+    t = re.sub(r"^(status|date|decision-makers):.*\n", "", t, count=3, flags=re.M)
+    t = re.split(r"^## Design review", t, maxsplit=1, flags=re.M)[0]
+    import hashlib
+    return hashlib.sha256(t.encode("utf-8")).hexdigest()
+
+
+def hash_findings(s, repo):
+    errs = []
+    for st in s["stages"]:
+        for a in st.get("artifacts") or []:
+            if a.get("sha256"):
+                p = Path(repo) / a["path"]
+                if not p.is_file():
+                    errs.append(f"{st['id']}: artifact {a['path']} is missing")
+                elif adr_hash(p) != a["sha256"]:
+                    errs.append(f"{st['id']}: {a['path']} changed after approval (sha256 mismatch)")
+    return errs
+
+
+# ---------- locking and writing ----------
+def _pid_alive(pid):
+    if os.name == "nt":
+        import ctypes
+        h = ctypes.windll.kernel32.OpenProcess(0x1000, 0, pid)
+        if h:
+            ctypes.windll.kernel32.CloseHandle(h)
+            return True
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+class Lock:
+    def __init__(self, folder):
+        self.path = Path(folder) / "state.json.lock"
+
+    def __enter__(self):
+        for _ in range(2):
+            try:
+                fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                os.write(fd, f"{os.getpid()} {int(time.time())}".encode())
+                os.close(fd)
+                return self
+            except FileExistsError:
+                try:
+                    pid, ts = self.path.read_text().split()
+                    stale = time.time() - int(ts) > STALE_LOCK_SECONDS or not _pid_alive(int(pid))
+                except (OSError, ValueError):
+                    stale = True
+                if not stale:
+                    raise StateError(f"{self.path.name} is held by another writer") from None
+                self.path.unlink(missing_ok=True)
+        raise StateError(f"cannot take {self.path.name}")
+
+    def __exit__(self, *exc):
+        self.path.unlink(missing_ok=True)
+
+
+def render_md(s):
+    out = [f"# {s['id']}: {s.get('title') or s['slug']}", "",
+           f"Generated from `state.json`; do not edit. Workflow `{s['workflow']['id']}` {s['workflow']['version']}. "
+           f"Status: **{s['status']}**. Current stage: {s['current_stage'] or 'none'}. Updated {s['updated']}.", "",
+           "| Stage | Phase | Status | Approval | Attempts | Rework |", "|---|---|---|---|---|---|"]
+    for st in s["stages"]:
+        out.append(f"| {st['id']} | {st['phase']} | {st['status']} | {st['approval']['state']} | "
+                   f"{st['attempts']} | {st['rework_cycles']} |")
+        if st.get("note"):
+            out.append(f"|  | note | {st['note']} |  |  |  |")
+    cp = s.get("checkpoint")
+    out += ["", "Checkpoint: " + (f"{cp['stage']}, {cp['step']} ({cp['at']}, commit {cp['commit']})" if cp else "none")]
+    if s.get("migrated_from"):
+        m = s["migrated_from"]
+        out.append(f"Migrated from: {', '.join(m['paths'])} at commit {m['commit']}. {m.get('note') or ''}".rstrip())
+    return "\n".join(out) + "\n"
+
+
+def write(folder, s, defn):
+    """Validate, then write state.json atomically and regenerate state.md. Caller holds the lock."""
+    errs = validate(s, defn, Path(folder).name)
+    if errs:
+        raise StateError("; ".join(errs))
+    folder = Path(folder)
+    tmp = folder / "state.json.tmp"
+    tmp.write_text(json.dumps(s, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    os.replace(tmp, folder / "state.json")
+    (folder / "state.md").write_text(render_md(s), encoding="utf-8", newline="\n")
+
+
+def load(folder):
+    p = Path(folder) / "state.json"
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise StateError(f"cannot read {p}: {e}") from None
+
+
+# ---------- commands (pure: take a state, return a new state) ----------
+def new_state(kit, typ, number, slug, title=None, at=None):
+    if typ not in STATE_TYPES:
+        raise StateError(f"state.json is created only for {list(STATE_TYPES)} now")
+    at = at or now()
+    ver = current_version(kit, typ)
+    defn = definition(kit, typ, ver)
+    s = {"schema_version": SCHEMA_VERSION, "id": f"{typ}-{number:03d}" if _int(number) else None, "type": typ,
+         "number": number, "slug": slug, "workflow": {"id": typ, "version": ver}, "status": "not_started",
+         "created": at, "updated": at, "current_stage": defn[0]["id"] if defn else None,
+         "stages": [_blank(d) for d in defn], "checkpoint": None, "migrated_from": None}
+    if title:
+        s["title"] = title
+    return s, defn
+
+
+def _blank(d):
+    return {"id": d["id"], "phase": d["phase"], "status": "pending", "attempts": 0, "rework_cycles": 0,
+            "approval": {"state": "pending" if d["approval"] else "not_required"}, "artifacts": [], "note": ""}
+
+
+def _stage(s, sid):
+    for st in s["stages"]:
+        if st["id"] == sid:
+            return st
+    raise StateError(f"no stage '{sid}'")
+
+
+def _expect(st, *allowed):
+    if st["status"] not in allowed:
+        raise StateError(f"stage {st['id']} is '{st['status']}', needs one of {list(allowed)}")
+
+
+def _refresh(s, at):
+    open_ids = [x["id"] for x in s["stages"] if x["status"] not in ("done", "skipped")]
+    s["current_stage"] = open_ids[0] if open_ids else None
+    if not open_ids:
+        s["status"] = "done"
+    s["updated"] = at
+
+
+def apply(s, defn, cmd, at=None, stage=None, by=None, note=None, step=None, commit=None, to=None):
+    """Apply one writer command to a copy of the state. The result is not yet validated."""
+    s = copy.deepcopy(s)
+    at = at or now()
+    sid = stage or s["current_stage"]
+    adef = {d["id"]: d["approval"] for d in defn}
+    if cmd in ("stage-start", "stage-done", "approve", "reject", "skip", "fail", "block", "unblock") and not sid:
+        raise StateError("workflow has no current stage")
+    if cmd == "stage-start":
+        st = _stage(s, sid)
+        _expect(st, "pending", "failed")
+        if s["status"] in ("deferred", "abandoned", "done"):
+            raise StateError(f"workflow is {s['status']}")
+        st.update(status="in_progress", attempts=st["attempts"] + 1, started=at)
+        s["status"] = "in_progress"
+    elif cmd == "stage-done":
+        st = _stage(s, sid)
+        _expect(st, "in_progress")
+        if adef[sid]:
+            st["status"] = "awaiting_approval"
+            st["approval"] = {"state": "pending"}
+        else:
+            st.update(status="done", completed=at)
+    elif cmd == "approve":
+        st = _stage(s, sid)
+        _expect(st, "awaiting_approval")
+        if not by:
+            raise StateError("approve needs --by")
+        st.update(status="done", completed=at, approval={"state": "approved", "by": by, "at": at})
+    elif cmd == "reject":
+        st = _stage(s, sid)
+        _expect(st, "awaiting_approval")
+        if not note:
+            raise StateError("reject needs --note")
+        st.update(status="in_progress", approval={"state": "rejected"}, note=note)
+    elif cmd == "skip":
+        st = _stage(s, sid)
+        _expect(st, "pending", "in_progress")
+        if not note:
+            raise StateError("skip needs --note")
+        st.update(status="skipped", note=note)
+        if adef[sid]:
+            if not by:
+                raise StateError("skipping an approval stage needs --by (the approver)")
+            st["approval"] = {"state": "approved", "by": by, "at": at}
+        if s["status"] == "not_started":
+            s["status"] = "in_progress"
+    elif cmd in ("fail", "block"):
+        st = _stage(s, sid)
+        _expect(st, "in_progress") if cmd == "fail" else _expect(st, "pending", "in_progress")
+        if not note:
+            raise StateError(f"{cmd} needs --note")
+        st.update(status="failed" if cmd == "fail" else "blocked", note=note)
+        s["status"] = "blocked"
+    elif cmd == "unblock":
+        st = _stage(s, sid)
+        _expect(st, "blocked")
+        st["status"] = "in_progress" if st.get("started") else "pending"
+        s["status"] = "in_progress"
+    elif cmd == "rework":
+        if not to:
+            raise StateError("rework needs --to <stage>")
+        target = _stage(s, to)
+        _expect(target, "done")
+        later = False
+        for st in s["stages"]:
+            if st["id"] == to:
+                later = True
+                st.update(status="in_progress", attempts=st["attempts"] + 1, rework_cycles=st["rework_cycles"] + 1,
+                          completed=None, approval={"state": "pending" if adef[to] else "not_required"})
+            elif later:
+                st.update(status="pending", completed=None, started=None,
+                          approval={"state": "pending" if adef[st["id"]] else "not_required"})
+        s["status"] = "in_progress"
+    elif cmd == "defer":
+        if s["status"] in ("done", "abandoned"):
+            raise StateError(f"workflow is {s['status']}")
+        s["status"] = "deferred"
+    elif cmd == "undefer":
+        if s["status"] != "deferred":
+            raise StateError("workflow is not deferred")
+        s["status"] = "not_started" if all(x["status"] == "pending" for x in s["stages"]) else "in_progress"
+    elif cmd == "abandon":
+        if s["status"] == "done":
+            raise StateError("workflow is done")
+        s["status"] = "abandoned"
+    elif cmd == "checkpoint":
+        if s["status"] in ("done", "abandoned"):
+            raise StateError(f"workflow is {s['status']}")
+        if not step or not commit:
+            raise StateError("checkpoint needs --step and --commit")
+        s["checkpoint"] = {"stage": sid, "step": step, "at": at, "commit": commit}
+    else:
+        raise StateError(f"unknown command '{cmd}'")
+    _refresh(s, at)
+    if s["checkpoint"] is None and s["status"] not in ("not_started", "done", "abandoned"):
+        # an open workflow always has a resume point; commands that start work set one automatically
+        s["checkpoint"] = {"stage": s["current_stage"], "step": "auto: after " + cmd, "at": at,
+                           "commit": commit or "unknown"}
+    return s
+
+
+def migrate_workflow(s, kit, at=None):
+    """Move a state to the current workflow version; new stages start pending. Removing a stage is refused."""
+    ver = current_version(kit, s["type"])
+    defn = definition(kit, s["type"], ver)
+    s = copy.deepcopy(s)
+    old = {st["id"]: st for st in s["stages"]}
+    gone = set(old) - {d["id"] for d in defn}
+    if gone:
+        raise StateError(f"stages removed by the new version are not supported: {sorted(gone)}")
+    new = []
+    for d in defn:
+        st = old.get(d["id"]) or _blank(d)
+        st["phase"] = d["phase"]
+        new.append(st)
+    s["stages"] = new
+    s["workflow"]["version"] = ver
+    _refresh(s, at or now())
+    if s["status"] == "done" and any(x["status"] == "pending" for x in new):
+        s["status"] = "in_progress"
+        _refresh(s, s["updated"])
+    return s, defn
+
+
+def resume_text(s):
+    st = next((x for x in s["stages"] if x["id"] == s["current_stage"]), None)
+    cp = s.get("checkpoint")
+    lines = [f"{s['id']} ({s['status']}), workflow {s['workflow']['id']} {s['workflow']['version']}"]
+    if st:
+        nxt = {"pending": "run stage-start", "in_progress": "continue the stage, then stage-done",
+               "awaiting_approval": "wait for approve or reject", "failed": "fix, then stage-start",
+               "blocked": "resolve, then unblock"}[st["status"]]
+        lines.append(f"stage {st['id']} is {st['status']}; next: {nxt}")
+    if s["status"] in ("deferred", "abandoned"):
+        lines.append(f"workflow is {s['status']}")
+    lines.append("checkpoint: " + (f"{cp['stage']} / {cp['step']} at {cp['at']} (commit {cp['commit']})" if cp else "none"))
+    return "\n".join(lines)
+
+
+# ---------- schema documentation ----------
+def schema_doc():
+    """JSON Schema for editors. Documentation only: the validator enforces the rules (ADR-015 D-6)."""
+    def obj(req, opt):
+        return {"type": "object", "required": list(req), "additionalProperties": False,
+                "properties": {k: {} for k in list(req) + list(opt)}}
+    stage = obj(STAGE_REQUIRED, STAGE_OPTIONAL)
+    stage["properties"]["status"] = {"enum": list(STAGE_STATUS)}
+    stage["properties"]["approval"] = obj(("state",), ("by", "at"))
+    stage["properties"]["approval"]["properties"]["state"] = {"enum": list(APPROVAL_STATE)}
+    stage["properties"]["artifacts"] = {"type": "array", "items": obj(("path",), ARTIFACT_KEYS[1:])}
+    top = obj(TOP_REQUIRED, TOP_OPTIONAL)
+    top["$schema"] = "https://json-schema.org/draft/2020-12/schema"
+    top["title"] = "AI SDLC workflow state (ADR-015), schema_version 1"
+    top["properties"].update({"type": {"enum": list(TYPES)}, "status": {"enum": list(WF_STATUS)},
+                              "stages": {"type": "array", "items": stage},
+                              "workflow": obj(WORKFLOW_KEYS, ()), "checkpoint": {"anyOf": [{"type": "null"}, obj(CHECKPOINT_KEYS, ())]},
+                              "migrated_from": {"anyOf": [{"type": "null"}, obj(("paths", "commit"), ("note",))]}})
+    return json.dumps(top, indent=2) + "\n"

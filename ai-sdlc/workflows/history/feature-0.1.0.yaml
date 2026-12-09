@@ -1,0 +1,48 @@
+﻿# Workflow: new feature. Derived from ServiceForge ai-sdlc/docs/phases.md (phases 1 to 7).
+id: feature
+version: 0.1.0
+status: active
+description: "New feature from intent to merged, tested change."
+stages:
+  - id: requirements
+    maker: ba-agent
+    checker: reviewer-agent
+    gate: "Intent given"
+    approval: true
+    outputs: [spec]
+  - id: adr
+    maker: architect-agent
+    checker: reviewer-agent
+    gate: "gate --role Architect"
+    approval: false
+    outputs: [adr]
+  - id: design-review
+    maker: reviewer-agent
+    checker: null
+    gate: "adr stage done"
+    approval: true
+    outputs: [design-review-rows]
+  - id: plan
+    maker: architect-agent
+    checker: reviewer-agent
+    gate: "gate --role Planner"
+    approval: true
+    outputs: [plan]
+  - id: build
+    maker: developer-agent
+    checker: reviewer-agent
+    gate: "gate --role Developer"
+    approval: false
+    outputs: [code]
+  - id: test
+    maker: tester-agent
+    checker: null
+    gate: "gate --role Tester"
+    approval: true
+    outputs: [tests, test-evidence]
+  - id: review
+    maker: code-review-agent
+    checker: null
+    gate: "test stage done"
+    approval: true
+    outputs: [review-findings]

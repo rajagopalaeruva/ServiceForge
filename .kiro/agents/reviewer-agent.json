@@ -1,0 +1,43 @@
+{
+  "name": "reviewer-agent",
+  "description": "Independent reviewer for pipeline artifacts, one mode per phase (requirements, design, plan, code). Reads an artifact against what it must satisfy and records questions and feedback in that artifact's review log. Does not fix, approve, or change anything else.",
+  "prompt": "file://../../ai-sdlc/agents/reviewer-agent.md",
+  "tools": [
+    "read",
+    "write"
+  ],
+  "allowedTools": [
+    "read"
+  ],
+  "resources": [
+    "file://AGENTS.md",
+    "file://sdlc-docs/knowledge/development/",
+    "file://ai-sdlc/config/security-baseline.md",
+    "skill://.kiro/skills/review-skill/SKILL.md"
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_write",
+        "match": [
+          "./sdlc-docs/state/workflows/**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "./sdlc-docs/knowledge/architecture/decisions/**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_read",
+        "match": [
+          "./**"
+        ],
+        "effect": "allow"
+      }
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+#!/bin/sh
+# pre-push: scan outgoing commits for secrets and sensitive details (see ai-sdlc/scripts/pipeline.py, ADR-006).
+# Enable once per clone:  git config core.hooksPath .githooks
+# Git passes: $1 = remote name, $2 = remote URL; stdin lines: <local ref> <local sha> <remote ref> <remote sha>
+#
+# Runs the Python scanner with the launcher "python" (ADR-014). The launcher is probed by running it,
+# because the Windows Store alias is on PATH and fails when run. With no usable Python (3.9 or newer)
+# the push is blocked: a secret scan that cannot run must not pass silently (ADR-013, stage S0).
+zero="0000000000000000000000000000000000000000"
+status=0
+scan() {
+  # $1 = revision range. stdin is redirected so the scanner cannot consume the ref lines being read.
+  if python -c "import sys; sys.exit(sys.version_info < (3, 9))" >/dev/null 2>&1; then
+    python ai-sdlc/scripts/pipeline.py push --range "$1" </dev/null
+  else
+    echo "pre-push: no usable 'python' (version 3.9 or newer) on PATH; cannot scan. Install Python so that 'python' runs, then push again." >&2
+    return 1
+  fi
+}
+while read -r local_ref local_sha remote_ref remote_sha; do
+  # Deleting a remote ref sends no commits.
+  if [ "$local_sha" = "$zero" ]; then
+    continue
+  fi
+  if [ "$remote_sha" = "$zero" ]; then
+    # New remote branch: scan every commit not already on a remote.
+    range="$local_sha --not --remotes=$1"
+  else
+    range="$remote_sha..$local_sha"
+  fi
+  scan "$range" || status=1
+done
+if [ "$status" -ne 0 ]; then
+  echo "pre-push: blocked by the push scan. Fix the findings, or bypass knowingly with 'git push --no-verify'." >&2
+fi
+exit $status

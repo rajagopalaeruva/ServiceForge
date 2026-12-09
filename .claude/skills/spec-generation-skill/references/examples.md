@@ -1,4 +1,4 @@
-# Worked examples (illustrative; row shapes follow `pipeline/features/feature-2-parts-reservation.md`, AC-5 is quoted from it)
+# Worked examples (illustrative; row shapes follow `sdlc-docs/state/workflows/feature-002/spec.md`, AC-5 is quoted from it)
 
 Row formats the lint script (`scripts/lint_spec.py`) expects: the first cell is the ID, and an AC row names the FRs it verifies.
 
@@ -32,13 +32,13 @@ Good (one obligation, verifiable):
 ## Dependency row
 
 ```
-| DEP-1 | `pipeline/decisions/feature-1-decisions.md`, *buffered interval detection* | A booked job occupies `[start, end + 45 min)` | Must not change the 45-minute buffer |
+| DEP-1 | `sdlc-docs/state/workflows/feature-001/decisions.md`, *buffered interval detection* | A booked job occupies `[start, end + 45 min)` | Must not change the 45-minute buffer |
 ```
 
 ## Check before handing over
 
 ```
-python .claude/skills/spec-generation-skill/scripts/lint_spec.py pipeline/features/feature-N-<slug>.md
+python .claude/skills/spec-generation-skill/scripts/lint_spec.py sdlc-docs/state/workflows/feature-NNN/spec.md
 ```
 
 Exit 1 means an error (duplicate ID, FR with no AC, AC naming no or an unknown FR). Warnings are banned wording; fix or quantify them.

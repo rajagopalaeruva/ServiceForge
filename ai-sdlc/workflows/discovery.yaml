@@ -1,0 +1,24 @@
+﻿# Workflow: brownfield discovery (Wave 4). Draft: the Validator agent does not exist yet.
+id: discovery
+version: 0.1.0
+status: draft
+description: "Discover an existing repository and write sdlc-docs/knowledge/ with provenance."
+stages:
+  - id: repository-discovery
+    maker: architect-agent
+    checker: reviewer-agent
+    gate: "Discovery requested"
+    approval: false
+    outputs: [repository-structure, technology-stack]
+  - id: analysis
+    maker: architect-agent
+    checker: reviewer-agent
+    gate: "repository-discovery done"
+    approval: false
+    outputs: [architecture, build-and-test-notes]
+  - id: debt-and-risk
+    maker: architect-agent
+    checker: reviewer-agent
+    gate: "analysis done"
+    approval: true
+    outputs: [technical-debt, confidence-and-gaps]

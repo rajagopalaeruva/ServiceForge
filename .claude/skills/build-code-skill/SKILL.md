@@ -33,9 +33,9 @@ com.serviceforge.dto          - request/response shapes that aren't raw models
 - Bad input → `400` with an `ApiError` body.
 - Successful creation → `201` with the created resource.
 
-**Error handling:** 400 for bean-validation failures, unreadable or malformed bodies and wrong-typed path values is produced centrally by `ApiExceptionHandler` (`controller` package, from BUG-003). Do not add per-controller copies and never return Spring's default error body. For new 404 and 409 outcomes, use their own exception types mapped centrally, not `IllegalArgumentException` or `IllegalStateException` ([ADR-004](../../../pipeline/decisions/adr/ADR-004-map-errors-to-apierror-in-one-place.md), rule `pipeline/rules/api-error-contract.md`). Messages never contain class names, stack traces or rejected values.
+**Error handling:** 400 for bean-validation failures, unreadable or malformed bodies and wrong-typed path values is produced centrally by `ApiExceptionHandler` (`controller` package, from BUG-003). Do not add per-controller copies and never return Spring's default error body. For new 404 and 409 outcomes, use their own exception types mapped centrally, not `IllegalArgumentException` or `IllegalStateException` ([ADR-004](../../../sdlc-docs/knowledge/architecture/decisions/ADR-004-map-errors-to-apierror-in-one-place.md), rule `sdlc-docs/knowledge/development/api-error-contract.md`). Messages never contain class names, stack traces or rejected values.
 
-**Mock data, not a database:** there is no JDBC/JPA dependency in this repo, and none should be added without a recorded decision in `pipeline/decisions/`. All state lives in `MockDataStore`, seeded at startup, in-memory only (state resets on restart — this is expected and fine for this repo's purpose). Its collections are not thread-safe: state that concurrent requests change must be reached only through one component that guards it (see ADR-001 for Feature 2).
+**Mock data, not a database:** there is no JDBC/JPA dependency in this repo, and none should be added without a recorded decision in `sdlc-docs/state/workflows/`. All state lives in `MockDataStore`, seeded at startup, in-memory only (state resets on restart — this is expected and fine for this repo's purpose). Its collections are not thread-safe: state that concurrent requests change must be reached only through one component that guards it (see ADR-001 for Feature 2).
 
 ## Frontend (Angular)
 
@@ -54,8 +54,8 @@ Do not introduce a new external dependency (a database driver, an auth library, 
 Read the smallest set that is enough, in this order, and open a file in full only when it applies to what you are building:
 
 1. The spec sections for the requirements in scope (by `FR-`/`AC-`/`EC-` ID), plus its dependencies and out-of-scope rows.
-2. `pipeline/decisions/adr/_index.md`, then Decision Outcome, Consequences and Confirmation of each ADR the index lists for the feature.
-3. `pipeline/rules/*.md`: the Required invariant of each rule that touches your layer.
+2. `sdlc-docs/knowledge/architecture/decisions/_index.md`, then Decision Outcome, Consequences and Confirmation of each ADR the index lists for the feature.
+3. `sdlc-docs/knowledge/development/*.md`: the Required invariant of each rule that touches your layer.
 4. Only the existing code you will change or call.
 
 ## Tests and commands
@@ -78,5 +78,5 @@ Backend tests live under `backend/src/test/java/com/serviceforge/<layer>/`. How 
 
 ## Checks to run
 
-- Before building: `python scripts/pipeline.py gate --role Developer --feature <n>` (launcher `python`, ADR-014).
+- Before building: `python ai-sdlc/scripts/pipeline.py gate --role Developer --feature <n>` (launcher `python`, ADR-014).
 - Before handing to the Tester: the full backend suite passes, and Feature 1 tests are unchanged.

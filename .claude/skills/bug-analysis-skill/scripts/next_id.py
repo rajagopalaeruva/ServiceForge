@@ -11,20 +11,20 @@ import re
 import sys
 from pathlib import Path
 
-# (folders to scan, pattern for a file or folder name, label, path of the next record). Both the legacy and the
-# v2 layout are scanned, so numbers are never reused (ADR-012, ADR-015). The ADR path shown is the product folder;
-# framework ADRs (feature: all) stay in pipeline/decisions/adr until S3.
+# (folders to scan, pattern for a file or folder name, label, path of the next record). Framework and product ADR
+# folders are both scanned, so numbers are never reused (ADR-012, ADR-015). The ADR path shown is the product folder;
+# framework ADRs (feature: all) are in ai-sdlc/docs/decisions (S3); they share the number space.
 KINDS = {
-    "bug": (("pipeline/bugs", "sdlc-docs/state/workflows"), r"^bug-(\d+)(?:-|\.md$|$)", "BUG-{n}",
+    "bug": (("sdlc-docs/state/workflows",), r"^bug-(\d+)(?:-|\.md$|$)", "BUG-{n}",
             "sdlc-docs/state/workflows/bug-{n}/bug.md"),
-    "adr": (("pipeline/decisions/adr", "sdlc-docs/knowledge/architecture/decisions"), r"^ADR-(\d+)-", "ADR-{n}",
+    "adr": (("ai-sdlc/docs/decisions", "sdlc-docs/knowledge/architecture/decisions"), r"^ADR-(\d+)-", "ADR-{n}",
             "sdlc-docs/knowledge/architecture/decisions/ADR-{n}-<slug>.md"),
 }
 
 
 def repo_root():
     for p in [Path.cwd(), *Path.cwd().parents, *Path(__file__).resolve().parents]:
-        if (p / "pipeline").is_dir():
+        if (p / "ai-sdlc").is_dir():
             return p
     return None
 
@@ -36,7 +36,7 @@ def main(argv):
         return 2
     root = repo_root()
     if root is None:
-        print("cannot find the repo root (no pipeline/ folder)")
+        print("cannot find the repo root (no ai-sdlc/ folder)")
         return 2
     folders, pattern, label, path = KINDS[args[0]]
     nums = [int(m.group(1)) for folder in folders if (root / folder).is_dir() for f in (root / folder).iterdir()
