@@ -27,7 +27,7 @@ Every new ADR goes through design review (Reviewer agent, design mode) before a 
 
 | [ADR-012](ADR-012-separate-framework-generated-output-and-product-in-stages.md) | Separate the AI SDLC framework, the generated output and the product into three layers, moving in stages | Framework in `ai-sdlc/`, generated output in `sdlc-docs/` (section 15 knowledge, section 7.2 workflow state), product unchanged; path resolver first, extraction last. Supersedes ADR-011 once accepted. | proposed | all | Process |
 | [ADR-013](ADR-013-retire-the-powershell-pipeline-scripts-before-the-layer-move.md) | Retire the PowerShell pipeline scripts before the layer move | Remove the seven `scripts/*.ps1` files and their mentions (stage S0) so the path resolver of ADR-012 covers every script; ADR-006 Q-1 conditions evidenced, owner approval recorded 2026-12-09. | proposed | all | Process |
-| [ADR-014](ADR-014-use-python-as-the-launcher-for-the-pipeline-commands.md) | Use `python` as the launcher for the pipeline commands | Replaces the launcher sentence of ADR-006 D6 (`py` / `python3`) by pointer; owner answer to ADR-011 Q-G; precondition of ADR-013 S0. | proposed | all | Process |
+| [ADR-014](ADR-014-use-python-as-the-launcher-for-the-pipeline-commands.md) | Use `python` as the launcher for the pipeline commands | Replaces the launcher sentence of ADR-006 D6 (`py` / `python3`) by pointer; owner answer to ADR-011 Q-G; precondition of ADR-013 S0. | accepted | all | Process |
 ## Features without ADRs
 
 A feature appears here only when the Architect has recorded that it needs no ADR, with the reason. The Developer gate (`scripts/check-gates.ps1`) accepts a feature with no ADR files only if it has a row here.

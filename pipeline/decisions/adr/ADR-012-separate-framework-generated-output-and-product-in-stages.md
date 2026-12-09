@@ -222,7 +222,7 @@ Baseline commands (the baseline), from the repo root with `python` (ADR-014): `s
 ## More Information
 
 * Revisit when: the `kiro-cli` version recorded in `baseline/wave0-baseline.md` differs from the installed version at the start of a wave and the Kiro docs pages for powers, custom agents or hooks have changed (compare the page dates and the CLI release notes); or when S5 starts.
-* Acceptance precondition (not a question): ADR-010 is decided by the owner before this ADR is accepted, because both change the guard files. (This was ADR-011 Q-H; there is no Q-M here because it became this precondition.)
+* Acceptance precondition, amended 2026-12-09 (owner: Kiro first, ADR-010 deferred): ADR-010 (Copilot CLI guard) need not be decided before this ADR is accepted. It stays `proposed`. Until it is decided, no stage edits `.github/hooks/guard.json` or other Copilot guard files beyond what is already committed; S0 to S2 do not touch them, and S3 either leaves `.github/` out of the protected-list change or waits for ADR-010. (This was ADR-011 Q-H, answered earlier as "ADR-010 first"; the owner changed it.)
 * Open questions (owner decides each):
   * Q-I: Minimum Kiro CLI version. Proposed default: the latest release; record it after the Wave 1.5 spike. Owner decides.
   * Q-J: The `state.json` schema. Proposed default: a small versioned schema (workflow id, type, stage statuses, counters, last checkpoint, schema version). Owner approves in the Wave 2 framework ADR, before any `state.json` is created.
