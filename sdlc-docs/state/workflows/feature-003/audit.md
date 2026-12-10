@@ -375,3 +375,37 @@
 **AI Response**: "Human approved review stage (merge recommended by code review); approved the commit with the 31-file list and message; memory .tmp file stays untracked."
 **Context**: -
 ---
+
+## review
+**Timestamp**: 2026-12-10T12:10:09Z
+**User Input**: "Committed c8788ae (30 files, +3887/-2) on demo/job-status-change with the approved message. state checkpoint refused: "state checkpoint: workflow is done" (framework problem 64); hash recorded here instead. Starting git-push-review-agent on origin/main..HEAD."
+**AI Response**: "Commit done; push review started"
+**Context**: -
+---
+
+## review
+**Timestamp**: 2026-12-10T12:11:20Z
+**User Input**: "git-push-review-agent: range origin/main..HEAD = 31 commits, 426 files (30 unpushed framework/discovery commits on local main plus c8788ae). Scan --strict BLOCK 2 (.kiro/steering/sdlc/sdlc-core.md in 424b9c08 and 9ebcaf1d, personal-steering pattern, likely false positive), WARN 1 (git-push-review-agent.md:47 prose). Minor: PIDs and %TEMP% names in feature-003 docs. No secrets. Verdict DO NOT PUSH until owner clears the scanner. Stopped; scope question raised to human."
+**AI Response**: "Push not performed; awaiting human decision on push scope and scanner allow-list"
+**Context**: -
+---
+
+## review
+**Timestamp**: 2026-12-10T12:17:19Z
+**User Input**: 
+> 1. A
+> 2. now, how do say false positive. Later, handle this false positive
+> 3. leave it
+**AI Response**: "Human chose: push local main (30 framework/discovery commits) to origin/main first, then PR with c8788ae only; finding #4 left as is; scanner BLOCK on .kiro/steering/sdlc/sdlc-core.md to be declared a false positive now and fixed later. No CLI override exists in pipeline.py push (only .pushscan-allow, documented for fake secrets, and inline pushscan:allow for content lines); false positive recorded as a human decision in this audit."
+**Context**: -
+---
+
+## review
+**Timestamp**: 2026-12-10T13:18:29Z
+**User Input**: 
+> the file "sdlc-docs/state/workflows/feature-003/audit.md" is modified, can you revert or commit it?
+> 
+> as its blocking to switch main branch
+**AI Response**: "Committing the post-commit audit entries on demo/job-status-change (append-only log; revert would lose them). Noted that git push origin main does not need a branch switch."
+**Context**: -
+---
