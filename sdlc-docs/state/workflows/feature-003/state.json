@@ -1,0 +1,171 @@
+{
+  "schema_version": 1,
+  "id": "feature-003",
+  "type": "feature",
+  "number": 3,
+  "slug": "job-status-change",
+  "workflow": {
+    "id": "feature",
+    "version": "0.3.0"
+  },
+  "status": "done",
+  "created": "2026-12-10T09:13:50Z",
+  "updated": "2026-12-10T12:09:12Z",
+  "current_stage": null,
+  "stages": [
+    {
+      "id": "requirements",
+      "phase": "planning",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-10T09:32:50Z"
+      },
+      "artifacts": [],
+      "note": "Request Changes: human accepted suggestions on Q-1..Q-5 and RV-7..RV-15; revise spec to 0.2",
+      "started": "2026-12-10T09:13:50Z",
+      "completed": "2026-12-10T09:32:50Z"
+    },
+    {
+      "id": "user-stories",
+      "phase": "planning",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [],
+      "note": "",
+      "started": "2026-12-10T09:33:00Z",
+      "completed": "2026-12-10T09:37:30Z"
+    },
+    {
+      "id": "workflow-planning",
+      "phase": "planning",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-10T09:50:58Z"
+      },
+      "artifacts": [],
+      "note": "",
+      "started": "2026-12-10T09:39:27Z",
+      "completed": "2026-12-10T09:50:58Z"
+    },
+    {
+      "id": "adr",
+      "phase": "design",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [],
+      "note": "",
+      "started": "2026-12-10T09:51:05Z",
+      "completed": "2026-12-10T09:54:18Z"
+    },
+    {
+      "id": "design-review",
+      "phase": "design",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-10T10:39:54Z"
+      },
+      "artifacts": [],
+      "note": "Request Changes (cycle 2): DR-8 FR-6/AC-9 non-object body, DR-9 G-7 wording, DR-7 G-6 citation and G-5/R-4 alignment, DR-10 wording",
+      "started": "2026-12-10T09:54:30Z",
+      "completed": "2026-12-10T10:39:54Z"
+    },
+    {
+      "id": "plan",
+      "phase": "planning",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-10T11:01:54Z"
+      },
+      "artifacts": [],
+      "note": "Request Changes: revise plan.md per RV-8..RV-16 and human decisions",
+      "started": "2026-12-10T10:39:55Z",
+      "completed": "2026-12-10T11:01:54Z"
+    },
+    {
+      "id": "build",
+      "phase": "development",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [],
+      "note": "",
+      "started": "2026-12-10T11:05:03Z",
+      "completed": "2026-12-10T11:24:18Z"
+    },
+    {
+      "id": "test",
+      "phase": "testing",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-10T11:49:06Z"
+      },
+      "artifacts": [],
+      "note": "",
+      "started": "2026-12-10T11:27:51Z",
+      "completed": "2026-12-10T11:49:06Z"
+    },
+    {
+      "id": "review",
+      "phase": "review",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-10T12:09:12Z"
+      },
+      "artifacts": [],
+      "note": "",
+      "started": "2026-12-10T11:49:06Z",
+      "completed": "2026-12-10T12:09:12Z"
+    }
+  ],
+  "checkpoint": {
+    "stage": "requirements",
+    "step": "auto: after stage-start",
+    "at": "2026-12-10T09:13:50Z",
+    "commit": "81a1d1e"
+  },
+  "migrated_from": null,
+  "title": "Job status change",
+  "project_type": "brownfield",
+  "depth": "standard",
+  "units": [
+    {
+      "name": "job-status-change",
+      "status": "pending"
+    }
+  ]
+}
