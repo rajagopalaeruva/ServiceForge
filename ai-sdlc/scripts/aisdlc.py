@@ -12,9 +12,12 @@ Optional --kit DIR points at another ai-sdlc folder (used by the tests).
 Exit codes: 0 ok, 1 findings, 2 usage or unreadable input.
 """
 import argparse
+import contextlib
+import copy
 import json
 import os
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -442,11 +445,31 @@ def cmd_state(args, kit):
             folder = wdir / s["id"]
             if folder.exists():
                 raise st.StateError(f"{s['id']} already exists (numbers are never reused)")
+            bad = st.validate(s, defn, s["id"])
+            if bad:
+                raise st.StateError("; ".join(bad[:3]))
             folder.mkdir(parents=True)
-            with st.Lock(folder):
-                st.write(folder, s, defn)
+            try:
+                with st.Lock(folder):
+                    st.write(folder, s, defn)
+            except BaseException:
+                shutil.rmtree(folder, ignore_errors=True)  # no half-made workflow folder
+                raise
             print(f"created {folder}")
             return 0
+        if not args.items:
+            if c != "check":
+                raise st.StateError(f"{c} needs a workflow id, for example feature-001")
+            ids = sorted(p.name for p in wdir.iterdir() if (p / "state.json").exists()) if wdir.exists() else []
+            if not ids:
+                print("state check: no workflows found")
+                return 0
+            code = 0
+            for i in ids:
+                one = copy.copy(args)
+                one.items = [i]
+                code = max(code, cmd_state(one, kit))
+            return code
         wid = args.items[0]
         folder = wdir / wid
         s = st.load(folder)
@@ -455,6 +478,9 @@ def cmd_state(args, kit):
             errs = st.validate(s, defn, folder.name) + st.consistency(s, folder, adr_dir) + st.hash_findings(s, root)
             print("\n".join(errs) if errs else f"STATE OK ({wid})")
             return 1 if errs else 0
+        if args.dry_run and c in ("audit", "render"):
+            print(f"{c} dry run: nothing written ({wid})")
+            return 0
         if c == "audit":
             text = args.user_input
             if args.user_input_file:  # safer than a shell argument for verbatim text: "-" reads stdin
@@ -472,7 +498,7 @@ def cmd_state(args, kit):
         if c == "render":
             (folder / "state.md").write_text(st.render_md(s), encoding="utf-8", newline="\n")
             return 0
-        with st.Lock(folder):
+        with (contextlib.nullcontext() if args.dry_run else st.Lock(folder)):
             if c == "migrate-workflow":
                 s, defn = st.migrate_workflow(s, kit, args.at)
             elif c == "set-plan":
@@ -483,11 +509,16 @@ def cmd_state(args, kit):
             else:
                 s = st.apply(s, defn, c, at=args.at, stage=args.stage, by=args.by, note=args.note, step=args.step,
                              commit=args.commit or _git_head(root), to=args.to)
-            st.write(folder, s, defn)
-        print(f"{c} ok ({wid}: {s['status']}, current stage {s['current_stage']})")
+            if args.dry_run:
+                bad = st.validate(s, defn, folder.name)
+                if bad:
+                    raise st.StateError("dry run: the result would be invalid: " + "; ".join(bad[:3]))
+            else:
+                st.write(folder, s, defn)
+        print(f"{c} {'dry run ok, nothing written' if args.dry_run else 'ok'} ({wid}: {s['status']}, current stage {s['current_stage']})")
         return 0
-    except (st.StateError, IndexError, ValueError, OSError) as e:
-        print(f"state {c}: {e}")
+    except (st.StateError, IndexError, ValueError, OSError, KeyError, TypeError) as e:
+        print(f"state {c}: {e!r}" if isinstance(e, (KeyError, TypeError)) else f"state {c}: {e}")
         return 1
 def cmd_discovery(args, kit):
     """Brownfield discovery (KADR-002): ledger check, status, scan, approve, baseline, impact, run-commands."""

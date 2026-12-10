@@ -236,7 +236,7 @@ class TestScan(Repo):
         D.scan_into_ledger(self.root, at="2026-12-09T10:00:00Z")
         self.jsonl(D.APPROVALS, [{"fact": "F-0001", "by": "Raja", "at": "2026-12-09"}])
         self.jsonl(D.VERDICTS + "/a.jsonl", [{"fact": "F-0002", "verdict": "validated", "method": "cross-check", "evidence": "e", "by": "validator-agent", "at": "2026-12-09"}])
-        D.scan_into_ledger(self.root, refresh=True, at="2026-12-10T10:00:00Z")
+        D.scan_into_ledger(self.root, refresh=True, at="2026-12-09T11:00:00Z")
         self.assertEqual((self.root / D.APPROVALS).read_text(encoding="utf-8"), "")
         self.assertEqual((self.root / D.VERDICTS / "a.jsonl").read_text(encoding="utf-8"), "")
         hist = list((self.root / D.HISTORY).glob("scan-*.jsonl"))

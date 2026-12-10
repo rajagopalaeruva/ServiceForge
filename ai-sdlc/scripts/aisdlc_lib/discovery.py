@@ -7,6 +7,7 @@ Files (all under sdlc-docs/knowledge/discovery/):
   discovery-version.json  written only by `discovery baseline <workflow> --by <person>` once the baseline is approved.
 The effective status of a fact (Validated, Human Approved) is computed from the three files, never stored in facts.jsonl.
 """
+import calendar
 import json
 import re
 import shutil
@@ -52,6 +53,14 @@ FULL_PATTERNS = re.compile(r"(^|/)(pom\.xml|package\.json|build\.gradle(\.kts)?|
 
 class DiscoveryError(Exception):
     pass
+def future(stamp, slack=300):
+    """True when a date or UTC timestamp lies after now. A date is future only when it is a later day; a timestamp gets `slack` seconds."""
+    try:
+        if re.match(r"^\d{4}-\d{2}-\d{2}$", stamp):
+            return stamp > time.strftime("%Y-%m-%d", time.gmtime())
+        return calendar.timegm(time.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ")) > time.time() + slack
+    except ValueError:
+        return False
 
 
 def now():
@@ -269,6 +278,8 @@ def check(root, strict=False):
             continue
         if not isinstance(s["timestamp"], str) or not STAMP.match(s["timestamp"]):
             errs.append("%s: source.timestamp must be YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ" % w)
+        elif future(s["timestamp"]):
+            errs.append("%s: source.timestamp %s is in the future (write UTC, not local time)" % (w, s["timestamp"]))
         if not all(isinstance(s[k], str) and s[k].strip() for k in ("repo", "branch")):
             errs.append("%s: source.repo and source.branch must be non-empty text" % w)
         if "lines" in s and not (isinstance(s["lines"], str) and LINES.match(s["lines"])):
@@ -308,6 +319,8 @@ def check(root, strict=False):
             errs.append("%s: evidence is empty" % w)
         if not isinstance(v.get("at"), str) or not STAMP.match(v["at"]):
             errs.append("%s: at must be a date or timestamp" % w)
+        elif future(v["at"]):
+            errs.append("%s: at %s is in the future (write UTC, not local time)" % (w, v["at"]))
         if v.get("verdict") == "validated" and ids.get(v.get("fact"), {}).get("status") == "Unknown":
             errs.append("%s: an Unknown fact cannot be validated; the maker must restate it first" % w)
     for a in approvals:
@@ -319,6 +332,8 @@ def check(root, strict=False):
             errs.append("%s: 'by' must name a person, not an agent" % w)
         if not isinstance(a.get("at"), str) or not STAMP.match(a["at"]):
             errs.append("%s: at must be a date or timestamp" % w)
+        elif future(a["at"]):
+            errs.append("%s: at %s is in the future (write UTC, not local time)" % (w, a["at"]))
     # documents
     cites, headed = doc_citations(root)
     for doc, cs in cites.items():
@@ -500,8 +515,9 @@ def _package_facts(text):
         o = json.loads(text)
     except ValueError:
         return {"unreadable": True}
-    deps = {**(o.get("dependencies") or {}), **(o.get("devDependencies") or {})}
-    return {"name": o.get("name"), "scripts": sorted((o.get("scripts") or {}).keys()), "dependencies": sorted(deps),
+    runtime, dev = o.get("dependencies") or {}, o.get("devDependencies") or {}
+    deps = {**runtime, **dev}
+    return {"name": o.get("name"), "scripts": sorted((o.get("scripts") or {}).keys()), "dependencies": sorted(runtime), "devDependencies": sorted(dev),
             "frameworks": {k: deps[k] for k in ("@angular/core", "react", "vue", "next") if k in deps}}
 
 
@@ -556,8 +572,8 @@ def scan(root, at=None, roots=None, excl=None):
                 out.append({"claim": "%s exists but is not valid JSON." % f, "status": "Unknown", "confidence": "low", "origin": "scan",
                             "note": "package.json could not be parsed"})
             else:
-                out.append(fact("%s is the package %s; scripts: %s; %d dependencies%s." % (
-                    f, d.get("name") or "(unnamed)", ", ".join(d["scripts"]) or "none", len(d["dependencies"]),
+                out.append(fact("%s is the package %s; scripts: %s; %d dependencies and %d devDependencies%s." % (
+                    f, d.get("name") or "(unnamed)", ", ".join(d["scripts"]) or "none", len(d["dependencies"]), len(d["devDependencies"]),
                     "; frameworks: " + ", ".join("%s %s" % kv for kv in d["frameworks"].items()) if d["frameworks"] else ""), f))
         else:
             out.append(fact("%s exists (%d lines)." % (f, len(text.splitlines())), f))

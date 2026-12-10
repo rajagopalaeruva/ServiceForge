@@ -7,7 +7,7 @@
 ### Step 1: Build and test instructions
 Read the build files, scripts and CI definitions. Write `development/build-instructions.md`, `testing/test-strategy.md` and `testing/test-execution.md` from what the files say. Each command is a fact citing the file it comes from.
 ### Step 2: Run them (by the orchestrator)
-The orchestrator runs `python ai-sdlc/scripts/aisdlc.py discovery run-commands` on a clean tree. It runs only the commands listed in `validation_commands` in `project.yaml` and writes `sdlc-docs/knowledge/discovery/validation-commands.json`. You do not run commands yourself. Add what the results show as facts with `Discovered` status, citing the results file.
+The orchestrator runs `python ai-sdlc/scripts/aisdlc.py discovery run-commands` on a clean tree. It runs only the commands listed in `validation_commands` in `project.yaml` and writes `sdlc-docs/knowledge/discovery/validation-commands.json`. A fact may cite that file only after it is committed, so commit it before the facts that cite it are written. You do not run commands yourself. Add what the results show as facts with `Discovered` status, citing the results file.
 ### Step 3: Coverage and deployment
 Record the test counts the scan found and any coverage report that exists. Write `testing/test-coverage.md` only if a coverage figure exists; otherwise state `Unknown`. Write `operations/deployment.md` from the container, pipeline and infrastructure files. Monitoring and recovery: write them only if a file shows them.
 ### Step 4: Check
