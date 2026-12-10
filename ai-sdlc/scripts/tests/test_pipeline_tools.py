@@ -398,6 +398,15 @@ class PushTests(Repo):
         self.assertTrue(r["passed"])
         self.assertFalse(self.scan(strict=True)["passed"])
 
+    def test_generated_steering_is_allowed_other_steering_is_blocked(self):
+        # GD-2 (wave 9): `aisdlc.py init` installs steering into .kiro/steering/sdlc/ and the repo commits it.
+        self.commit({".kiro/steering/sdlc/sdlc-core.md": "rules\n"})
+        self.assertTrue(self.scan()["passed"])
+        self.commit({".kiro/steering/personal.md": "mine\n"})
+        r = self.scan()
+        self.assertFalse(r["passed"])
+        self.assertEqual([f["rule"] for f in r["findings"]], ["Personal steering (git-ignored by design)"])
+
     def test_allow_file_ignores_matching_paths(self):
         write(self.root / ".pushscan-allow", "# comment\ndocs/**\n")
         self.commit({"docs/x.txt": f"aws = {self.KEY}\n"})

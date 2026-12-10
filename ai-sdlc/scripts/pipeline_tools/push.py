@@ -51,7 +51,8 @@ FILE_RULES = [
     ("Credentials file",
      r"(^|/)(credentials|secrets?)\.(json|ya?ml|properties|xml|txt)$|(^|/)\.(npmrc|pypirc|netrc)$", None),
     ("Terraform state", r"\.tfstate(\.backup)?$", None),
-    ("Personal steering (git-ignored by design)", r"(^|/)\.kiro/steering/", None),
+    # `aisdlc.py init` installs the framework steering into .kiro/steering/sdlc/ and the repo commits it (GD-2, wave 9).
+    ("Personal steering (git-ignored by design)", r"(^|/)\.kiro/steering/", r"(^|/)\.kiro/steering/sdlc/"),
 ]
 FILE_RULES = [(n, re.compile(rx, re.I), re.compile(a, re.I) if a else None) for n, rx, a in FILE_RULES]
 
