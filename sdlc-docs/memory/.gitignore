@@ -1,5 +1,7 @@
 # Derived from the repo documents by `node ai-sdlc/tools/memory_pipeline/src/cli.mjs sync`; rebuild it any time, do not commit it.
 memory_store.extracted.json
+# Temp file of an interrupted write (json-store.mjs writes <file>.<pid>.<time>.tmp, then renames it)
+memory_store.extracted.json.*.tmp
 # Background sync (Stop hook): log and lock file
 sync.log
 .sync.lock
