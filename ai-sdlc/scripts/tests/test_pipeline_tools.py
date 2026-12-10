@@ -305,6 +305,37 @@ class GuardTests(Repo):
         out = adr_guard.guard(self.hook("pipeline/decisions/adr/ADR-001-x.md"), self.root)
         self.assertIsNotNone(out)
 
+    def test_adr_path_in_written_content_does_not_ask(self):
+        # GD-1 (wave 9): a file that only names an accepted ADR by path is not an edit of that ADR.
+        self.adr("ADR-001-x.md", adr_text("accepted"))
+        mention = "see pipeline/decisions/adr/ADR-001-x.md and C:\\repo\\pipeline\\decisions\\adr\\ADR-001-x.md"
+        for tool_input in ({"path": "notes.md", "file_text": mention},
+                           {"path": "notes.md", "command": "str_replace", "old_str": "a", "new_str": mention},
+                           {"file_path": "notes.md", "content": mention}):
+            with self.subTest(tool_input):
+                self.assertIsNone(adr_guard.guard(json.dumps({"tool_name": "fs_write", "tool_input": tool_input}), self.root))
+
+    def test_target_path_still_asks_with_other_fields_present(self):
+        self.adr("ADR-001-x.md", adr_text("accepted"))
+        raw = json.dumps({"tool_name": "fs_write", "tool_input": {
+            "command": "str_replace", "path": "pipeline/decisions/adr/ADR-001-x.md", "new_str": "text"}})
+        self.assertIsNotNone(adr_guard.guard(raw, self.root))
+
+    def test_json_without_a_path_field_falls_back_to_the_whole_text(self):
+        # An unknown tool that names its target under another key still fails safe.
+        self.adr("ADR-001-x.md", adr_text("accepted"))
+        raw = json.dumps({"tool_name": "other_tool", "tool_input": {"uri": "pipeline/decisions/adr/ADR-001-x.md"}})
+        self.assertIsNotNone(adr_guard.guard(raw, self.root))
+        raw = json.dumps({"tool_name": "other_tool", "tool_input": {"uri": "notes.md"}})
+        self.assertIsNone(adr_guard.guard(raw, self.root))
+
+    def test_copilot_argument_string_is_read(self):
+        self.adr("ADR-001-x.md", adr_text("accepted"))
+        args = json.dumps({"path": "pipeline/decisions/adr/ADR-001-x.md"})
+        self.assertIsNotNone(adr_guard.guard(json.dumps({"toolName": "edit", "toolArgs": args}), self.root))
+        args = json.dumps({"path": "notes.md", "new_str": "pipeline/decisions/adr/ADR-001-x.md"})
+        self.assertIsNone(adr_guard.guard(json.dumps({"toolName": "edit", "toolArgs": args}), self.root))
+
     def test_other_cases_print_nothing(self):
         self.adr("ADR-002-p.md", adr_text("proposed"))
         for raw in ("", "   ", self.hook("README.md"), self.hook("pipeline/decisions/adr/ADR-002-p.md"),
