@@ -4,6 +4,7 @@ Files (all under sdlc-docs/knowledge/discovery/):
   facts.jsonl        one JSON object per line, written by the maker agents and by `scan`. Status: Discovered, Inferred or Unknown.
   verdicts/*.jsonl   written by the validator-agent: validated, contradicted or unverifiable, with method and evidence.
   approvals.jsonl    written only by `discovery approve --by <person>` after a human said so.
+  discovery-version.json  written only by `discovery baseline <workflow> --by <person>` once the baseline is approved.
 The effective status of a fact (Validated, Human Approved) is computed from the three files, never stored in facts.jsonl.
 """
 import json
@@ -335,6 +336,27 @@ def check(root, strict=False):
                 errs.append("%s %s: no verdict yet (validation is required)" % (LEDGER, f["id"]))
             elif e["verdict"] == "contradicted":
                 errs.append("%s %s: contradicted by the validator; restate it and set superseded_by" % (LEDGER, f["id"]))
+    try:
+        v = read_version(root)
+    except DiscoveryError as e:
+        errs.append(str(e))
+        v = None
+    if v is not None:
+        w = VERSION
+        if not isinstance(v, dict) or set(v) != set(VERSION_KEYS):
+            errs.append("%s: keys must be exactly %s" % (w, list(VERSION_KEYS)))
+        else:
+            if not isinstance(v["version"], int) or isinstance(v["version"], bool) or v["version"] < 1:
+                errs.append("%s: version must be an integer, 1 or more" % w)
+            if not isinstance(v["commit"], str) or not SHA.match(v["commit"]):
+                errs.append("%s: commit must be a git hash" % w)
+            if not isinstance(v["date"], str) or not STAMP.match(v["date"]):
+                errs.append("%s: date must be a date or timestamp" % w)
+            if not isinstance(v["facts"], int) or isinstance(v["facts"], bool) or v["facts"] < 0:
+                errs.append("%s: facts must be a count" % w)
+            for k in ("workflow", "by"):
+                if not isinstance(v[k], str) or not v[k].strip():
+                    errs.append("%s: %s must be a non-empty string" % (w, k))
     return errs
 
 
@@ -401,6 +423,57 @@ def approve(root, fact_ids, by, note=None, at=None):
     return len(rows)
 
 
+# ---------- baseline version ----------
+VERSION_KEYS = ("version", "commit", "date", "workflow", "facts", "by")
+def read_version(root):
+    p = Path(root) / VERSION
+    if not p.exists():
+        return None
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except ValueError as e:
+        raise DiscoveryError("%s is not valid JSON: %s" % (VERSION, e))
+def baseline(root, workflow, by, at=None):
+    """Record the approved baseline in discovery-version.json (KADR-002). Returns the document written.
+    Needs a person, `check --strict` clean, the workflow's baseline-approval stage awaiting approval or done, and no uncommitted
+    change under sdlc-docs/knowledge/ (the baseline describes committed files). An earlier baseline's ledger moves to history/<version>/."""
+    root = Path(root)
+    by = (by or "").strip()
+    if not by or by.endswith("-agent"):
+        raise DiscoveryError("baseline needs --by with the name of the person who approved (not an agent)")
+    if not workflow:
+        raise DiscoveryError("baseline needs the workflow id, for example discovery-001")
+    errs = check(root, strict=True)
+    if errs:
+        raise DiscoveryError("check --strict must pass first (%d findings, first: %s)" % (len(errs), errs[0]))
+    sp = root / "sdlc-docs/state/workflows" / workflow / "state.json"
+    if not sp.exists():
+        raise DiscoveryError("no state file for workflow %r" % workflow)
+    st = {s.get("id"): s for s in json.loads(sp.read_text(encoding="utf-8")).get("stages", [])}.get("baseline-approval")
+    if not st or st.get("status") not in ("awaiting_approval", "done"):
+        raise DiscoveryError("stage baseline-approval of %s must be awaiting_approval or done (it is %s)" % (workflow, (st or {}).get("status", "missing")))
+    dirty = [l for l in git(root, "status", "--porcelain", "-uall", "--", KNOW).stdout.splitlines() if l.strip()]
+    if dirty:
+        raise DiscoveryError("commit these first; the baseline describes committed files: %s" % "; ".join(dirty[:3]))
+    head = git(root, "rev-parse", "HEAD").stdout.strip()
+    prev = read_version(root)
+    version = 1
+    if prev is not None:
+        pv, pc = prev.get("version"), prev.get("commit")
+        if not isinstance(pv, int) or not isinstance(pc, str) or not SHA.match(pc):
+            raise DiscoveryError("%s is malformed; fix it before a new baseline" % VERSION)
+        version = pv + 1
+        old = git(root, "show", "%s:%s" % (pc, LEDGER), check=False)
+        if old.returncode == 0:
+            dest = root / HISTORY / str(pv)
+            dest.mkdir(parents=True, exist_ok=True)
+            (dest / "facts.jsonl").write_text(old.stdout, encoding="utf-8", newline="\n")
+    facts = sum(1 for l in (root / LEDGER).read_text(encoding="utf-8").splitlines() if l.strip())
+    doc = {"version": version, "commit": head, "date": (at or now())[:10], "workflow": workflow, "facts": facts, "by": by}
+    p = root / VERSION
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return doc
 # ---------- scan ----------
 def _repo_name(root):
     p = git(root, "config", "--get", "remote.origin.url", check=False)

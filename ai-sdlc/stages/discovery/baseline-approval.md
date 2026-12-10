@@ -9,7 +9,7 @@ Show the human the counts from `discovery status`, the critical facts that need 
 ### Step 2: Record the decision
 When the human names facts they accept, run `python ai-sdlc/scripts/aisdlc.py discovery approve F-0001 F-0002 --by "<name>"`, only after the human said so in words. Append the human's words to the workflow `audit.md` with `state audit`.
 ### Step 3: Write the baseline version
-Write `sdlc-docs/knowledge/discovery/discovery-version.json` with `version` (a counter; the first baseline is 1), `commit` (the commit the baseline describes), `date`, `workflow` and `facts` (the number of facts). Keep the previous ledger of an earlier baseline in `sdlc-docs/knowledge/discovery/history/<version>/`.
+Commit everything under `sdlc-docs/knowledge/`, run `state stage-start` and `state stage-done` for this stage if it is still pending, then run `python ai-sdlc/scripts/aisdlc.py discovery baseline <workflow-id> --by "<name>"`. The script writes `sdlc-docs/knowledge/discovery/discovery-version.json` (`version`, a counter starting at 1; `commit`, the HEAD it describes; `date`; `workflow`; `facts`; `by`) and moves an earlier baseline's ledger to `sdlc-docs/knowledge/discovery/history/<version>/`. It refuses unless `discovery check --strict` passes. No agent writes this file. Commit the result.
 ### Step 4: Approve the stage
 `Approve & Continue` is `state approve --by <name>`. Run it only after the human chose it.
 ## Completion
