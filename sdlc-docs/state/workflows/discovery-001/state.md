@@ -1,12 +1,12 @@
 # discovery-001: ServiceForge baseline
 
-Generated from `state.json`; do not edit. Workflow `discovery` 0.2.0. Status: **in_progress**. Current stage: architecture-runtime. Updated 2026-12-10T05:21:57Z.
+Generated from `state.json`; do not edit. Workflow `discovery` 0.2.0. Status: **in_progress**. Current stage: build-test-deploy. Updated 2026-12-10T05:36:40Z.
 
 | Stage | Phase | Status | Approval | Attempts | Rework |
 |---|---|---|---|---|---|
 | repository-discovery | discovery | done | not_required | 1 | 0 |
 | code-analysis | discovery | done | not_required | 1 | 0 |
-| architecture-runtime | discovery | pending | not_required | 0 | 0 |
+| architecture-runtime | discovery | done | not_required | 1 | 0 |
 | build-test-deploy | discovery | pending | not_required | 0 | 0 |
 | debt-risk | discovery | pending | not_required | 0 | 0 |
 | validation | validation | pending | not_required | 0 | 0 |
