@@ -10,8 +10,8 @@
   },
   "status": "in_progress",
   "created": "2026-12-10T04:13:54Z",
-  "updated": "2026-12-10T05:36:40Z",
-  "current_stage": "build-test-deploy",
+  "updated": "2026-12-10T05:49:17Z",
+  "current_stage": "debt-risk",
   "stages": [
     {
       "id": "repository-discovery",
@@ -58,14 +58,16 @@
     {
       "id": "build-test-deploy",
       "phase": "discovery",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "rework_cycles": 0,
       "approval": {
         "state": "not_required"
       },
       "artifacts": [],
-      "note": ""
+      "note": "",
+      "started": "2026-12-10T05:36:40Z",
+      "completed": "2026-12-10T05:49:17Z"
     },
     {
       "id": "debt-risk",
