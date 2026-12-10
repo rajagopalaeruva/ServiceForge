@@ -13,7 +13,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from pipeline_tools import adr_guard, gates, plan, push, status, traceability  # noqa: E402
+from pipeline_tools import adr_guard, common, gates, plan, push, status, traceability  # noqa: E402
 
 
 def write(path: Path, text: str) -> None:
@@ -335,6 +335,121 @@ class GuardTests(Repo):
         self.assertIsNotNone(adr_guard.guard(json.dumps({"toolName": "edit", "toolArgs": args}), self.root))
         args = json.dumps({"path": "notes.md", "new_str": "pipeline/decisions/adr/ADR-001-x.md"})
         self.assertIsNone(adr_guard.guard(json.dumps({"toolName": "edit", "toolArgs": args}), self.root))
+
+    ADR = "pipeline/decisions/adr/ADR-001-x.md"
+
+    def asks(self, payload):
+        raw = payload if isinstance(payload, str) else json.dumps(payload)
+        return adr_guard.guard(raw, self.root) is not None
+
+    def test_unknown_target_keys_ask_even_next_to_a_decoy_path(self):
+        # Review finding 1: a known path key must not hide a second key that names an accepted ADR.
+        self.adr("ADR-001-x.md", adr_text("accepted"))
+        for key in ("source", "src", "from", "old_path", "oldPath", "uri", "target_file", "notebook_path"):
+            with self.subTest(key):
+                self.assertTrue(self.asks({"tool_input": {"destination": "notes.md", key: self.ADR}}))
+
+    def test_nested_and_listed_targets_ask(self):
+        # Review finding 2: dicts and lists of dicts under a path key are not dropped.
+        self.adr("ADR-001-x.md", adr_text("accepted"))
+        for tool_input in ({"files": [{"path": self.ADR}]}, {"path": {"uri": self.ADR}},
+                           {"paths": [["notes.md", self.ADR]]}, {"paths": ["notes.md", self.ADR]},
+                           {"path": "C:\\repo\\pipeline\\decisions\\adr\\ADR-001-x.md"},
+                           {"path": "PIPELINE/DECISIONS/ADR/adr-001-x.md"},
+                           {"path": "pipeline/decisions/adr/../adr/ADR-001-x.md"},
+                           {"path": "./pipeline/decisions/adr/./ADR-001-x.md"}):
+            with self.subTest(tool_input):
+                self.assertTrue(self.asks({"tool_name": "fs_write", "tool_input": tool_input}))
+
+    def test_delete_file_and_fs_append_ask(self):
+        self.adr("ADR-001-x.md", adr_text("accepted"))
+        for name in ("delete_file", "fs_append", "str_replace"):
+            with self.subTest(name):
+                self.assertTrue(self.asks({"tool_name": name, "tool_input": {"path": self.ADR}}))
+
+    def test_content_fields_are_not_searched_anywhere(self):
+        self.adr("ADR-001-x.md", adr_text("accepted"))
+        for key in ("content", "file_text", "text", "new_str", "old_str", "new_string", "old_string", "body"):
+            with self.subTest(key):
+                self.assertFalse(self.asks({"tool_input": {"path": "notes.md", key: "see " + self.ADR}}))
+        self.assertFalse(self.asks({"tool_input": {"files": [{"path": "notes.md", "content": self.ADR}]}}))
+
+    def test_patch_header_asks_but_patch_body_does_not(self):
+        self.adr("ADR-001-x.md", adr_text("accepted"))
+        head = "*** Begin Patch\n*** Update File: " + self.ADR + "\n@@\n-a\n+b\n*** End Patch"
+        body = "*** Begin Patch\n*** Update File: notes.md\n@@\n-a\n+see " + self.ADR + "\n*** End Patch"
+        self.assertTrue(self.asks({"toolName": "apply_patch", "toolArgs": json.dumps({"patch": head})}))
+        self.assertFalse(self.asks({"toolName": "apply_patch", "toolArgs": json.dumps({"patch": body})}))
+        diff = "--- a/" + self.ADR + "\n+++ b/" + self.ADR + "\n@@\n-a\n+b\n"
+        self.assertTrue(self.asks({"tool_input": {"diff": diff}}))
+
+    def test_bad_arguments_string_is_searched_as_text(self):
+        # Review finding 6: an argument string that is not valid JSON must still be searched.
+        self.adr("ADR-001-x.md", adr_text("accepted"))
+        self.assertTrue(self.asks({"toolName": "edit", "toolArgs": '{"path": "' + self.ADR + '", oops'}))
+        self.assertFalse(self.asks({"toolName": "edit", "toolArgs": '{"path": "notes.md", oops'}))
+
+    def test_deep_nesting_falls_back_to_the_whole_text(self):
+        # Review finding 4: beyond the depth limit the whole text is searched, not dropped.
+        self.adr("ADR-001-x.md", adr_text("accepted"))
+        deep = {"path": self.ADR}
+        for _ in range(40):
+            deep = {"x": deep}
+        self.assertTrue(self.asks(deep))
+        deep = {"path": "notes.md"}
+        for _ in range(40):
+            deep = {"x": deep}
+        self.assertFalse(self.asks(deep))
+
+    def test_very_deep_nesting_does_not_crash_and_still_asks(self):
+        # Second review, finding 1: json.loads raises RecursionError far below the walker limit. A crash means no prompt.
+        self.adr("ADR-001-x.md", adr_text("accepted"))
+        for depth in (5000, 100000):
+            with self.subTest(depth):
+                raw = '{"x":' * depth + '"' + self.ADR + '"' + "}" * depth
+                self.assertTrue(self.asks(raw))
+                args = "[" * depth + '"' + self.ADR + '"' + "]" * depth
+                self.assertTrue(self.asks({"toolName": "edit", "toolArgs": args}))
+                self.assertFalse(self.asks({"toolName": "edit", "toolArgs": "[" * depth + '"notes.md"' + "]" * depth}))
+
+    def test_windows_backslash_paths_in_every_input_shape(self):
+        # Second review, finding 2: a run of backslashes (JSON-escaped, or from an argument string that is not valid JSON).
+        self.adr("ADR-001-x.md", adr_text("accepted"))
+        win = "C:\\repo\\pipeline\\decisions\\adr\\ADR-001-x.md"
+        self.assertTrue(self.asks({"toolName": "edit", "toolArgs": '{"path": "' + win.replace("\\", "\\\\") + '", oops'}))
+        self.assertTrue(self.asks({"toolName": "edit", "toolArgs": '{"path": "' + win + '", oops'}))
+        self.assertTrue(self.asks({"toolName": "edit", "toolArgs": json.dumps(json.dumps({"path": win}))}))
+        self.assertTrue(self.asks({"tool_input": {"path": win}}))
+        self.assertTrue(self.asks("not json " + win))
+
+    def test_patch_key_variants(self):
+        # Second review, findings 3 and 6: a single-line value, a rename header and a move header.
+        self.adr("ADR-001-x.md", adr_text("accepted"))
+        self.assertTrue(self.asks({"tool_input": {"patch": [self.ADR]}}))
+        self.assertTrue(self.asks({"tool_input": {"patch": self.ADR}}))
+        for hdr in ("*** Move to: " + self.ADR, "rename to " + self.ADR, "rename from " + self.ADR,
+                    "+++ b/" + self.ADR):
+            with self.subTest(hdr):
+                self.assertTrue(self.asks({"tool_input": {"patch": "*** Begin Patch\n" + hdr + "\n@@\n-a\n+b\n"}}))
+        self.assertFalse(self.asks({"tool_input": {"patch_text": "*** Update File: notes.md\n+see " + self.ADR + "\n"}}))
+
+    def test_camel_case_content_fields_are_not_searched(self):
+        # Second review, finding 4: MCP-style oldText and newText.
+        self.adr("ADR-001-x.md", adr_text("accepted"))
+        self.assertFalse(self.asks({"tool_input": {"path": "notes.md", "edits": [{"oldText": self.ADR, "newText": self.ADR}]}}))
+
+    def test_non_json_input_is_searched_as_text(self):
+        self.adr("ADR-001-x.md", adr_text("accepted"))
+        self.assertTrue(self.asks("not json " + self.ADR))
+        self.assertTrue(self.asks("not json C:\\\\repo\\\\pipeline\\\\decisions\\\\adr\\\\ADR-001-x.md"))
+        self.assertFalse(self.asks("not json notes.md"))
+
+    def test_copilot_format_output_asks(self):
+        # Review finding 8(h): the same decision through `guard-adr --format copilot`.
+        self.adr("ADR-001-x.md", adr_text("accepted"))
+        out = adr_guard.guard(json.dumps({"toolName": "edit", "toolArgs": json.dumps({"path": self.ADR})}), self.root)
+        self.assertIsNotNone(out)
+        self.assertEqual(json.loads(common.to_copilot(0, out + "\n", "")[1])["permissionDecision"], "deny")  # Copilot ignores asks
 
     def test_other_cases_print_nothing(self):
         self.adr("ADR-002-p.md", adr_text("proposed"))

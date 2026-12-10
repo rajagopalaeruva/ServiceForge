@@ -1,15 +1,20 @@
 """Port of the retired scripts/guard-accepted-adr script (tag pre-S0). Hook helper: asks before an accepted ADR is edited.
 
-Reads the hook JSON on stdin. Prints a permissionDecision of "ask" if a path field of the tool input
-names an accepted ADR, otherwise prints nothing. Always exits 0.
+Reads the hook JSON on stdin. Prints a permissionDecision of "ask" if the tool input names an accepted ADR
+as a target, otherwise prints nothing. Always exits 0.
 
-Only path fields are read (GD-1, wave 9): text that merely mentions an ADR path, such as the content
-being written to another file, does not trigger the rule. If the input is not valid JSON the whole
-text is scanned instead, so an unreadable payload still fails safe.
+What is searched (GD-1, wave 9):
+* Every string in the tool input except the content fields (the text being written, replaced or inserted).
+  Unknown fields are searched too, so a tool that names its target under another key (`source`, `old_path`,
+  `uri`) still asks. A file that only mentions an ADR path in its content does not.
+* For a patch or diff field only the header lines (the ones that name a file) are searched, not the body.
+* A tool-argument string (Copilot `toolArgs`) is parsed as JSON; if it cannot be parsed it is searched as text.
+* If the input is not JSON, or nests deeper than the limit, the whole text is searched.
 """
 from __future__ import annotations
 
 import json
+import posixpath
 import re
 from pathlib import Path
 from typing import Any, Iterator
@@ -17,50 +22,71 @@ from typing import Any, Iterator
 from . import resolver
 from .common import adr_info, repo_root
 
-# Same field names as guard_protected.PATH_KEYS.
-PATH_KEYS = {"path", "file_path", "filepath", "file", "filename", "target", "destination", "paths", "files"}
+# Fields that hold the text being written; their value is not a target and is not searched.
+# A field with an unknown name is searched, so an unknown tool fails towards asking, not towards a miss.
+CONTENT_KEYS = {"content", "file_text", "filetext", "text", "new_str", "old_str", "newstr", "oldstr",
+                "new_string", "old_string", "newstring", "oldstring", "new_text", "old_text", "insert_text",
+                "newtext", "oldtext", "body", "data", "contents"}
+# Fields that hold a patch or diff: only its file-naming header lines are searched.
+PATCH_KEYS = {"patch", "diff", "input_patch", "unified_diff", "patch_text", "patchtext"}
+_PATCH_HEADER = re.compile(r"^(\*\*\* |--- |\+\+\+ |diff |Index:|rename |copy )", re.M)
 # Fields whose string value may hold the tool arguments as a JSON string (Copilot hook format).
 ARG_KEYS = {"toolargs", "tool_args", "arguments", "args", "input", "tool_input"}
-_MAX_DEPTH = 6
+_MAX_DEPTH = 24
 
 
-def _path_values(node: Any, depth: int = 0) -> Iterator[str]:
-    """Yield the strings found under path-named keys, looking through nested objects and argument strings."""
+class _TooDeep(Exception):
+    pass
+
+
+def _strings(node: Any, key: str = "", depth: int = 0) -> Iterator[str]:
+    """Yield the strings to search. Raises _TooDeep when the input nests beyond the limit."""
     if depth > _MAX_DEPTH:
-        return
-    if isinstance(node, list):
+        raise _TooDeep
+    if isinstance(node, dict):
+        for k, v in node.items():
+            yield from _strings(v, str(k).lower(), depth + 1)
+    elif isinstance(node, list):
         for item in node:
-            yield from _path_values(item, depth + 1)
-    elif isinstance(node, dict):
-        for key, value in node.items():
-            k = str(key).lower()
-            if k in PATH_KEYS:
-                if isinstance(value, str):
-                    yield value
-                elif isinstance(value, list):
-                    yield from (v for v in value if isinstance(v, str))
-            elif isinstance(value, (dict, list)):
-                yield from _path_values(value, depth + 1)
-            elif k in ARG_KEYS and isinstance(value, str) and value.lstrip().startswith(("{", "[")):
-                try:
-                    yield from _path_values(json.loads(value), depth + 1)
-                except ValueError:
-                    pass
+            yield from _strings(item, key, depth + 1)
+    elif isinstance(node, str):
+        if key in CONTENT_KEYS:
+            return
+        if key in PATCH_KEYS:
+            if "\n" in node:  # a multi-line patch: only its header lines; a single line is a plain value
+                yield "\n".join(ln for ln in node.splitlines() if _PATCH_HEADER.match(ln))
+                return
+        if key in ARG_KEYS and node.lstrip().startswith(("{", "[")):
+            try:
+                yield from _strings(json.loads(node), key, depth + 1)
+                return
+            except (ValueError, RecursionError):
+                pass  # not valid JSON (or nested too deep to parse): search it as text below
+        yield node
+
+
+def _variants(s: str) -> list[str]:
+    """The string with backslashes as slashes (a run of them counts as one, so JSON-escaped paths match),
+    and again with `.` and `..` segments resolved."""
+    out = [re.sub(r"\\+", "/", s)]
+    if ".." in s or "./" in out[0]:
+        out.append(posixpath.normpath(out[0]))
+    return out
 
 
 def _texts(raw: str) -> list[str]:
-    """The strings to search: path fields if the input is JSON, else the whole text."""
+    """The strings to search: the target-bearing fields if the input is JSON, else the whole text."""
     try:
         data = json.loads(raw)
-    except ValueError:
+    except (ValueError, RecursionError):  # RecursionError: nested far deeper than the walker limit
         data = None
     if isinstance(data, (dict, list)):
-        paths = [p.replace("\\", "/") for p in _path_values(data)]
-        if paths:
-            return paths
-        # JSON with no path-named field (a tool this guard does not know): scan the whole text, as before.
+        try:
+            return [v for s in _strings(data) for v in _variants(s)]
+        except _TooDeep:
+            pass  # nests too deep to walk: search the whole text instead
     # Not JSON: JSON escapes backslashes as \\ ; normalise to forward slashes before matching a path.
-    return [raw.replace("\\\\", "/").replace("\\/", "/")]
+    return _variants(raw.replace("\\/", "/"))
 
 
 def guard(raw: str, root: Path | None = None) -> str | None:
