@@ -27,6 +27,7 @@ Every new ADR goes through design review (Reviewer agent, design mode) before a 
 | [ADR-014](ADR-014-use-python-as-the-launcher-for-the-pipeline-commands.md) | Use `python` as the launcher for the pipeline commands | Replaces the launcher sentence of ADR-006 D6 (`py` / `python3`) by pointer; owner answer to ADR-011 Q-G; precondition of ADR-013 S0. | accepted | all | Process |
 | [ADR-015](ADR-015-name-workflow-files-and-define-the-state-json-schema.md) | Fix the file names inside workflow folders and the `state.json` schema | Names the files inside a workflow folder and fixes the `state.json` schema. | accepted | all | none |
 | [KADR-001](KADR-001-integrate-the-lifecycle-template-as-stage-guides.md) | Integrate the owner's lifecycle template as stage guides | Guides in `ai-sdlc/stages/`, read by path; workflow stages name them; feature workflow 0.3.0 adds `user-stories` and `workflow-planning`; optional `project_type`, `depth`, `units` in `state.json` | proposed | all | none |
+| [KADR-002](KADR-002-record-brownfield-discovery-as-facts-with-provenance.md) | Record brownfield discovery as facts with provenance | Facts ledger `facts.jsonl`, verdicts by `validator-agent`, approvals by a person; `aisdlc.py discovery`; discovery workflow 0.2.0 | proposed | all | none |
 
 ## Open questions for the human reviewer
 | ID | ADR | Question | Status |

@@ -3,3 +3,23 @@
 tester_write_paths:
   - "backend/src/test"
   - "frontend/src"
+
+# Discovery (KADR-002): folders discovery reads, and the commands the orchestrator may run for validation (list form, no shell).
+discovery_roots:
+  - backend
+  - frontend
+  - README.md
+discovery_exclude:
+  - backend/target
+  - frontend/dist
+  - frontend/node_modules
+  - frontend/.angular
+validation_commands:
+  - name: backend-tests
+    cwd: backend
+    run: ["mvn", "-q", "-B", "test"]
+    timeout: 1200
+  - name: frontend-build
+    cwd: frontend
+    run: ["npm", "run", "build"]
+    timeout: 1200

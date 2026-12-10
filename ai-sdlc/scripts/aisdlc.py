@@ -5,6 +5,7 @@
   python ai-sdlc/scripts/aisdlc.py scopes --check [--repo DIR]
   python ai-sdlc/scripts/aisdlc.py workflows --check | --record
   python ai-sdlc/scripts/aisdlc.py stages --check
+  python ai-sdlc/scripts/aisdlc.py discovery check|status|scan|approve|impact|run-commands [--root DIR]   (KADR-002)
   python ai-sdlc/scripts/aisdlc.py state <command> [id] --root DIR   (ADR-015; commands in the ADR, D-6)
 
 Optional --kit DIR points at another ai-sdlc folder (used by the tests).
@@ -19,6 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from aisdlc_lib import state as st  # noqa: E402
+from aisdlc_lib import discovery as dc  # noqa: E402
 from aisdlc_lib.miniyaml import YamlError, loads  # noqa: E402
 
 KIT = Path(__file__).resolve().parents[1]  # ai-sdlc/
@@ -334,7 +336,9 @@ STAGE_REQUIRED = ["README.md", "common/process-overview.md", "common/state-and-a
                   "common/tooling-and-integrations.md", "common/custom-code-indexing.md", "planning/workspace-detection.md",
                   "planning/requirements-analysis.md", "planning/user-stories.md", "planning/workflow-planning.md",
                   "design/solution-design.md", "design/technical-design.md", "development/code-generation.md",
-                  "testing/build-and-test.md"]
+                  "testing/build-and-test.md", "discovery/ledger-format.md", "discovery/repository-discovery.md", "discovery/code-analysis.md",
+                  "discovery/architecture-runtime.md", "discovery/build-test-deploy.md", "discovery/debt-risk.md", "discovery/validation.md",
+                  "discovery/baseline-approval.md"]
 TEMPLATE_LEFTOVERS = re.compile(r"#\[\[file:|^inclusion:|sdlc-state\.md|sdlc-docs/(requirements|design|implementation|testing|deployment|maintenance)/", re.M)
 MD_LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
 
@@ -477,6 +481,54 @@ def cmd_state(args, kit):
     except (st.StateError, IndexError, ValueError, OSError) as e:
         print(f"state {c}: {e}")
         return 1
+def cmd_discovery(args, kit):
+    """Brownfield discovery (KADR-002): ledger check, status, scan, approve, impact, run-commands."""
+    root = Path(args.root).resolve()
+    c = args.command
+    try:
+        if c == "check":
+            errs = dc.check(root, args.strict)
+            print("\n".join(errs) if errs else "DISCOVERY OK")
+            return 1 if errs else 0
+        if c == "status":
+            r = dc.status_report(root)
+            if args.json:
+                print(json.dumps(r, indent=2))
+            else:
+                print(f"facts: {r['facts']}; " + ", ".join(f"{k} {v}" for k, v in r["counts"].items()))
+                for g in r["gaps"]:
+                    print(f"gap {g['id']}: {g['reason']}: {g['claim'][:100]}" + (f" ({g['note']})" if g["note"] else ""))
+                for e in r["ledger_errors"][:5]:
+                    print("ledger error:", e)
+            return 1 if r["ledger_errors"] else 0
+        if c == "scan":
+            n, old = dc.scan_into_ledger(root, args.refresh, args.at)
+            print(f"scan: {n} facts written" + (f", {old} earlier scan facts replaced" if old else ""))
+            return 0
+        if c == "approve":
+            n = dc.approve(root, args.items, args.by, args.note, args.at)
+            print(f"approve: {n} approvals recorded")
+            return 0
+        if c == "impact":
+            r = dc.impact(root, args.since, args.to, args.threshold)
+            if args.json:
+                print(json.dumps(r, indent=2))
+            else:
+                print(f"changed files in scope: {r['changed']}; stale facts: {len(r['stale_facts'])} (ratio {r['stale_ratio']}); advice: {r['advice']}")
+                for k in ("docs_to_update", "full_triggers", "memory_records"):
+                    print(f"{k}: {', '.join(r[k]) or 'none'}")
+                print(f"files added with no fact: {r['unseen_total']}")
+            return 0
+        if c == "run-commands":
+            doc = dc.run_commands(root, args.at)
+            for x in doc["results"]:
+                print(f"{x['name']}: " + ("unavailable" if x["exit_code"] is None else f"exit {x['exit_code']}") + f" ({x['seconds']}s)")
+            print(f"results written to {dc.RESULTS}")
+            return 0
+    except dc.DiscoveryError as e:
+        print(f"discovery {c}: {e}")
+        return 1
+    return 2
 def check_policy(pol, wfs):
     errs = []
     if not isinstance(pol, dict) or pol.get("version") != 1:
@@ -561,10 +613,21 @@ def main(argv=None):
         z.add_argument(f"--{o}")
     z.add_argument("--dry-run", action="store_true")
     z.add_argument("--write", action="store_true")
+    d = sub.add_parser("discovery")
+    d.add_argument("command", choices=["check", "status", "scan", "approve", "impact", "run-commands"])
+    d.add_argument("items", nargs="*")
+    d.add_argument("--root", default=".")
+    for o in ("since", "to", "by", "note", "at"):
+        d.add_argument(f"--{o}")
+    d.add_argument("--threshold", type=float, default=0.30)
+    d.add_argument("--refresh", action="store_true")
+    d.add_argument("--json", action="store_true")
+    d.add_argument("--strict", action="store_true")
     args = ap.parse_args(argv)
     kit = Path(args.kit)
     return {"init": cmd_init, "policy": cmd_policy, "scopes": cmd_scopes,
-            "workflows": cmd_workflows, "state": cmd_state, "stages": cmd_stages}[args.cmd](args, kit)
+            "workflows": cmd_workflows, "state": cmd_state, "stages": cmd_stages,
+            "discovery": cmd_discovery}[args.cmd](args, kit)
 
 
 if __name__ == "__main__":

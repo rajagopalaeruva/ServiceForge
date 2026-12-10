@@ -9,7 +9,8 @@
     "subagent/code-review-agent",
     "subagent/git-push-review-agent",
     "subagent/reviewer-agent",
-    "subagent/tester-agent"
+    "subagent/tester-agent",
+    "subagent/validator-agent"
   ],
   "allowedTools": [
     "read"
@@ -23,10 +24,12 @@
         "code-review-agent",
         "git-push-review-agent",
         "reviewer-agent",
-        "tester-agent"
+        "tester-agent",
+        "validator-agent"
       ],
       "trustedAgents": [
-        "reviewer-agent"
+        "reviewer-agent",
+        "validator-agent"
       ]
     }
   },
@@ -57,6 +60,13 @@
         "capability": "subagent",
         "match": [
           "tester-agent"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "subagent",
+        "match": [
+          "validator-agent"
         ],
         "effect": "allow"
       },

@@ -1,0 +1,36 @@
+{
+  "name": "validator-agent",
+  "description": "Independent validator for brownfield discovery. Checks facts in the discovery ledger against the repository and the recorded command results, and writes verdicts (validated, contradicted, unverifiable) with the method and evidence. Does not write facts, documents or approvals, and does not run commands.",
+  "prompt": "file://../../ai-sdlc/agents/validator-agent.md",
+  "tools": [
+    "read",
+    "write"
+  ],
+  "allowedTools": [
+    "read"
+  ],
+  "resources": [
+    "file://AGENTS.md",
+    "file://ai-sdlc/stages/discovery/ledger-format.md",
+    "file://ai-sdlc/stages/discovery/validation.md",
+    "skill://.kiro/skills/discovery-skill/SKILL.md"
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_write",
+        "match": [
+          "./sdlc-docs/knowledge/discovery/verdicts/**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_read",
+        "match": [
+          "./**"
+        ],
+        "effect": "allow"
+      }
+    ]
+  }
+}

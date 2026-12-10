@@ -1,0 +1,619 @@
+"""Brownfield discovery (KADR-002): facts ledger, validator verdicts, human approvals, scan, check, impact, run-commands.
+
+Files (all under sdlc-docs/knowledge/discovery/):
+  facts.jsonl        one JSON object per line, written by the maker agents and by `scan`. Status: Discovered, Inferred or Unknown.
+  verdicts/*.jsonl   written by the validator-agent: validated, contradicted or unverifiable, with method and evidence.
+  approvals.jsonl    written only by `discovery approve --by <person>` after a human said so.
+The effective status of a fact (Validated, Human Approved) is computed from the three files, never stored in facts.jsonl.
+"""
+import json
+import re
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+from .miniyaml import YamlError, loads
+
+KNOW = "sdlc-docs/knowledge"
+DDIR = KNOW + "/discovery"
+LEDGER = DDIR + "/facts.jsonl"
+VERDICTS = DDIR + "/verdicts"
+APPROVALS = DDIR + "/approvals.jsonl"
+RESULTS = DDIR + "/validation-commands.json"
+VERSION = DDIR + "/discovery-version.json"
+PROJECT_FILE = KNOW + "/development/project.yaml"
+MEMORY = "sdlc-docs/memory/memory_store.json"
+HISTORY = DDIR + "/history"
+# Executables a validation command may start (the list in project.yaml is read from the committed version, then checked against this).
+ALLOWED_EXE = ("mvn", "mvnw", "gradle", "gradlew", "npm", "npx", "node", "python", "py", "pytest", "dotnet", "go", "cargo", "make")
+
+MAKER_STATUS = ("Discovered", "Inferred", "Unknown")
+EFFECTIVE = ("Human Approved", "Validated", "Discovered", "Inferred", "Unknown")
+CONFIDENCE = ("high", "medium", "low")
+VERDICT_KINDS = ("validated", "contradicted", "unverifiable")
+METHODS = ("cross-check", "command", "test")
+VALIDATOR = "validator-agent"
+FACT_ID = re.compile(r"^F-\d{4,}$")
+CITE = re.compile(r"\[(F-\d{4,})\]")
+SHA = re.compile(r"^[0-9a-f]{7,40}$")
+STAMP = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}Z)?$")
+LINES = re.compile(r"^(\d+)(-(\d+))?$")
+DOC_HEADER = re.compile(r"^<!--\s*discovery:")
+FACT_REQUIRED = ("id", "claim", "status", "confidence")
+FACT_OPTIONAL = ("source", "origin", "derived_from", "evidence", "note", "superseded_by")
+SOURCE_REQUIRED = ("repo", "branch", "commit", "path", "timestamp")
+SOURCE_OPTIONAL = ("symbol", "lines")
+BUILD_FILES = ("pom.xml", "package.json", "build.gradle", "build.gradle.kts", "pyproject.toml", "requirements.txt", "Dockerfile")
+FULL_PATTERNS = re.compile(r"(^|/)(pom\.xml|package\.json|build\.gradle(\.kts)?|pyproject\.toml|Dockerfile|docker-compose[^/]*\.ya?ml)$"
+                           r"|(^|/)(db|migrations?|schema)(/|$)|\.sql$|(^|/)application[^/]*\.(ya?ml|properties)$")
+
+
+class DiscoveryError(Exception):
+    pass
+
+
+def now():
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+# ---------- git ----------
+def git(root, *args, check=True):
+    p = subprocess.run(["git", "-C", str(root), "-c", "core.quotePath=false", *args], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       stdin=subprocess.DEVNULL, timeout=300)
+    if check and p.returncode != 0:
+        raise DiscoveryError("git %s failed: %s" % (" ".join(args[:3]), (p.stderr or p.stdout).strip()[:200]))
+    return p
+
+
+def read_blobs(root, specs):
+    """{spec: (type, bytes) or None} for specs like 'abc1234:path', through one `git cat-file --batch`."""
+    specs = list(dict.fromkeys(specs))
+    if not specs:
+        return {}
+    p = subprocess.run(["git", "-C", str(root), "cat-file", "--batch"], input="".join(s + "\n" for s in specs).encode("utf-8"),
+                       capture_output=True, timeout=300)
+    data, i, out = p.stdout, 0, {}
+    for s in specs:
+        j = data.find(b"\n", i)
+        if j < 0:
+            out[s] = None
+            continue
+        parts = data[i:j].decode("utf-8", "replace").split(" ")
+        i = j + 1
+        if len(parts) != 3 or not parts[2].isdigit():
+            out[s] = None
+            continue
+        size = int(parts[2])
+        out[s] = (parts[1], data[i:i + size])
+        i += size + 1
+    return out
+
+
+def safe_path(p):
+    return isinstance(p, str) and p != "" and "\\" not in p and ":" not in p and not p.startswith("/") \
+        and ".." not in p.split("/") and not any(ord(c) < 32 for c in p)
+
+
+def spec(commit, path):
+    return "%s:%s" % (commit, "" if path == "." else path)
+
+
+# ---------- files ----------
+def _jsonl(path, errs, where):
+    rows = []
+    if not path.is_file():
+        return rows
+    for n, ln in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+        if not ln.strip():
+            continue
+        try:
+            o = json.loads(ln)
+        except ValueError as e:
+            errs.append("%s line %d: not JSON (%s)" % (where, n, str(e)[:60]))
+            continue
+        if not isinstance(o, dict):
+            errs.append("%s line %d: not an object" % (where, n))
+            continue
+        o["_line"] = n
+        rows.append(o)
+    return rows
+
+
+def load(root):
+    """(facts, verdicts, approvals, errors) from disk. Rows carry _line (and _file for verdicts)."""
+    root = Path(root)
+    errs = []
+    facts = _jsonl(root / LEDGER, errs, LEDGER)
+    verdicts = []
+    vd = root / VERDICTS
+    for f in sorted(vd.glob("*.jsonl")) if vd.is_dir() else []:
+        for r in _jsonl(f, errs, "%s/%s" % (VERDICTS, f.name)):
+            r["_file"] = f.name
+            verdicts.append(r)
+    approvals = _jsonl(root / APPROVALS, errs, APPROVALS)
+    return facts, verdicts, approvals, errs
+
+
+def _clean(o):
+    return {k: v for k, v in o.items() if not k.startswith("_")}
+
+
+def _write_facts(root, facts):
+    p = Path(root) / LEDGER
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes("".join(json.dumps(_clean(f), ensure_ascii=False, separators=(", ", ": ")) + "\n" for f in facts).encode("utf-8"))
+
+
+def next_id(*lists):
+    top = 0
+    for rows in lists:
+        for r in rows:
+            for key in ("id", "fact"):
+                m = re.match(r"^F-(\d+)$", str(r.get(key, "")))
+                top = max(top, int(m.group(1))) if m else top
+    return top + 1
+
+
+def project_values(root):
+    f = Path(root) / PROJECT_FILE
+    if not f.is_file():
+        return {}
+    try:
+        return loads(f.read_text(encoding="utf-8-sig")) or {}
+    except YamlError as e:
+        raise DiscoveryError("%s: %s" % (PROJECT_FILE, e))
+
+
+def _list(v, key):
+    if v is None:
+        return []
+    if not isinstance(v, list) or not all(isinstance(x, str) and safe_path(x.rstrip("/")) for x in v):
+        raise DiscoveryError("%s: '%s' must be a list of project-relative paths" % (PROJECT_FILE, key))
+    return [x.rstrip("/") for x in v]
+
+
+def scope(root):
+    pv = project_values(root)
+    return _list(pv.get("discovery_roots"), "discovery_roots"), _list(pv.get("discovery_exclude"), "discovery_exclude")
+
+
+def in_scope(path, roots, excl):
+    under = lambda p, base: p == base or p.startswith(base + "/")  # noqa: E731
+    return (not roots or any(under(path, r) for r in roots)) and not any(under(path, e) for e in excl)
+
+
+def doc_citations(root):
+    """{doc path: set of cited ids}, and the docs that carry a discovery header."""
+    cites, headed = {}, set()
+    base = Path(root) / KNOW
+    for f in sorted(base.rglob("*.md")) if base.is_dir() else []:
+        rel = f.relative_to(Path(root)).as_posix()
+        text = f.read_text(encoding="utf-8-sig", errors="replace")
+        ids = set(CITE.findall(text))
+        if ids:
+            cites[rel] = ids
+        if DOC_HEADER.match(text):
+            headed.add(rel)
+    return cites, headed
+
+
+# ---------- check ----------
+def check(root, strict=False):
+    """List of findings; empty means the ledger, verdicts, approvals and document citations are consistent.
+    strict also requires a verdict for every fact that is not Unknown or superseded (the baseline-approval gate)."""
+    root = Path(root)
+    facts, verdicts, approvals, errs = load(root)
+    ids = {}
+    for f in facts:
+        w = "%s line %d" % (LEDGER, f["_line"])
+        unknown = [k for k in f if not k.startswith("_") and k not in FACT_REQUIRED + FACT_OPTIONAL]
+        miss = [k for k in FACT_REQUIRED if k not in f]
+        if unknown or miss:
+            errs.append("%s: missing %s, unknown %s" % (w, miss, unknown))
+            continue
+        fid = f["id"]
+        if not isinstance(fid, str) or not FACT_ID.match(fid):
+            errs.append("%s: id %r must look like F-0001" % (w, fid))
+            continue
+        if fid in ids:
+            errs.append("%s: duplicate id %s" % (w, fid))
+        ids[fid] = f
+        if f["status"] not in MAKER_STATUS:
+            errs.append("%s: status %r is not allowed here (%s); Validated comes from verdicts, Human Approved from approvals" % (w, f["status"], list(MAKER_STATUS)))
+        if f["confidence"] not in CONFIDENCE:
+            errs.append("%s: confidence must be one of %s" % (w, list(CONFIDENCE)))
+        if not isinstance(f["claim"], str) or not f["claim"].strip():
+            errs.append("%s: claim is empty" % w)
+        if f["status"] == "Unknown":
+            if f["confidence"] != "low":
+                errs.append("%s: an Unknown fact has confidence low" % w)
+            if not str(f.get("note") or "").strip():
+                errs.append("%s: an Unknown fact needs a note saying what is missing" % w)
+        elif not isinstance(f.get("source"), dict):
+            errs.append("%s: a %s fact needs a source" % (w, f["status"]))
+        if f["status"] == "Inferred":
+            d = f.get("derived_from")
+            if not isinstance(d, list) or not d or not all(isinstance(x, str) for x in d):
+                errs.append("%s: an Inferred fact needs derived_from (a list of fact ids)" % w)
+        elif "derived_from" in f:
+            errs.append("%s: derived_from is only for Inferred facts" % w)
+    for f in facts:
+        sb = f.get("superseded_by")
+        if sb is not None and (sb not in ids or sb == f.get("id")):
+            errs.append("%s line %d: superseded_by %r is not another fact in the ledger" % (LEDGER, f["_line"], sb))
+        dl = f.get("derived_from")
+        for d in dl if isinstance(dl, list) else []:
+            if d not in ids or d == f.get("id"):
+                errs.append("%s line %d: derived_from %r is not another fact in the ledger" % (LEDGER, f["_line"], d))
+    # citations: path, commit, symbol, lines resolve at the recorded commit
+    need = []
+    for fid, f in ids.items():
+        s = f.get("source")
+        if s is None:
+            continue
+        w = "%s %s" % (LEDGER, fid)
+        if not isinstance(s, dict):
+            errs.append("%s: source must be an object" % w)
+            continue
+        bad = [k for k in s if k not in SOURCE_REQUIRED + SOURCE_OPTIONAL] + [k for k in SOURCE_REQUIRED if k not in s]
+        if bad:
+            errs.append("%s: source has missing or unknown keys %s" % (w, bad))
+            continue
+        if not safe_path(s["path"]) and s["path"] != ".":
+            errs.append("%s: source.path %r is not a project-relative path" % (w, s["path"]))
+            continue
+        if not isinstance(s["commit"], str) or not SHA.match(s["commit"]):
+            errs.append("%s: source.commit must be a hex commit id" % w)
+            continue
+        if not isinstance(s["timestamp"], str) or not STAMP.match(s["timestamp"]):
+            errs.append("%s: source.timestamp must be YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ" % w)
+        if not all(isinstance(s[k], str) and s[k].strip() for k in ("repo", "branch")):
+            errs.append("%s: source.repo and source.branch must be non-empty text" % w)
+        if "lines" in s and not (isinstance(s["lines"], str) and LINES.match(s["lines"])):
+            errs.append("%s: source.lines must look like 12 or 12-30" % w)
+        need.append((fid, s))
+    blobs = read_blobs(root, [spec(s["commit"], s["path"]) for _, s in need])
+    for fid, s in need:
+        b = blobs.get(spec(s["commit"], s["path"]))
+        w = "%s %s" % (LEDGER, fid)
+        if b is None:
+            errs.append("%s: %s does not exist at commit %s" % (w, s["path"], s["commit"]))
+            continue
+        kind, data = b
+        text = data.decode("utf-8", "replace") if kind == "blob" else ""
+        if kind != "blob" and ("symbol" in s or "lines" in s):
+            errs.append("%s: symbol and lines need a file, but %s is a folder" % (w, s["path"]))
+            continue
+        if "symbol" in s and (not isinstance(s["symbol"], str) or not s["symbol"] or s["symbol"] not in text):
+            errs.append("%s: symbol %r not found in %s at %s" % (w, s.get("symbol"), s["path"], s["commit"]))
+        if isinstance(s.get("lines"), str) and LINES.match(s["lines"]):
+            m = LINES.match(s["lines"])
+            a, z = int(m.group(1)), int(m.group(3) or m.group(1))
+            if a < 1 or z < a or z > len(text.splitlines()):
+                errs.append("%s: lines %s are outside %s (%d lines)" % (w, s["lines"], s["path"], len(text.splitlines())))
+    # verdicts
+    for v in verdicts:
+        w = "%s/%s line %d" % (VERDICTS, v["_file"], v["_line"])
+        if v.get("fact") not in ids:
+            errs.append("%s: fact %r is not in the ledger" % (w, v.get("fact")))
+        if v.get("verdict") not in VERDICT_KINDS:
+            errs.append("%s: verdict must be one of %s" % (w, list(VERDICT_KINDS)))
+        if v.get("by") != VALIDATOR:
+            errs.append("%s: only %s writes verdicts (by=%r)" % (w, VALIDATOR, v.get("by")))
+        if v.get("method") not in METHODS:
+            errs.append("%s: method must be one of %s" % (w, list(METHODS)))
+        if not str(v.get("evidence") or "").strip():
+            errs.append("%s: evidence is empty" % w)
+        if not isinstance(v.get("at"), str) or not STAMP.match(v["at"]):
+            errs.append("%s: at must be a date or timestamp" % w)
+        if v.get("verdict") == "validated" and ids.get(v.get("fact"), {}).get("status") == "Unknown":
+            errs.append("%s: an Unknown fact cannot be validated; the maker must restate it first" % w)
+    for a in approvals:
+        w = "%s line %d" % (APPROVALS, a["_line"])
+        by = str(a.get("by") or "").strip()
+        if a.get("fact") not in ids:
+            errs.append("%s: fact %r is not in the ledger" % (w, a.get("fact")))
+        if not by or by.endswith("-agent"):
+            errs.append("%s: 'by' must name a person, not an agent" % w)
+        if not isinstance(a.get("at"), str) or not STAMP.match(a["at"]):
+            errs.append("%s: at must be a date or timestamp" % w)
+    # documents
+    cites, headed = doc_citations(root)
+    for doc, cs in cites.items():
+        for c in sorted(cs - set(ids)):
+            errs.append("%s: cites %s, which is not in the ledger" % (doc, c))
+    for doc in sorted(headed - set(cites)):
+        errs.append("%s: a discovery document must cite at least one fact [F-0001]" % doc)
+    if strict:
+        eff = effective(facts, verdicts, approvals)
+        for f in facts:
+            e = eff.get(f.get("id"))
+            if e is None or f.get("superseded_by") or f.get("status") == "Unknown":
+                continue
+            if e["verdict"] is None:
+                errs.append("%s %s: no verdict yet (validation is required)" % (LEDGER, f["id"]))
+            elif e["verdict"] == "contradicted":
+                errs.append("%s %s: contradicted by the validator; restate it and set superseded_by" % (LEDGER, f["id"]))
+    return errs
+
+
+# ---------- effective status ----------
+def effective(facts, verdicts, approvals):
+    """{id: {status, confidence, verdict}} computed from the three files. The last verdict per fact wins."""
+    last = {}
+    nat = lambda s: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", s)]  # noqa: E731  (file -2 before -10)
+    stamp = lambda a: a if len(a) > 10 else a + "T00:00:00Z"  # noqa: E731  (a date sorts as the start of that day)
+    for v in sorted(verdicts, key=lambda r: (stamp(str(r.get("at"))), nat(r.get("_file", "")), r.get("_line", 0))):
+        last[v.get("fact")] = v
+    approved = {a.get("fact") for a in approvals}
+    out = {}
+    for f in facts:
+        v = last.get(f.get("id"))
+        status = f.get("status")
+        if status not in MAKER_STATUS:
+            status = "Invalid"  # a maker cannot write Validated or Human Approved; check reports it
+        if f.get("superseded_by"):
+            out[f.get("id")] = {"status": "Superseded", "confidence": f.get("confidence"), "verdict": v.get("verdict") if v else None}
+            continue
+        if v and v.get("verdict") == "validated" and status not in ("Unknown", "Invalid"):
+            status = "Validated"
+        if f.get("id") in approved and not (v and v.get("verdict") == "contradicted") and status not in ("Unknown", "Invalid"):
+            status = "Human Approved"
+        out[f.get("id")] = {"status": status, "confidence": f.get("confidence"), "verdict": v.get("verdict") if v else None}
+    return out
+
+
+def status_report(root):
+    facts, verdicts, approvals, errs = load(root)
+    eff = effective(facts, verdicts, approvals)
+    counts = {s: 0 for s in EFFECTIVE}
+    counts["Superseded"] = 0
+    for e in eff.values():
+        counts[e["status"]] = counts.get(e["status"], 0) + 1
+    byid = {f["id"]: f for f in facts if "id" in f}
+    gaps = [{"id": i, "reason": "invalid status in facts.jsonl", "claim": byid[i]["claim"], "note": ""} for i, e in eff.items() if e["status"] == "Invalid"]
+    gaps += [{"id": i, "reason": "Unknown", "claim": byid[i]["claim"], "note": byid[i].get("note", "")} for i, e in eff.items() if e["status"] == "Unknown"]
+    gaps += [{"id": i, "reason": "contradicted by the validator", "claim": byid[i]["claim"], "note": ""} for i, e in eff.items() if e["verdict"] == "contradicted"]
+    gaps += [{"id": i, "reason": "unverifiable", "claim": byid[i]["claim"], "note": ""} for i, e in eff.items() if e["verdict"] == "unverifiable"]
+    gaps += [{"id": i, "reason": "low confidence, not validated", "claim": byid[i]["claim"], "note": ""} for i, e in eff.items()
+             if e["confidence"] == "low" and e["status"] in ("Discovered", "Inferred")]
+    return {"facts": len(facts), "counts": counts, "gaps": gaps, "ledger_errors": errs}
+
+
+# ---------- approve ----------
+def approve(root, fact_ids, by, note=None, at=None):
+    by = (by or "").strip()
+    if not by or by.endswith("-agent"):
+        raise DiscoveryError("approve needs --by with the name of the person who approved (not an agent)")
+    facts, _, approvals, errs = load(root)
+    have = {f.get("id") for f in facts}
+    miss = [i for i in fact_ids if i not in have]
+    if miss or not fact_ids:
+        raise DiscoveryError("unknown or no fact ids: %s" % (miss or "none given"))
+    done = {a.get("fact") for a in approvals}
+    rows = [{"fact": i, "by": by, "at": at or now(), **({"note": note} if note else {})} for i in fact_ids if i not in done]
+    p = Path(root) / APPROVALS
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with open(p, "a", encoding="utf-8", newline="\n") as fh:
+        for r in rows:
+            fh.write(json.dumps(r, ensure_ascii=False, separators=(", ", ": ")) + "\n")
+    return len(rows)
+
+
+# ---------- scan ----------
+def _repo_name(root):
+    p = git(root, "config", "--get", "remote.origin.url", check=False)
+    u = p.stdout.strip().rstrip("/")
+    name = re.split(r"[/:\\]", u)[-1] if u else Path(root).resolve().name
+    return re.sub(r"\.git$", "", name) or Path(root).resolve().name
+
+
+def _pom_facts(text):
+    out = {}
+    m = re.search(r"<java\.version>\s*([^<\s]+)\s*</java\.version>|<maven\.compiler\.(?:release|source)>\s*([^<\s]+)\s*<", text)
+    if m:
+        out["java"] = m.group(1) or m.group(2)
+    m = re.search(r"<parent>.*?<artifactId>\s*([^<\s]+)\s*</artifactId>\s*<version>\s*([^<\s]+)\s*</version>", text, re.S)
+    if m:
+        out["parent"] = "%s %s" % m.groups()
+    deps = re.findall(r"<dependency>.*?<artifactId>\s*([^<\s]+)\s*</artifactId>", re.sub(r"(?s)<dependencyManagement>.*?</dependencyManagement>", "", text), re.S)
+    out["dependencies"] = deps
+    return out
+
+
+def _package_facts(text):
+    try:
+        o = json.loads(text)
+    except ValueError:
+        return {"unreadable": True}
+    deps = {**(o.get("dependencies") or {}), **(o.get("devDependencies") or {})}
+    return {"name": o.get("name"), "scripts": sorted((o.get("scripts") or {}).keys()), "dependencies": sorted(deps),
+            "frameworks": {k: deps[k] for k in ("@angular/core", "react", "vue", "next") if k in deps}}
+
+
+def scan(root, at=None, roots=None, excl=None):
+    """Mechanical facts from `git ls-files` at HEAD (no model involved): returns a list of fact dicts without ids."""
+    root = Path(root)
+    head = git(root, "rev-parse", "HEAD").stdout.strip()
+    branch = git(root, "branch", "--show-current", check=False).stdout.strip() or "detached"
+    if roots is None:
+        roots, excl = scope(root)
+    repo, ts = _repo_name(root), at or now()
+    files = [f for f in git(root, "ls-files").stdout.splitlines() if in_scope(f, roots, excl or [])]
+    if not files:
+        raise DiscoveryError("no tracked files under the discovery roots %s; check discovery_roots in %s" % (roots, PROJECT_FILE))
+
+    def fact(claim, path, conf="high", evidence="git ls-files and file contents at the recorded commit", symbol=None):
+        s = {"repo": repo, "branch": branch, "commit": head, "path": path, "timestamp": ts}
+        if symbol:
+            s["symbol"] = symbol
+        return {"claim": claim, "status": "Discovered", "confidence": conf, "origin": "scan", "source": s, "evidence": evidence}
+    out = [fact("Repository %s is at branch %s, commit %s; %d tracked files are in the discovery scope (%s)." % (
+        repo, branch, head[:10], len(files), ", ".join(roots) if roots else "whole repository"), ".")]
+    tops = {}
+    for f in files:
+        top = f.split("/")[0] if "/" in f else "."
+        tops.setdefault(top, []).append(f)
+    for top, fs in sorted(tops.items()):
+        if top == ".":
+            continue
+        ext = {}
+        for f in fs:
+            e = Path(f).suffix.lower() or "(none)"
+            ext[e] = ext.get(e, 0) + 1
+        mix = ", ".join("%s %d" % kv for kv in sorted(ext.items(), key=lambda kv: (-kv[1], kv[0]))[:6])
+        tests = [f for f in fs if re.search(r"(^|/)(test|tests|__tests__)/|\.spec\.[jt]sx?$|(Test|Tests|IT)\.java$|(^|/)test_[^/]*\.py$", f)]
+        out.append(fact("%s holds %d files (largest types: %s); %d of them are test files." % (top, len(fs), mix, len(tests)), top))
+    for f in files:
+        base = f.rsplit("/", 1)[-1]
+        if base not in BUILD_FILES and not re.match(r"docker-compose[^/]*\.ya?ml$", base) and not f.startswith(".github/workflows/"):
+            continue
+        blob = read_blobs(root, [spec(head, f)]).get(spec(head, f))
+        text = blob[1].decode("utf-8", "replace") if blob else ""
+        if base == "pom.xml":
+            d = _pom_facts(text)
+            claim = "%s is a Maven build%s%s; it declares %d dependencies: %s." % (
+                f, " using Java %s" % d["java"] if d.get("java") else "", " with parent %s" % d["parent"] if d.get("parent") else "",
+                len(d["dependencies"]), ", ".join(d["dependencies"][:25]) + (" and more" if len(d["dependencies"]) > 25 else ""))
+            out.append(fact(claim, f, symbol="<dependencies>" if d["dependencies"] else None))
+        elif base == "package.json":
+            d = _package_facts(text)
+            if d.get("unreadable"):
+                out.append({"claim": "%s exists but is not valid JSON." % f, "status": "Unknown", "confidence": "low", "origin": "scan",
+                            "note": "package.json could not be parsed"})
+            else:
+                out.append(fact("%s is the package %s; scripts: %s; %d dependencies%s." % (
+                    f, d.get("name") or "(unnamed)", ", ".join(d["scripts"]) or "none", len(d["dependencies"]),
+                    "; frameworks: " + ", ".join("%s %s" % kv for kv in d["frameworks"].items()) if d["frameworks"] else ""), f))
+        else:
+            out.append(fact("%s exists (%d lines)." % (f, len(text.splitlines())), f))
+    return out
+
+
+def scan_into_ledger(root, refresh=False, at=None):
+    root = Path(root)
+    facts, verdicts, approvals, errs = load(root)
+    if errs:
+        raise DiscoveryError("the ledger has errors; run `discovery check` first: %s" % errs[0])
+    old = [f for f in facts if f.get("origin") == "scan"]
+    if old and not refresh:
+        raise DiscoveryError("the ledger already has %d scan facts; use --refresh to replace them" % len(old))
+    keep = [f for f in facts if f.get("origin") != "scan"]
+    used = {d for f in keep for d in (f.get("derived_from") or [])}
+    held = sorted(f["id"] for f in old if f["id"] in used)
+    if held:
+        raise DiscoveryError("scan facts %s are used by derived_from of other facts; restate those first" % held)
+    gone = {f["id"] for f in old}
+    new = scan(root, at)
+    archive = [{"kind": "fact", **_clean(f)} for f in old] + [{"kind": "verdict", **_clean(v)} for v in verdicts if v.get("fact") in gone] \
+        + [{"kind": "approval", **_clean(a)} for a in approvals if a.get("fact") in gone]
+    if old:  # the replaced scan facts and the verdicts and approvals about them are kept in history/, not deleted
+        hp = root / HISTORY / ("scan-%s.jsonl" % (at or now()).replace(":", "").replace("-", ""))
+        hp.parent.mkdir(parents=True, exist_ok=True)
+        hp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in archive), encoding="utf-8", newline="\n")
+        vd = root / VERDICTS
+        for f in sorted(vd.glob("*.jsonl")) if vd.is_dir() else []:
+            rows = [v for v in verdicts if v.get("_file") == f.name and v.get("fact") not in gone]
+            f.write_text("".join(json.dumps(_clean(v), ensure_ascii=False) + "\n" for v in rows), encoding="utf-8", newline="\n")
+        if (root / APPROVALS).is_file():
+            (root / APPROVALS).write_text("".join(json.dumps(_clean(a), ensure_ascii=False) + "\n" for a in approvals if a.get("fact") not in gone), encoding="utf-8", newline="\n")
+    n = next_id(facts, verdicts, approvals)
+    ordered = [{"id": "F-%04d" % (n + i), **f} for i, f in enumerate(new)]
+    _write_facts(root, keep + ordered)
+    return len(ordered), len(old)
+
+
+# ---------- impact ----------
+def impact(root, since, to="HEAD", threshold=0.30):
+    root = Path(root)
+    if not re.match(r"^[0-9A-Za-z._/~^-]+$", since or "") or since.startswith("-") or not re.match(r"^[0-9A-Za-z._/~^-]+$", to) or to.startswith("-"):
+        raise DiscoveryError("--since and --to must be commit ids or ref names")
+    roots, excl = scope(root)
+    out = git(root, "diff", "--name-status", "-M", "%s..%s" % (since, to)).stdout.splitlines()
+    changed = {}  # path -> A, M, D (a rename is D of the old path and A of the new)
+    for ln in out:
+        p = ln.split("\t")
+        if p[0].startswith("R") and len(p) == 3:
+            changed[p[1]], changed[p[2]] = "D", "A"
+        elif len(p) >= 2:
+            changed[p[-1]] = {"T": "M", "C": "A"}.get(p[0][0], p[0][0])
+    changed = {k: v for k, v in changed.items() if in_scope(k, roots, excl)}
+    facts, _, _, errs = load(root)
+    under = lambda p, base: base == "." or p == base or p.startswith(base.rstrip("/") + "/")  # noqa: E731
+    stale, cited = {}, 0
+    tracked = git(root, "ls-tree", "-r", "--name-only", to).stdout.splitlines()
+    dirs = {"."} | {"/".join(f.split("/")[:i]) for f in tracked for i in range(1, f.count("/") + 1)}
+    for f in facts:
+        s = f.get("source")
+        if not isinstance(s, dict) or "path" not in s or s["path"] == "." or f.get("superseded_by"):
+            continue  # a fact about the whole repository changes with every commit; it would inflate the ratio
+        cited += 1
+        folder = s["path"] in dirs
+        hit = [(p, k) for p, k in changed.items() if under(p, s["path"]) and (k in ("M", "D") or folder)]
+        if hit:
+            stale[f["id"]] = [("%s %s" % (k, p)) for p, k in hit[:3]]
+    cites, _ = doc_citations(root)
+    docs = sorted(d for d, cs in cites.items() if cs & set(stale))
+    covered = [f["source"]["path"] for f in facts if isinstance(f.get("source"), dict) and "path" in f["source"]]
+    unseen = sorted(p for p, k in changed.items() if k == "A" and not any(under(p, c) for c in covered if c != "."))
+    full = sorted(p for p in changed if FULL_PATTERNS.search(p))
+    ratio = (len(stale) / cited) if cited else 0.0
+    mem = []
+    mp = root / MEMORY
+    if mp.is_file():
+        try:
+            recs = json.loads(mp.read_text(encoding="utf-8-sig")).get("records") or []
+            mem = sorted(r["id"] for r in recs if isinstance(r, dict) and str(r.get("source_path", "")).split("#")[0] in changed and r.get("status") == "current")
+        except ValueError:
+            pass
+    return {"since": since, "to": to, "changed": len(changed), "stale_facts": stale, "docs_to_update": docs, "unseen_additions": unseen[:50],
+            "unseen_total": len(unseen), "full_triggers": full[:20], "stale_ratio": round(ratio, 3), "threshold": threshold,
+            "advice": "full rediscovery" if full or ratio >= threshold else "selective rediscovery", "memory_records": mem, "ledger_errors": errs[:3]}
+
+
+# ---------- run-commands ----------
+def run_commands(root, at=None):
+    root = Path(root)
+    head = git(root, "rev-parse", "HEAD").stdout.strip()
+    blob = read_blobs(root, [spec(head, PROJECT_FILE)]).get(spec(head, PROJECT_FILE))
+    if not blob:
+        raise DiscoveryError("%s is not committed; commands are read from the committed version only" % PROJECT_FILE)
+    try:
+        cmds = (loads(blob[1].decode("utf-8-sig")) or {}).get("validation_commands")
+    except YamlError as e:
+        raise DiscoveryError("%s: %s" % (PROJECT_FILE, e))
+    if not isinstance(cmds, list) or not cmds:
+        raise DiscoveryError("%s needs a non-empty list 'validation_commands'" % PROJECT_FILE)
+    dirty = [ln for ln in git(root, "status", "--porcelain").stdout.splitlines()
+             if not ln[3:].startswith("sdlc-docs/") or ln[3:].strip('"') == PROJECT_FILE]
+    if dirty:
+        raise DiscoveryError("the working tree is not clean outside sdlc-docs/ (%s ...); commit or stash first" % dirty[0].strip())
+    res = []
+    for c in cmds:
+        if not isinstance(c, dict) or not isinstance(c.get("run"), list) or not c["run"] or not all(isinstance(x, str) for x in c["run"]) or not c.get("name"):
+            raise DiscoveryError("each validation command needs name and run (a list of words), got %r" % (c,))
+        exe = c["run"][0]
+        if exe not in ALLOWED_EXE:
+            raise DiscoveryError("validation command %s: %r is not an allowed executable %s" % (c["name"], exe, list(ALLOWED_EXE)))
+        cwd = str(c.get("cwd", "."))
+        if cwd != "." and not safe_path(cwd):
+            raise DiscoveryError("validation command %s: cwd %r is not project-relative" % (c["name"], cwd))
+        t0 = time.time()
+        try:
+            found = shutil.which(exe, path=None)  # resolves npm.cmd and mvn.cmd on Windows
+            if not found:
+                raise FileNotFoundError(exe)
+            p = subprocess.run([found] + c["run"][1:], cwd=str(root / cwd), capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               stdin=subprocess.DEVNULL, timeout=int(c.get("timeout", 900)))
+            res.append({"name": c["name"], "command": c["run"], "cwd": cwd, "exit_code": p.returncode, "seconds": round(time.time() - t0, 1),
+                        "tail": (p.stdout + p.stderr).strip().splitlines()[-20:]})
+        except (OSError, subprocess.TimeoutExpired) as e:
+            res.append({"name": c["name"], "command": c["run"], "cwd": cwd, "exit_code": None, "seconds": round(time.time() - t0, 1),
+                        "tail": ["unavailable: %s" % type(e).__name__], "unavailable": True})
+    doc = {"commit": head, "at": at or now(), "results": res}
+    p = root / RESULTS
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return doc
+

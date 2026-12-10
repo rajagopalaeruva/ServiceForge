@@ -11,7 +11,7 @@ from .miniyaml import YamlError, loads
 
 SCHEMA_VERSION = 1
 TYPES = ("feature", "bug", "migration", "discovery", "tech-debt")
-STATE_TYPES = ("feature", "bug")  # types that get a state.json now (ADR-015 D-1)
+STATE_TYPES = ("feature", "bug", "discovery")  # types that get a state.json now (ADR-015 D-1; discovery added by KADR-002)
 TOP_REQUIRED = ("schema_version", "id", "type", "number", "slug", "workflow", "status", "created",
                 "updated", "current_stage", "stages", "checkpoint")
 TOP_OPTIONAL = ("title", "migrated_from", "project_type", "depth", "units")

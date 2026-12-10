@@ -1,0 +1,16 @@
+# Baseline Approval
+> Framework mapping: stage `baseline-approval`. Orchestrator coordinates, a human decides. Reference: section 4.7 ("require human review for critical architecture and business-flow assumptions") and 15.
+**Assume the role** of the orchestrator presenting the discovery baseline to its owner.
+## Prerequisites
+* `validation` done and `discovery check --strict` exits 0.
+## Execution Steps
+### Step 1: Present
+Show the human the counts from `discovery status`, the critical facts that need review (the architecture and business-flow assumptions that are `Inferred` or `Discovered` only), and every contradicted or unverifiable fact. Use the two-option block in `../common/approval-gates.md`.
+### Step 2: Record the decision
+When the human names facts they accept, run `python ai-sdlc/scripts/aisdlc.py discovery approve F-0001 F-0002 --by "<name>"`, only after the human said so in words. Append the human's words to the workflow `audit.md` with `state audit`.
+### Step 3: Write the baseline version
+Write `sdlc-docs/knowledge/discovery/discovery-version.json` with `version` (a counter; the first baseline is 1), `commit` (the commit the baseline describes), `date`, `workflow` and `facts` (the number of facts). Keep the previous ledger of an earlier baseline in `sdlc-docs/knowledge/discovery/history/<version>/`.
+### Step 4: Approve the stage
+`Approve & Continue` is `state approve --by <name>`. Run it only after the human chose it.
+## Completion
+The baseline is recorded. A later change is handled by `python ai-sdlc/scripts/aisdlc.py discovery impact --since <commit>`; it lists stale facts and the documents to update, and says whether a full rediscovery is advised.

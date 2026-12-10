@@ -130,10 +130,10 @@ class ProjectValues(Root):
         self.assertNotEqual(code, 0)
         self.assertIn("trusted", out)
 
-    def test_only_the_reviewer_is_trusted_by_the_orchestrator(self):
+    def test_only_the_checkers_are_trusted_by_the_orchestrator(self):
         self.init()
         doc = json.loads((self.tmp / ".kiro/agents/orchestrator-agent.json").read_text(encoding="utf-8"))
-        self.assertEqual(doc["toolsSettings"]["use_subagent"]["trustedAgents"], ["reviewer-agent"])
+        self.assertEqual(doc["toolsSettings"]["use_subagent"]["trustedAgents"], ["reviewer-agent", "validator-agent"])
         self.assertIn("tester-agent", doc["toolsSettings"]["use_subagent"]["availableAgents"])
 
 

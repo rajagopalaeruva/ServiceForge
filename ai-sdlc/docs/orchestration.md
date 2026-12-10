@@ -198,3 +198,7 @@ For bug fixes, use .claude/agents/bug-agent.md (or .github/prompts/bug-agent.pro
 <!-- s4a -->
 ## Stage guides and conditional stages (KADR-001)
 The orchestrator loads the shared rules in `ai-sdlc/stages/common/` and reads a stage's guide when the stage starts. A conditional stage (`conditional: true`, with `criteria`) is evaluated with the human and either runs or is skipped with a recorded reason. Depth (minimal, standard, comprehensive), question files, the two-option human gate and honest metrics are defined in `ai-sdlc/stages/common/`. Review and test stay in the checker agents.
+
+<!-- s4b -->
+## Discovery (KADR-002)
+The checker of the discovery `validation` stage is `validator-agent`; it writes verdicts only. The orchestrator runs `aisdlc.py discovery run-commands`, `scan` and `check`; a human approves facts with `discovery approve`. After a baseline, `discovery impact --since <commit>` says which facts and documents are stale.

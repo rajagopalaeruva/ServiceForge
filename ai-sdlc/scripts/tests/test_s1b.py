@@ -58,10 +58,10 @@ class Shipped(KitCase):
     def test_policy_validates(self):
         self.assertEqual(self.policy()[0], 0)
 
-    def test_agents_in_sync_and_nine(self):
+    def test_agents_in_sync_and_ten(self):
         code, out = run("init", "--check", "--root", str(REPO))  # D7: installed copies equal their sources
         self.assertEqual(code, 0, out)
-        self.assertEqual(len(list((REAL / "agents").glob("*.md"))), 9)
+        self.assertEqual(len(list((REAL / "agents").glob("*.md"))), 10)
 
     def test_every_workflow_present(self):
         self.assertEqual({f.stem for f in (REAL / "workflows").glob("*.yaml")},

@@ -80,3 +80,7 @@ ADR numbers after ADR-011 in the wave table of ADR-011 are non-binding reservati
 <!-- s4a -->
 ## Stage guides (KADR-001)
 `ai-sdlc/stages/` holds the step-by-step guides for workflow stages, derived from the owner's lifecycle template. Workflow definitions reference them with `guides:`; `aisdlc.py stages --check` verifies them. Mapping to the original template: `ai-sdlc/docs/evidence/template-mapping.md`.
+
+<!-- s4b -->
+## Brownfield discovery (KADR-002)
+`ai-sdlc/scripts/aisdlc_lib/discovery.py` implements the facts ledger, its checks, the scan and the impact analysis. Guides: `ai-sdlc/stages/discovery/`. Agent: `validator-agent`. Skill: `discovery-skill`.

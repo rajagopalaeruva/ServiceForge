@@ -60,3 +60,7 @@ Everything else runs unattended inside an approved plan. Remove a gate only afte
 <!-- s4a -->
 ## Planning stages and stage guides (KADR-001, feature workflow 0.3.0)
 Two stages sit between requirements (phase 1) and the ADR (phase 2): `user-stories` (conditional, no human approval) and `workflow-planning` (Architect agent, Reviewer in plan mode, **human approval**). Workspace detection is done by the orchestrator at workflow start. The phase numbers above are unchanged. Each stage names its guide in `ai-sdlc/workflows/feature.yaml` (`guides:`); the guides are in `ai-sdlc/stages/`.
+
+<!-- s4b -->
+## Brownfield discovery (KADR-002)
+The discovery workflow (`ai-sdlc/workflows/discovery.yaml`, 0.2.0) has seven stages in two phases of its own: `discovery` (five maker stages), `validation` (validator-agent) and `approval` (human baseline). It does not use phases 1 to 7 above. Facts are recorded in `sdlc-docs/knowledge/discovery/facts.jsonl`; see `ai-sdlc/stages/discovery/ledger-format.md`.

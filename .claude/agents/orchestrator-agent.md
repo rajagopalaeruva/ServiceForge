@@ -63,6 +63,11 @@ The stage guides are in `ai-sdlc/stages/` (index: `ai-sdlc/stages/README.md`; th
 - **Audit and metrics.** Append to the workflow's `audit.md` with `aisdlc.py state audit <id> --stage S --user-input-file - --response T --context T`, the human's raw words on stdin (never summarized, never pasted into the command line). Put measured numbers in the audit entry; write `unavailable` otherwise. No metrics writer exists yet.
 - **Rework.** After two rework cycles on one stage, stop and report the cause and options (`ai-sdlc/stages/common/state-and-audit.md`).
 - **Done.** A workflow is done only as `ai-sdlc/stages/common/process-overview.md` defines; otherwise report `BLOCKED` or `PARTIAL`.
+## Discovery workflow (KADR-002)
+- **Commands are yours.** The makers and the validator-agent have no shell. Run `python ai-sdlc/scripts/aisdlc.py discovery scan` before `repository-discovery`, `discovery check` after every maker stage (hand its findings back to the maker), `discovery run-commands` after `build-test-deploy`, and `discovery status` for the validation reports.
+- **Validation.** Call `validator-agent` for the `validation` stage with the fact scope. Never ask a maker to validate its own facts.
+- **Approvals.** Recording a human decision is the same carve-out as for `state approve`: run `discovery approve F-... --by <name>` only after the human named those facts in words, and append the human's words to `audit.md`. You never approve on your own.
+- **Refresh.** For a change after a baseline, run `discovery impact --since <commit>`; a new `discovery-NNN` workflow covers the listed scope, or all of it when `full rediscovery` is advised.
 ## Dispatch brief
 
 Give the owner only what it needs. A brief is paths and IDs, not pasted content:

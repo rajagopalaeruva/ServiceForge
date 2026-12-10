@@ -1,0 +1,383 @@
+"""KADR-002 tests: discovery ledger, verdicts, approvals, scan, impact, run-commands, the discovery workflow and agent."""
+import io
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))  # ai-sdlc/scripts
+import aisdlc  # noqa: E402
+from aisdlc_lib import discovery as D  # noqa: E402
+KIT = HERE.parents[1]  # ai-sdlc/
+
+PROJECT = ("discovery_roots:\n  - server\n  - client\ndiscovery_exclude:\n  - server/target\n"
+           "validation_commands:\n  - name: echo\n    run: [\"python\", \"-c\", \"print(1)\"]\n    cwd: server\n"
+           "  - name: missing-tool\n    run: [\"mvnw\", \"--version\"]\n")
+POM = "<project><parent><artifactId>spring-boot-starter-parent</artifactId><version>3.2.0</version></parent>" \
+      "<properties><java.version>17</java.version></properties><dependencies><dependency><artifactId>web</artifactId></dependency>" \
+      "<dependency><artifactId>test</artifactId></dependency></dependencies></project>\n"
+
+
+def cli(*argv):
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        try:
+            code = aisdlc.main(list(argv))
+        except SystemExit as e:
+            code = 2
+            buf.write(str(e.code))
+    return code, buf.getvalue()
+
+
+def git(root, *a):
+    return subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t", *a], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def write(root, rel, text):
+    p = Path(root) / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8", newline="\n")
+
+
+def commit(root, msg="c"):
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", msg)
+    return git(root, "rev-parse", "HEAD")
+
+
+class Repo(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.root = self.tmp / "app"
+        self.root.mkdir()
+        git(self.root, "init", "-q", "-b", "main")
+        write(self.root, "server/pom.xml", POM)
+        write(self.root, "server/src/main/App.java", "class App {\n  void run() {}\n  int total() { return 1; }\n}\n")
+        write(self.root, "server/src/test/AppTest.java", "class AppTest {}\n")
+        write(self.root, "client/package.json", json.dumps({"name": "ui", "scripts": {"start": "ng serve", "build": "ng build"},
+                                                               "dependencies": {"@angular/core": "17.0.0"}}))
+        write(self.root, "client/src/app.ts", "export const a = 1;\n")
+        write(self.root, "ai-sdlc/x.md", "framework\n")
+        write(self.root, "sdlc-docs/knowledge/development/project.yaml", PROJECT)
+        self.sha = commit(self.root)
+
+    def fact(self, i, status="Discovered", path="server/src/main/App.java", **kw):
+        f = {"id": "F-%04d" % i, "claim": "c%d" % i, "status": status, "confidence": "high",
+             "source": {"repo": "app", "branch": "main", "commit": self.sha, "path": path, "timestamp": "2026-12-09"}}
+        f.update(kw)
+        return f
+
+    def ledger(self, facts):
+        write(self.root, D.LEDGER, "".join(json.dumps(f) + "\n" for f in facts))
+
+    def jsonl(self, rel, rows):
+        write(self.root, rel, "".join(json.dumps(r) + "\n" for r in rows))
+
+    def errs(self):
+        return "\n".join(D.check(self.root))
+
+
+class TestCheck(Repo):
+    def test_good_ledger(self):
+        f1 = self.fact(1)
+        f1["source"].update(symbol="total", lines="2-3")
+        self.ledger([f1, self.fact(2, "Inferred", derived_from=["F-0001"]),
+                     {"id": "F-0003", "claim": "no logging config", "status": "Unknown", "confidence": "low", "note": "no file found"}])
+        write(self.root, "sdlc-docs/knowledge/project-overview.md", "<!-- discovery: discovery-001 -->\nThe app [F-0001] runs.\n")
+        self.assertEqual(self.errs(), "")
+
+    def test_each_rule(self):
+        cases = {
+            "does not exist": self.fact(1, path="server/missing.java"),
+            "symbol 'nope' not found": {**self.fact(1), "source": {**self.fact(1)["source"], "symbol": "nope"}},
+            "outside": {**self.fact(1), "source": {**self.fact(1)["source"], "lines": "2-99"}},
+            "not allowed here": self.fact(1, "Validated"),
+            "needs derived_from": self.fact(1, "Inferred"),
+            "needs a source": {"id": "F-0001", "claim": "x", "status": "Discovered", "confidence": "high"},
+            "needs a note": {"id": "F-0001", "claim": "x", "status": "Unknown", "confidence": "low"},
+            "confidence must": self.fact(1, confidence="certain"),
+            "not a project-relative": self.fact(1, path="../etc/passwd"),
+            "hex commit": {**self.fact(1), "source": {**self.fact(1)["source"], "commit": "main"}},
+            "derived_from is only": self.fact(1, derived_from=["F-0002"]),
+        }
+        for want, f in cases.items():
+            self.ledger([f])
+            self.assertIn(want, self.errs(), want)
+
+    def test_duplicate_and_derived_unknown_id(self):
+        self.ledger([self.fact(1), self.fact(1), self.fact(2, "Inferred", derived_from=["F-0099"])])
+        e = self.errs()
+        self.assertIn("duplicate id F-0001", e)
+        self.assertIn("derived_from 'F-0099'", e)
+
+    def test_folder_source_and_root(self):
+        self.ledger([self.fact(1, path="server"), self.fact(2, path=".")])
+        self.assertEqual(self.errs(), "")
+        f = self.fact(3, path="server")
+        f["source"]["symbol"] = "x"
+        self.ledger([f])
+        self.assertIn("need a file", self.errs())
+
+    def test_verdicts_and_approvals(self):
+        self.ledger([self.fact(1), {"id": "F-0002", "claim": "u", "status": "Unknown", "confidence": "low", "note": "n"}])
+        good = {"fact": "F-0001", "verdict": "validated", "method": "cross-check", "evidence": "read App.java", "by": "validator-agent", "at": "2026-12-09"}
+        self.jsonl("sdlc-docs/knowledge/discovery/verdicts/run1.jsonl", [good])
+        self.assertEqual(self.errs(), "")
+        bad = [{**good, "by": "architect-agent"}, {**good, "fact": "F-0002"}, {**good, "method": "guess"}, {**good, "evidence": ""}, {**good, "fact": "F-0042"}]
+        self.jsonl("sdlc-docs/knowledge/discovery/verdicts/run1.jsonl", bad)
+        e = self.errs()
+        for want in ("only validator-agent writes verdicts", "cannot be validated", "method must", "evidence is empty", "'F-0042' is not in the ledger"):
+            self.assertIn(want, e)
+        self.jsonl(D.APPROVALS, [{"fact": "F-0001", "by": "reviewer-agent", "at": "2026-12-09"}])
+        self.assertIn("must name a person", self.errs())
+
+    def test_documents(self):
+        self.ledger([self.fact(1)])
+        write(self.root, "sdlc-docs/knowledge/technology-stack.md", "<!-- discovery: x -->\nNo citation here.\n")
+        write(self.root, "sdlc-docs/knowledge/architecture/a.md", "Claim [F-0007].\n")
+        e = self.errs()
+        self.assertIn("must cite at least one fact", e)
+        self.assertIn("cites F-0007", e)
+
+    def test_no_ledger_is_fine(self):
+        self.assertEqual(self.errs(), "")
+
+
+class TestStatus(Repo):
+    def test_effective_status(self):
+        self.ledger([self.fact(1), self.fact(2), self.fact(3), {"id": "F-0004", "claim": "u", "status": "Unknown", "confidence": "low", "note": "n"}])
+        v = lambda f, k, at: {"fact": f, "verdict": k, "method": "test", "evidence": "e", "by": "validator-agent", "at": at}  # noqa: E731
+        self.jsonl("sdlc-docs/knowledge/discovery/verdicts/a.jsonl",
+                   [v("F-0001", "validated", "2026-12-09"), v("F-0002", "validated", "2026-12-08"), v("F-0002", "contradicted", "2026-12-09"),
+                    v("F-0003", "validated", "2026-12-09")])
+        self.assertEqual(D.approve(self.root, ["F-0001", "F-0002"], "Raja", at="2026-12-10"), 2)
+        self.assertEqual(D.approve(self.root, ["F-0001"], "Raja"), 0)  # idempotent
+        r = D.status_report(self.root)
+        self.assertEqual(r["counts"]["Human Approved"], 1)  # F-0001
+        self.assertEqual(r["counts"]["Validated"], 1)       # F-0003
+        self.assertEqual(r["counts"]["Discovered"], 1)      # F-0002: contradicted, so the approval does not count and it stays Discovered
+        self.assertEqual(r["counts"]["Unknown"], 1)
+        reasons = {(g["id"], g["reason"]) for g in r["gaps"]}
+        self.assertIn(("F-0002", "contradicted by the validator"), reasons)
+        self.assertIn(("F-0004", "Unknown"), reasons)
+
+    def test_approve_rules(self):
+        self.ledger([self.fact(1)])
+        for who in ("", "validator-agent", None):
+            with self.assertRaises(D.DiscoveryError):
+                D.approve(self.root, ["F-0001"], who)
+        with self.assertRaises(D.DiscoveryError):
+            D.approve(self.root, ["F-0009"], "Raja")
+
+
+class TestStrict(Repo):
+    def test_forged_status_is_not_counted(self):
+        self.ledger([self.fact(1, "Validated"), self.fact(2, "Human Approved")])
+        r = D.status_report(self.root)
+        self.assertEqual(r["counts"]["Validated"], 0)
+        self.assertEqual(r["counts"]["Human Approved"], 0)
+        self.assertEqual(r["counts"]["Invalid"], 2)
+        self.assertIn("not allowed here", self.errs())
+
+    def test_strict_needs_a_verdict_and_accepts_supersession(self):
+        self.ledger([self.fact(1), self.fact(2, superseded_by="F-0003"), self.fact(3)])
+        v = {"fact": "F-0001", "verdict": "validated", "method": "cross-check", "evidence": "e", "by": "validator-agent", "at": "2026-12-09"}
+        self.jsonl(D.VERDICTS + "/a.jsonl", [v])
+        e = "\n".join(D.check(self.root, strict=True))
+        self.assertIn("F-0003: no verdict yet", e)
+        self.assertNotIn("F-0002", e)
+        self.jsonl(D.VERDICTS + "/a.jsonl", [v, {**v, "fact": "F-0003", "verdict": "contradicted"}])
+        self.assertIn("F-0003: contradicted", "\n".join(D.check(self.root, strict=True)))
+        self.jsonl(D.VERDICTS + "/a.jsonl", [v, {**v, "fact": "F-0003"}])
+        self.assertEqual(D.check(self.root, strict=True), [])
+        self.assertEqual(D.status_report(self.root)["counts"]["Superseded"], 1)
+
+    def test_superseded_by_must_exist(self):
+        self.ledger([self.fact(1, superseded_by="F-0042")])
+        self.assertIn("superseded_by 'F-0042'", self.errs())
+
+    def test_verdict_order_date_then_file_number(self):
+        self.ledger([self.fact(1)])
+        v = lambda k, at, f: {"fact": "F-0001", "verdict": k, "method": "test", "evidence": "e", "by": "validator-agent", "at": at, "_file": f, "_line": 1}  # noqa: E731
+        eff = D.effective([self.fact(1)], [v("contradicted", "2026-12-09", "a-2.jsonl"), v("validated", "2026-12-09", "a-10.jsonl")], [])
+        self.assertEqual(eff["F-0001"]["status"], "Validated")  # -10 is newer than -2
+        eff = D.effective([self.fact(1)], [v("validated", "2026-12-09T10:00:00Z", "a.jsonl"), v("contradicted", "2026-12-09", "b.jsonl")], [])
+        self.assertEqual(eff["F-0001"]["verdict"], "validated")  # a bare date is the start of the day
+
+
+class TestScan(Repo):
+    def test_scan_and_refresh(self):
+        n, old = D.scan_into_ledger(self.root, at="2026-12-09T10:00:00Z")
+        self.assertEqual(old, 0)
+        facts = [json.loads(x) for x in (self.root / D.LEDGER).read_text(encoding="utf-8").splitlines()]
+        claims = " ".join(f["claim"] for f in facts)
+        self.assertIn("Maven build using Java 17", claims)
+        self.assertIn("@angular/core 17.0.0", claims)
+        self.assertNotIn("ai-sdlc", claims)  # outside the discovery roots
+        self.assertTrue(all(f["origin"] == "scan" and f["status"] == "Discovered" for f in facts))
+        self.assertEqual(self.errs(), "")
+        with self.assertRaises(D.DiscoveryError):
+            D.scan_into_ledger(self.root)
+        self.assertEqual(D.scan_into_ledger(self.root, refresh=True)[1], n)
+        ids = [json.loads(x)["id"] for x in (self.root / D.LEDGER).read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(ids[0], "F-%04d" % (n + 1))  # ids are not reused
+
+    def test_repo_name_from_a_windows_path_remote(self):
+        git(self.root, "remote", "add", "origin", "C:\\work\\Shop.git")
+        D.scan_into_ledger(self.root)
+        self.assertEqual(json.loads((self.root / D.LEDGER).read_text(encoding="utf-8").splitlines()[0])["source"]["repo"], "Shop")
+
+    def test_refresh_archives_verdicts_and_approvals(self):
+        D.scan_into_ledger(self.root, at="2026-12-09T10:00:00Z")
+        self.jsonl(D.APPROVALS, [{"fact": "F-0001", "by": "Raja", "at": "2026-12-09"}])
+        self.jsonl(D.VERDICTS + "/a.jsonl", [{"fact": "F-0002", "verdict": "validated", "method": "cross-check", "evidence": "e", "by": "validator-agent", "at": "2026-12-09"}])
+        D.scan_into_ledger(self.root, refresh=True, at="2026-12-10T10:00:00Z")
+        self.assertEqual((self.root / D.APPROVALS).read_text(encoding="utf-8"), "")
+        self.assertEqual((self.root / D.VERDICTS / "a.jsonl").read_text(encoding="utf-8"), "")
+        hist = list((self.root / D.HISTORY).glob("scan-*.jsonl"))
+        self.assertEqual(len(hist), 1)
+        kinds = {json.loads(x)["kind"] for x in hist[0].read_text(encoding="utf-8").splitlines()}
+        self.assertEqual(kinds, {"fact", "verdict", "approval"})
+        self.assertEqual(self.errs(), "")
+
+    def test_non_ascii_file_names(self):
+        write(self.root, "server/src/caf\u00e9.txt", "x\n")
+        commit(self.root)
+        D.scan_into_ledger(self.root)
+        self.assertIn("(largest types:", (self.root / D.LEDGER).read_text(encoding="utf-8"))
+        self.assertIn("server holds 4 files", (self.root / D.LEDGER).read_text(encoding="utf-8"))
+
+    def test_empty_scope(self):
+        write(self.root, "sdlc-docs/knowledge/development/project.yaml", "discovery_roots:\n  - nothing\n")
+        with self.assertRaises(D.DiscoveryError):
+            D.scan_into_ledger(self.root)
+
+
+class TestImpact(Repo):
+    def test_cases(self):
+        self.ledger([self.fact(1), self.fact(2, path="server/src/test/AppTest.java"), self.fact(3, path="client/src/app.ts"),
+                     self.fact(4, path="client"), self.fact(5, path="server/pom.xml")])
+        write(self.root, "sdlc-docs/knowledge/architecture/current-architecture.md", "x [F-0001] y\n")
+        write(self.root, D.MEMORY, json.dumps({"records": [{"id": "mem-1", "status": "current", "source_path": "server/src/main/App.java#a"}]}))
+        base = commit(self.root)
+        write(self.root, "server/src/main/App.java", "class App { void run() {} }\n")                    # modified
+        git(self.root, "rm", "-q", "server/src/test/AppTest.java")                                          # deleted
+        git(self.root, "mv", "client/src/app.ts", "client/src/main.ts")                                  # renamed
+        write(self.root, "client/src/new.ts", "export const n = 2;\n")                                      # added under a folder fact
+        write(self.root, "server/src/main/Other.java", "class Other {}\n")                                  # added, no fact
+        write(self.root, "ai-sdlc/y.md", "out of scope\n")
+        commit(self.root)
+        r = D.impact(self.root, base)
+        self.assertEqual(sorted(r["stale_facts"]), ["F-0001", "F-0002", "F-0003", "F-0004"])
+        self.assertNotIn("F-0005", r["stale_facts"])
+        self.assertEqual(r["docs_to_update"], ["sdlc-docs/knowledge/architecture/current-architecture.md"])
+        self.assertIn("server/src/main/Other.java", r["unseen_additions"])
+        self.assertEqual(r["memory_records"], ["mem-1"])
+        self.assertEqual(r["advice"], "full rediscovery")  # 4 of 5 facts stale, above 30%
+        self.assertEqual(r["changed"], 6)
+
+    def test_full_trigger_and_selective(self):
+        self.ledger([self.fact(i, path="server/src/main/App.java") for i in range(1, 2)] + [self.fact(i, path="client/src/app.ts") for i in range(2, 8)])
+        base = commit(self.root)
+        write(self.root, "server/src/main/App.java", "class App {}\n")
+        commit(self.root)
+        self.assertEqual(D.impact(self.root, base)["advice"], "selective rediscovery")
+        write(self.root, "server/pom.xml", POM + "<!-- changed -->\n")
+        commit(self.root)
+        r = D.impact(self.root, base)
+        self.assertEqual(r["advice"], "full rediscovery")
+        self.assertIn("server/pom.xml", r["full_triggers"])
+
+    def test_repository_wide_fact_does_not_count(self):
+        self.ledger([self.fact(1, path="."), self.fact(2, path="server/src/main/App.java")])
+        base = commit(self.root)
+        write(self.root, "client/src/app.ts", "export const a = 3;\n")
+        commit(self.root)
+        r = D.impact(self.root, base)
+        self.assertEqual(r["stale_facts"], {})
+        self.assertEqual(r["stale_ratio"], 0.0)
+
+    def test_bad_ref(self):
+        for bad in ("--output=x", "a b", ""):
+            with self.assertRaises(D.DiscoveryError):
+                D.impact(self.root, bad)
+
+
+class TestRunCommands(Repo):
+    def test_run(self):
+        doc = D.run_commands(self.root, at="2026-12-09T10:00:00Z")
+        by = {r["name"]: r for r in doc["results"]}
+        self.assertEqual(by["echo"]["exit_code"], 0)
+        self.assertEqual(by["echo"]["tail"], ["1"])
+        self.assertTrue(by["missing-tool"].get("unavailable"))
+        self.assertIsNone(by["missing-tool"]["exit_code"])
+        self.assertTrue((self.root / D.RESULTS).is_file())
+
+    def test_dirty_tree_and_bad_config(self):
+        write(self.root, "server/dirty.txt", "x")
+        with self.assertRaises(D.DiscoveryError):
+            D.run_commands(self.root)
+        (self.root / "server/dirty.txt").unlink()
+        for text, why in (("validation_commands:\n  - name: bad\n    run: \"mvn test\"\n", "run must be a list"),
+                          ("validation_commands:\n  - name: bad\n    run: [\"x\"]\n    cwd: ../up\n", "cwd"),
+                          ("validation_commands:\n  - name: bad\n    run: [\"powershell\", \"-c\", \"x\"]\n", "not an allowed executable")):
+            write(self.root, D.PROJECT_FILE, text)
+            commit(self.root)
+            with self.assertRaises(D.DiscoveryError, msg=why):
+                D.run_commands(self.root)
+
+    def test_uncommitted_project_file_is_refused(self):
+        write(self.root, D.PROJECT_FILE, PROJECT + "# edited\n")
+        with self.assertRaises(D.DiscoveryError) as cm:
+            D.run_commands(self.root)
+        self.assertIn("not clean", str(cm.exception))
+
+
+class TestFramework(unittest.TestCase):
+    def test_workflow_agent_guides(self):
+        self.assertEqual(cli("workflows", "--check")[0], 0, cli("workflows", "--check")[1])
+        self.assertEqual(cli("stages", "--check")[0], 0, cli("stages", "--check")[1])
+        w = aisdlc.load_workflows(KIT)["discovery"]
+        self.assertEqual(w["status"], "active")
+        ids = [s["id"] for s in w["stages"]]
+        self.assertEqual(ids, ["repository-discovery", "code-analysis", "architecture-runtime", "build-test-deploy", "debt-risk", "validation", "baseline-approval"])
+        agents = aisdlc.load_agents(KIT)
+        self.assertEqual(agents["validator-agent"]["kind"], "checker")
+        self.assertEqual(w["stages"][5]["checker"], "validator-agent")
+        self.assertTrue(w["stages"][6]["approval"])
+        self.assertNotIn("shell", agents["validator-agent"]["tools"])  # commands run through `discovery run-commands`, not by the validator
+
+    def test_state_for_discovery(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        self.assertEqual(cli("state", "init", "discovery", "1", "--slug", "baseline", "--root", str(tmp))[0], 0)
+        code, out = cli("state", "check", "discovery-001", "--root", str(tmp))
+        self.assertEqual(code, 0, out)
+
+    def test_cli_commands(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        git(tmp, "init", "-q", "-b", "main")
+        write(tmp, "server/pom.xml", POM)
+        write(tmp, D.PROJECT_FILE, "discovery_roots:\n  - server\n")
+        commit(tmp)
+        self.assertEqual(cli("discovery", "scan", "--root", str(tmp))[0], 0)
+        self.assertEqual(cli("discovery", "scan", "--root", str(tmp))[0], 1)  # second scan needs --refresh
+        self.assertEqual(cli("discovery", "scan", "--refresh", "--root", str(tmp))[0], 0)
+        self.assertEqual(cli("discovery", "check", "--root", str(tmp))[0], 0)
+        self.assertEqual(cli("discovery", "approve", "F-0004", "--by", "Raja", "--root", str(tmp))[0], 0)
+        self.assertEqual(cli("discovery", "approve", "F-0004", "--by", "x-agent", "--root", str(tmp))[0], 1)
+        code, out = cli("discovery", "status", "--json", "--root", str(tmp))
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out)["counts"]["Human Approved"], 1)
+        (tmp / D.LEDGER).write_text('{"id": "F-0001"}\n', encoding="utf-8")
+        self.assertEqual(cli("discovery", "check", "--root", str(tmp))[0], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

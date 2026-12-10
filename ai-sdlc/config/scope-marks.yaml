@@ -5,6 +5,7 @@ skills:
   bug-analysis-skill: framework
   build-code-skill: framework
   code-review-skill: framework
+  discovery-skill: framework
   migration-safety-skill: framework
   review-skill: framework
   spec-generation-skill: framework
