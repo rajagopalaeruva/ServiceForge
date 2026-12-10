@@ -8,10 +8,10 @@
     "id": "discovery",
     "version": "0.2.0"
   },
-  "status": "in_progress",
+  "status": "done",
   "created": "2026-12-10T04:13:54Z",
-  "updated": "2026-12-10T07:30:25Z",
-  "current_stage": "baseline-approval",
+  "updated": "2026-12-10T07:41:33Z",
+  "current_stage": null,
   "stages": [
     {
       "id": "repository-discovery",
@@ -100,14 +100,18 @@
     {
       "id": "baseline-approval",
       "phase": "approval",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "rework_cycles": 0,
       "approval": {
-        "state": "pending"
+        "state": "approved",
+        "by": "Rajagopal",
+        "at": "2026-12-10T07:41:33Z"
       },
       "artifacts": [],
-      "note": ""
+      "note": "",
+      "started": "2026-12-10T07:41:33Z",
+      "completed": "2026-12-10T07:41:33Z"
     }
   ],
   "checkpoint": {
