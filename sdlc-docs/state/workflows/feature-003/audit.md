@@ -409,3 +409,42 @@
 **AI Response**: "Committing the post-commit audit entries on demo/job-status-change (append-only log; revert would lose them). Noted that git push origin main does not need a branch switch."
 **Context**: -
 ---
+
+## review
+**Timestamp**: 2026-12-10T13:20:18Z
+**User Input**: 
+> git push origin main
+> check-push: scanned 30 commit(s) ... BLOCK 2 (.kiro/steering/sdlc/sdlc-core.md in 424b9c08, 9ebcaf1d), WARN 1 (git-push-review-agent.md:47)
+> pre-push: blocked by the push scan. Fix the findings, or bypass knowingly with 'git push --no-verify'.
+> error: failed to push some refs
+**AI Response**: "Human push of main blocked by the pre-push hook (push scan BLOCK 2, WARN 1, the known false positives). Nothing pushed. Orchestrator earlier stated no pre-push hook exists; that was wrong (hook is via core.hooksPath)."
+**Context**: -
+---
+
+## review
+**Timestamp**: 2026-12-10T13:22:37Z
+**User Input**: "I ran both commands"
+**AI Response**: "Human pushed main with --no-verify (bypass of the known false positives: BLOCK on .kiro/steering/sdlc/sdlc-core.md in 424b9c08 and 9ebcaf1d, WARN on git-push-review-agent.md:47) and pushed demo/job-status-change with the hook (scan PASS). Orchestrator verified after fetch: origin/main = 81a1d1e, origin/demo/job-status-change = 5ceb077. gh pr create not possible: gh not logged in (gh auth status: not logged into any GitHub hosts). PR body prepared for the human."
+**Context**: -
+---
+
+## review
+**Timestamp**: 2026-12-10T13:26:45Z
+**User Input**: "https://github.com/rajagopalaeruva/ServiceForge/pull/1"
+**AI Response**: "Human opened PR #1 (demo/job-status-change into main) in the browser. Delivery complete up to the human review and merge on GitHub."
+**Context**: -
+---
+
+## review
+**Timestamp**: 2026-12-10T13:35:14Z
+**User Input**: 
+> 1. do commit and merge to master
+> 
+> for others
+> 
+> share the prompt to do on new chat
+> 
+> how to handle  it
+**AI Response**: "Committing audit.md on demo/job-status-change. Merge target 'master' does not exist (only main); asking the human to confirm main and the merge method before merging. Preparing a new-chat prompt for the remaining items."
+**Context**: -
+---
