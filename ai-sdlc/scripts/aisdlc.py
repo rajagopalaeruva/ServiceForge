@@ -86,6 +86,10 @@ def check_agents(agents):
                 bad("checker needs a narrow resources list (files or skills)")
             if "edit" in tools and not (a.get("write_paths") or a.get("write_paths_project")):
                 bad("checker with edit needs write_paths")
+        wf = a.get("write_files")
+        if wf is not None and (not isinstance(wf, list) or any(
+                not isinstance(x, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*", x) or ".." in x.split("/") for x in wf)):
+            bad("write_files must be a list of project-relative file paths without wildcards")
     return errs
 
 
@@ -146,10 +150,14 @@ def kiro_agent(a, out_dir, kit, checkers=(), project=None, trusted=()):
         if odd:  # a folder like "." or "/" would make the checker agent writable everywhere
             raise SystemExit(f"agent {a['id']}: {PROJECT_FILE} '{key}' has entries that are not project-relative folders: {odd}")
         paths += extra
-    for p in paths:
-        rules.append({"capability": "fs_write", "match": ["./" + p.strip("/") + "/**"], "effect": "allow"})
+    allowed = [p.strip("/") + "/**" for p in paths] + list(a.get("write_files") or [])
+    for p in allowed:
+        rules.append({"capability": "fs_write", "match": ["./" + p], "effect": "allow"})
     rules.append({"capability": "fs_read", "match": ["./**"], "effect": "allow"})
     doc["permissions"] = {"rules": rules}
+    if allowed:  # S4c: kiro-cli --no-interactive auto-approves writes only through fs_write.allowedPaths (the rules alone are
+        # refused); writes outside the list are refused. In allowedPaths '*' also matches '/', so write_files are exact paths.
+        doc.setdefault("toolsSettings", {})["fs_write"] = {"allowedPaths": allowed}
     return json.dumps(doc, indent=2) + "\n"
 
 

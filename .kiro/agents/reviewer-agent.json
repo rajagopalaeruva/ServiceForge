@@ -39,5 +39,13 @@
         "effect": "allow"
       }
     ]
+  },
+  "toolsSettings": {
+    "fs_write": {
+      "allowedPaths": [
+        "sdlc-docs/state/workflows/**",
+        "sdlc-docs/knowledge/architecture/decisions/**"
+      ]
+    }
   }
 }

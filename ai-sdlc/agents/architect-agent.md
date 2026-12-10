@@ -1,6 +1,6 @@
 ---
 id: architect-agent
-version: 0.1.0
+version: 0.2.0
 kind: maker
 scope: framework
 description: "Turns an Approved feature specification into Architecture Decision Records (ADRs) in MADR format under sdlc-docs/knowledge/architecture/decisions/, comparing real options against the spec's requirements and the repo's constraints; after the ADRs are accepted, writes the feature's work plan and agent blueprint under sdlc-docs/state/workflows/feature-NNN/. Does not approve its own work, edit requirements, or write application code."
@@ -13,6 +13,32 @@ resources:
   files: []
   skills: []
 write_paths: []
+write_files:
+  - "sdlc-docs/knowledge/project-overview.md"
+  - "sdlc-docs/knowledge/technology-stack.md"
+  - "sdlc-docs/knowledge/repository-structure.md"
+  - "sdlc-docs/knowledge/development/coding-standards.md"
+  - "sdlc-docs/knowledge/development/design-patterns.md"
+  - "sdlc-docs/knowledge/development/build-instructions.md"
+  - "sdlc-docs/knowledge/architecture/module-inventory.md"
+  - "sdlc-docs/knowledge/architecture/api-inventory.md"
+  - "sdlc-docs/knowledge/architecture/database-inventory.md"
+  - "sdlc-docs/knowledge/architecture/current-architecture.md"
+  - "sdlc-docs/knowledge/architecture/component-diagram.md"
+  - "sdlc-docs/knowledge/architecture/service-dependencies.md"
+  - "sdlc-docs/knowledge/architecture/data-flow.md"
+  - "sdlc-docs/knowledge/architecture/integration-map.md"
+  - "sdlc-docs/knowledge/testing/test-strategy.md"
+  - "sdlc-docs/knowledge/testing/test-execution.md"
+  - "sdlc-docs/knowledge/testing/test-coverage.md"
+  - "sdlc-docs/knowledge/operations/deployment.md"
+  - "sdlc-docs/knowledge/security/security-baseline.md"
+  - "sdlc-docs/knowledge/security/dependency-risks.md"
+  - "sdlc-docs/knowledge/technical-debt/debt-inventory.md"
+  - "sdlc-docs/knowledge/technical-debt/improvement-backlog.md"
+  - "sdlc-docs/knowledge/discovery/facts.jsonl"
+  - "sdlc-docs/knowledge/discovery/confidence-and-gaps.md"
+  - "sdlc-docs/knowledge/discovery/discovery-report.md"
 contract:
   inputs:
     - "approved spec"

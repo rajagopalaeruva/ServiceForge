@@ -32,5 +32,12 @@
         "effect": "allow"
       }
     ]
+  },
+  "toolsSettings": {
+    "fs_write": {
+      "allowedPaths": [
+        "sdlc-docs/knowledge/discovery/verdicts/**"
+      ]
+    }
   }
 }

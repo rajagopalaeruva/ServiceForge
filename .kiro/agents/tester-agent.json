@@ -47,5 +47,14 @@
         "effect": "allow"
       }
     ]
+  },
+  "toolsSettings": {
+    "fs_write": {
+      "allowedPaths": [
+        "sdlc-docs/state/workflows/**",
+        "backend/src/test/**",
+        "frontend/src/**"
+      ]
+    }
   }
 }
