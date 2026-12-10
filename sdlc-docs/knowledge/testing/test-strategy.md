@@ -14,20 +14,20 @@ Commit read: b640c4983bc7a080f54db18f1e83fb267d0aa1a6. Facts are cited as [F-nnn
 
 Test files are under `backend/src/test/java/com/serviceforge` in three packages: controller (10), service (2) and dto (1) [F-0040]. The only test dependency is `spring-boot-starter-test` [F-0144].
 
-Levels seen in the headers and set-up of eight files (mostly the first 50 to 70 lines of each) [F-0156]:
+Kinds of test seen in eight files, most of them read only in part (the first 50 to 70 lines). Seven fit three levels; the eighth is a Jackson slice test, a fourth kind [F-0204]:
 
 1. **Unit tests, no Spring context.** `PartsReservationServiceTest` builds `MockDataStore` and the service directly and includes concurrency cases [F-0154]. `TechnicianAvailabilityServiceTest` does the same for Feature 1 [F-0079].
 2. **Controller tests with standalone MockMvc.** `BookingOverlapRegressionTest` uses a Mockito spy of `MockDataStore` and a parameterised JUnit test [F-0149]. `ApiExceptionHandlerNotFoundConflictTest` uses a probe controller and the real `ApiExceptionHandler` [F-0079].
 3. **Full-context tests.** `PartsReservationAtomicityHttpTest` uses `@SpringBootTest` with MockMvc and a fresh context per test [F-0150]. `Feature2NonFunctionalHttpTest` uses a real server on a random port [F-0151]. `Feature2RestartHttpTest` starts two contexts in turn to check that state is not kept across restarts [F-0152].
-4. **Premise check.** `Adr005JacksonPremiseTest` records how the default Jackson mapper treats `2.0` and `"2"`, the premise of ADR-005 [F-0153].
+4. **Jackson slice test (`@JsonTest`).** `Adr005JacksonPremiseTest` records how the default Jackson mapper treats `2.0` and `"2"`, the premise of ADR-005. It does not fit the three levels above [F-0153], [F-0204].
 
-Five files were not read: `JobTimeRangeRegressionTest`, `Feature2RegressionHttpTest`, `Feature2PartsHttpPart1Test`, `ValidationErrorContractRegressionTest`, `ReserveRequestTest` [F-0156].
+Five files were not read and are not placed: `JobTimeRangeRegressionTest`, `Feature2RegressionHttpTest`, `Feature2PartsHttpPart1Test`, `ValidationErrorContractRegressionTest`, `ReserveRequestTest` [F-0204].
 
 ### Conventions seen
 
 - Test method and class names carry requirement and decision IDs (`F2_AC_22_...`, `ADR005_AC_9_EC_2_...`) in the Feature 2 and ADR test files read. In the one Feature 1 test file whose method names were read, the names are plain [F-0155], [F-0079]. The other files were not checked for this.
 - Tests that start a server use a random port and never 8080 [F-0151], [F-0152]. The project rules require the same for live checks [F-0139].
-- In the three full-context files read, tests get a fresh application context, through `@DirtiesContext` or by starting a new context [F-0150], [F-0151], [F-0152]. The other files were not read for this [F-0156].
+- In the three full-context files read, tests get a fresh application context, through `@DirtiesContext` or by starting a new context [F-0150], [F-0151], [F-0152]. The other files were not read for this [F-0204].
 - All 13 class names end in `Test`, so the default Surefire pattern is expected to find them all [F-0157].
 
 ### What the backend tests cover (by file name and headers read)
@@ -52,5 +52,5 @@ Unknown [F-0159]. No coverage tool is configured for the backend [F-0145] or the
 ## Not covered or Unknown
 
 - The behaviour of failures that `ApiExceptionHandler` does not handle (405, 415, unknown route, unmapped exceptions): whether a test pins it is Unknown [F-0102].
-- Concurrent booking in Feature 1 is expected to be unguarded [F-0066]; whether any test covers it is Unknown, because five test files were not read and the other eight were read only in part [F-0156].
+- Concurrent booking in Feature 1 is expected to be unguarded [F-0066]; whether any test covers it is Unknown, because five test files were not read and the other eight were read only in part [F-0204].
 - No test exists for the Angular components or services [F-0008].

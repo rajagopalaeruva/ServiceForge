@@ -10,8 +10,8 @@
   },
   "status": "in_progress",
   "created": "2026-12-10T04:13:54Z",
-  "updated": "2026-12-10T06:28:01Z",
-  "current_stage": "validation",
+  "updated": "2026-12-10T07:30:25Z",
+  "current_stage": "baseline-approval",
   "stages": [
     {
       "id": "repository-discovery",
@@ -86,14 +86,16 @@
     {
       "id": "validation",
       "phase": "validation",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "rework_cycles": 0,
       "approval": {
         "state": "not_required"
       },
       "artifacts": [],
-      "note": ""
+      "note": "",
+      "started": "2026-12-10T07:30:25Z",
+      "completed": "2026-12-10T07:30:25Z"
     },
     {
       "id": "baseline-approval",

@@ -27,7 +27,7 @@ Commit read: 9d20279710f09c16a78b1683868b22a0dee4685f (product code identical to
 | 5 | Access control is explicit | Not met as far as the code shows | No authentication or authorization stands in front of the two data-changing endpoints. The baseline accepts this until a spec says so; whether the specs say so is Unknown. | [F-0171], [F-0172] |
 | 6 | CORS is narrow | Met, with a wider method list than the API uses | One explicit origin, no wildcard, no credentials. The method list includes PUT and DELETE, which no endpoint uses. The origin is fixed in code. | [F-0169], [F-0170], [F-0195] |
 | 7 | No injection paths | Met as far as read; not searched | No query, shell command or file path built from input was seen in the code read; file I/O calls were not searched. | [F-0124], [F-0113] |
-| 8 | Frontend output is encoded | Met as far as read | The four HTML files use interpolation and bindings only, and none of the 12 frontend `.ts` files uses `bypassSecurityTrust`, `eval`, `document.write` or `innerHTML`. | [F-0175], [F-0176] |
+| 8 | Frontend output is encoded | Met as far as read | The four HTML files use interpolation and bindings only, and none of the 11 frontend `.ts` files uses `bypassSecurityTrust`, `eval`, `document.write` or `innerHTML`. | [F-0175], [F-0205] |
 | 9 | Logs hold no sensitive data | Unknown | Logging in code was not searched. | [F-0129] |
 | 10 | Dependencies are deliberate | Partly met | Three backend and 15 frontend dependencies [F-0009], [F-0010]. Two Angular packages appear unused. No scanning is configured. | [F-0185], [F-0186], [F-0179] |
 | 11 | No database or external service | Met | No datasource or external call found. | [F-0028], [F-0123] |

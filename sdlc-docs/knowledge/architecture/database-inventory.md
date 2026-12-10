@@ -22,7 +22,7 @@ The backend has no database: its pom declares only the web, validation and test 
 - `Reservation` (`partId`, `quantity`) and `ReservationResult` (`jobId`, `reserved`) are response shapes; stored state is the `reservedByJob` map [F-0097].
 
 ## Relations
-Relations are by id only (`Job.technicianId` to technician, `reservedByJob` key to job, part ids to parts). The store does not enforce them; `bookJob` and `reserve` check them [F-0098].
+Relations are by id only (`Job.technicianId` to technician, `reservedByJob` key to job, part ids to parts). `bookJob` and `reserve` check them. The store enforces part existence only: `applyReservation` throws `IllegalStateException` for an unknown part id before changing anything. It does not check technician ids (`save` is a bare `jobs.add`) or job ids (`reservedByJob.computeIfAbsent`) [F-0203].
 
 ## Seed data
 `seed()` runs at startup and adds three technicians and three jobs dated on the start day [F-0025][F-0100]. `seedParts` adds five parts, ids 1 to 5 [F-0026]. Reservations start empty [F-0069].
