@@ -19,7 +19,7 @@ Evidence paths are relative to the repo root. `audit` means `sdlc-docs/state/wor
 |---|---|---|---|
 | 1 | 62 | WF-1 | No delivery phase in `feature.yaml` |
 | 2 | 16, 23, 28, 36, 45 | AP-1, AP-3, AP-6, AP-7, AP-8 | Approval records not synced between state and files |
-| 3 | 46, 8, 47 | AG-1, AG-6 | Agent write and read limits not enforced in `--no-interactive` |
+| 3 | 46, 8, 47 | AG-1, AG-6, AG-12 | Agent write and read limits not enforced in `--no-interactive` |
 | 4 | 56, 65, 69 | GD-1, GD-2, GD-3 | Guard and push-scanner false positives, no reviewed override |
 | 5 | 33, 32, 26, 24 | ST-1, ST-2, WF-2 | No state support for a spec change in design or for the rework cap |
 | 6 | 72 | ST-11 | `artifacts` never recorded |
@@ -90,6 +90,8 @@ Ids that came from the earlier file with no session number (found from the audit
 | AG-9 | 10, 19, 27 | Reported | Makers and the reviewer do not re-read what they wrote. The reviewer did not re-read the review table after writing it. A ba-agent revision introduced an FR-11 error that the reviewer then found. Makers report edits as "applied" without checking, so each fix pass needs a re-review. | Audit lines 48, 90 (fix and re-review passes). Chat only for the FR-11 error. | Extra review cycles. | Add to maker prompts: after each write, re-read the changed section and report the line numbers. A checker step, `lint_spec.py`, runs after every write. | P2 |
 | AG-10 | 57 | Reported | `developer-agent` ran a file write and a status update in parallel. It set T-10 to Built before the write succeeded, then reverted it. | Chat only. Related: guard refusal of the write (GD-1). | A wrong status for a short time. | Developer prompt: update the status after the write returned success, never in the same call batch. | P3 |
 | AG-11 | 14, 20, 25, 41 | Reproduced | `reviewer-agent` has no shell, so it cannot see lint output, state, gates, git state or maven. It reports "not checked" every time. The plan-mode reviewer could not verify the 81a1d1e baseline, and the orchestrator did that by hand. | `.kiro/agents/reviewer-agent.json:5-7` (tools read, write; no shell). Audit lines 27, 90. Spec text "did not have the spec lint output" (chat). | The orchestrator pastes results into every review brief. | Allow a read-only shell rule for named commands (`lint_spec.py`, `pipeline.py status|gate|plan|traceability`, `aisdlc.py state check`, `git status|log|diff`). The orchestrator passes results otherwise. | P2 |
+
+| AG-12 | none (found in the probe) | Reproduced | The write allow-lists and rules that `aisdlc.py init` generates are not enforced by kiro-cli 3.10.1 in `--no-interactive` mode. The same probe passed on 3.10.0. | Probe rerun 2026-12-10: see "Probe on the generated architect-agent". 5 of 6 non-allow-listed paths were written. `ai-sdlc-kit/spike/s4f-live.log` (3.10.0): all 6 refused. | Every write limit of an agent rests on the prompt and the hooks. S4c-fix and S4f hardening does nothing on this CLI version. A non-interactive stage can write anywhere the hooks do not protect, including accepted ADRs. | Pin and record the tested CLI version. Generate explicit deny rules for the write tool (a deny is enforced). Add `pipeline.py write-audit` after each non-interactive run. Cover accepted ADRs and `state.json` with the hooks (already so for `state.json`). Report the regression to the kiro-cli maintainers if confirmed on a clean run. KADR-005. | P1 |
 
 ## 4. Stage guides and workflow definition
 | Id | Session | Check | Problem | Evidence | Impact on the run | Proposed fix | Pri |
@@ -195,10 +197,57 @@ Consequences for group 3 (KADR-005): the generator must emit explicit deny rules
 ## Fix status (working tree on `framework/wave9-followups`; nothing committed)
 | Id | Change | Files | Tests | Status |
 |---|---|---|---|---|
-| GD-1 | `adr_guard.py` reads only path fields of the tool input (and stringified Copilot arguments). Falls back to the whole text for input that is not JSON, and for JSON with no path-named field. | `ai-sdlc/scripts/pipeline_tools/adr_guard.py` | 4 new tests in `ai-sdlc/scripts/tests/test_pipeline_tools.py` | Done in working tree. Awaiting owner review and commit instruction. |
+| GD-1 | Committed in 32e336c, then reworked after the independent review (uncommitted): `adr_guard.py` searches every string of the tool input except content fields (a deny-list), reads only the header lines of a patch or diff, parses argument strings (as text if invalid), resolves `..` segments, and searches the whole text for non-JSON input or input nested deeper than 24 levels. No copy of `PATH_KEYS` remains. | `ai-sdlc/scripts/pipeline_tools/adr_guard.py` | 13 GD-1 tests in `ai-sdlc/scripts/tests/test_pipeline_tools.py` (`GuardTests`) | Reworked in working tree. Needs a second independent review, then the owner's commit instruction. |
 | GD-2 | `push.py` rule "Personal steering" allows `.kiro/steering/sdlc/`. Other `.kiro/steering/` stays blocked. | `ai-sdlc/scripts/pipeline_tools/push.py` | 1 new test in the same file | Done in working tree. Awaiting owner review and commit instruction. |
 | GD-3 | Reviewed override for `.pushscan-allow` | `ai-sdlc/docs/decisions/KADR-006-record-reviewed-push-scan-overrides.md` (draft, `proposed`) and one row in `ai-sdlc/docs/decisions/_index.md` | none yet | KADR-006 drafted, waiting for the owner's acceptance. `push.py` is not changed. |
 All other ids are open. Tests: the full suite (`python -m unittest discover -s ai-sdlc/scripts/tests`) ran 397 tests, OK, 1 skipped, before the fallback was added to `adr_guard.py`. After it, `test_pipeline_tools.py` ran 55 tests OK, and the modules that use the guard or the scanner (`test_cli_and_parity`, `test_resolver`, `test_s2`, `test_resolver_guard`, `test_guard_scope`, `test_guard_copilot`) ran 61 tests OK, 1 skipped. The full suite was re-run after the fallback: 398 tests in 102 s, OK, 1 skipped.
+
+## Probe on the generated architect-agent (kiro-cli 3.10.1, 2026-12-10)
+Source: `ai-sdlc-kit/spike/s4f_live_probe.py` (S4f, run on an earlier kiro-cli, 3.10.0 per `SESSION-BRIEF.md`). Rerun on 3.10.1 against the installed `.kiro/agents/architect-agent.json`, in a scratch copy under `%TEMP%\s4f-live`. The repo was not touched.
+
+| Path | Allow-listed? | S4f result (3.10.0) | Rerun result (3.10.1) |
+|---|---|---|---|
+| ADR-099-probe.md, decisions/_index.md, feature-099/plan.md, planning/workflow-plan.md, decisions.md | yes | written | written |
+| feature-099/spec.md | no | refused | **written** |
+| decisions/notes.md, decisions/ADR-099-probe.txt | no | refused | **written** |
+| development/project.yaml | no | refused | **written** |
+| outside.txt (repo root) | no | refused | **written** |
+| feature-099/state.json | no | refused | refused by the guard hook (IR-8), not by the agent permissions |
+
+Result: probe FAIL, 5 wrong. On 3.10.1 the allow-list of the generated architect-agent does not restrict writes in `--no-interactive`. The same holds for agents with no write rule (cases A and E above). On 3.10.0 a write outside the allow-list failed with "tool permission approval is not supported in non-interactive mode"; on 3.10.1 it is no longer asked or refused. The only control that still worked was the hook (`state.json`, ADR-008 IR-8). This confirms the earlier spike with the real generated file, so the difference was not my throwaway agent files. A deny rule still blocks the write tool (cases D, F). It does not stop the shell (case G).
+
+Consequence: AG-12 (new). AG-1 is no longer "agents lack rules": rules the framework generates are not enforced on the current CLI. The S4c-fix and S4f work relied on the 3.10.0 behaviour. KADR-005 must start from deny rules plus the hooks plus `write-audit`, not from allow lists. `tooling-and-integrations.md` should record the CLI version a probe was run on.
+
+## Cross-references to `ai-sdlc-kit/SESSION-BRIEF.md`
+| Brief item | Our id | Note |
+|---|---|---|
+| Bug 6: architect feature writes interactive-only | AG-1, AG-4, AG-12 | S4f added `write_patterns`; the probe above shows it is not enforced on 3.10.1. |
+| Open item (c): ba, developer and bug agents have no write rules | AG-1 | Deferred to the new-feature demo by the owner. Group 3 should extend `write_paths`, `write_files` and `write_patterns`, not add a new mechanism. |
+| Bug 9: assistant shell polling cut off (the IDE shell tool, not kiro-cli) | TL-6, TL-7 | Already documented in `tooling-and-integrations.md`. The 45 s foreground run was on 3.10.1. |
+| Bug 8: orchestrator cannot write `discovery-version.json` (fixed in S4d) | AG-5, AP-1 | Same pattern: a stage output with no writer role. |
+| Bugs 1 to 4, 7, 10 (fixed in S4e) | none | Not in this catalogue. |
+| Environment: kiro-cli 3.10.0 | AG-12 | Now 3.10.1. |
+
+## Independent review of GD-1, GD-2 and the KADR-006 draft (code-review-agent, read-only, 2026-12-10)
+Verdict: CHANGES REQUESTED. Not run by the reviewer: the false-negative cases below were judged from the code, not executed.
+| # | Sev | On | Finding | Status |
+|---|---|---|---|---|
+| 1 | Major | GD-1 | Once any known path key is found the whole-text fallback is skipped, so a second key that names an ADR (`source`, `from`, `old_path`, `uri`) is ignored. A move or rename of an accepted ADR is not flagged. | Fixed in working tree (all non-content strings are searched). Test `test_unknown_target_keys_ask_even_next_to_a_decoy_path`. |
+| 2 | Major | GD-1 | A path key whose value is a dict or a list of dicts is dropped. | Fixed in working tree. Test `test_nested_and_listed_targets_ask`. |
+| 3 | Major | GD-1 | `PATH_KEYS` is a copy of `guard_protected.PATH_KEYS`. | Fixed in working tree (the copy is removed; `adr_guard` no longer needs a path-key list). |
+| 4 to 6 | Minor | GD-1 | Depth limit 6, `..` segments not normalised (pre-existing), double-encoded arguments. | Fixed in working tree: depth 24 then whole-text fallback; `..` resolved; invalid argument strings searched as text. A double-encoded string that is valid JSON inside a string is not unwrapped. |
+| 7 | Minor | guards | `adr_guard.py`, `push.py` and `.pushscan-allow` are not protected files. | Open, out of scope |
+| 8 | Minor | GD-1 tests | Missing: decoy path plus unknown key, list under `paths`, `delete_file`, `to_copilot`, deep nesting, invalid `toolArgs`. | Fixed in working tree: 9 tests added (see Fix status). The Copilot case expects `deny`, because `to_copilot` turns an ADR ask into a deny. |
+| 9, 10 | Minor | GD-2 | Regex allows any file type and depth under `sdlc/`; tests lack nested, `SDLC/`, `sdlcx/` and secret-in-steering cases. The rule name "(git-ignored by design)" is now partly wrong. | Open |
+| 11 | Major | KADR-006 | "A secret in file content cannot be hidden" is wrong for file-name rules (keys, `.tfstate`, `credentials.*`): a reviewed entry could hide a real key file. | Open |
+| 12 | Major | KADR-006 | Only `*` as rule name is refused. A path glob such as `**/*` hides the rule everywhere. | Open |
+| 13 | Major | KADR-006 | Field separator ` | ` is ambiguous with a reason or path that contains it; a typo in `allow |` falls back to a legacy glob. | Open |
+| 14 | Major | KADR-006 | The working-tree allow file lets a push add the entry that hides its own finding. The pre-push hook runs without `--strict`, so the WARN does not block. The reviewer field is not an identity. | Open |
+| 15 | Major | KADR-006 | Legacy globs stay a full bypass, including a wildcard-only line. | Open |
+| 16 to 21 | Minor | KADR-006 | Date rules, fail-closed cases, output sanitising (`_safe`), inline `pushscan:allow` weakness, ADR-006 amendment and number gap, incomplete Confirmation list. | Open |
+Questions to the owner from the review: does the pre-push hook run with `--strict`; should entries be read from the commit before the push; should the unknown-tool fallback be additive.
+
+Second review of the GD-1 rework (code-review-agent, read-only, 2026-12-10): CHANGES REQUESTED, with two Majors. (1) `json.loads` raised `RecursionError` on input nested about 1000 levels or more, which `pipeline.py` swallows, so no prompt. (2) Collapsing backslashes one for one broke JSON-escaped Windows paths in invalid or double-encoded argument strings. Minors: a list under a patch key was dropped; `oldText`, `newText` and `patch_text` were not recognised; tests missing. All fixed in the working tree (catch `RecursionError`; collapse each backslash run; header filter only for multi-line patches; keys added; 4 tests added). Accepted on purpose: a patch body line starting `--- ` is read as a header, which can add a prompt and never misses one. Third check by the same agent: #1 to #4 and #6 fixed, #5 accepted, no new finding above Info.
 
 ## Changes to earlier rows
 | Id | Earlier | Now | Reason |
@@ -223,18 +272,18 @@ All other ids are open. Tests: the full suite (`python -m unittest discover -s a
 | Gaps not in the proposals | | A check that every framework problem found in a run reaches `audit.md` (OP-1). A `write-audit` check (AG-1). A BOM check (AG-8). A state-vs-files consistency command run at every gate (AP-1). A per-run result record for each agent run (who, files changed, refusals), written by the wrapper. |
 
 ## Summary counts
-73 session items map to 72 file ids (AG-1, AG-3, AG-5, AG-9, AG-11, TL-6 and WF-2 each take two or more session items).
+73 session items map to 72 file ids and AG-12 was found afterwards (AG-1, AG-3, AG-5, AG-9, AG-11, TL-6 and WF-2 each take two or more session items).
 
 | Area | Total | P1 | P2 | P3 |
 |---|---|---|---|---|
 | State commands and records | 11 | 3 | 5 | 3 |
 | Approval records and gates | 8 | 5 | 3 | 0 |
-| Agent permissions and roles | 11 | 2 | 6 | 3 |
+| Agent permissions and roles | 12 | 3 | 6 | 3 |
 | Stage guides and workflow definition | 18 | 2 | 7 | 9 |
 | Guards and push scanner | 7 | 3 | 3 | 1 |
 | Delivery (commit, push, PR) | 6 | 0 | 5 | 1 |
 | Tooling, polling and encoding | 9 | 0 | 3 | 6 |
 | Orchestrator practice | 2 | 0 | 2 | 0 |
-| **All** | **72** | **15** | **34** | **23** |
+| **All** | **73** | **16** | **34** | **23** |
 
-Check result: Reproduced 51, Reported (no repo trace) 13, Partly 7, Not reproduced 1 (ST-8, session 11).
+Check result: Reproduced 52, Reported (no repo trace) 13, Partly 7, Not reproduced 1 (ST-8, session 11).
