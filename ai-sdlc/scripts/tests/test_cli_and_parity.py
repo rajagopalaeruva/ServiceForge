@@ -74,7 +74,7 @@ class JsonShapeTests(Sandbox):
                         "commit", "-q", "--allow-empty", "-m", "x"], cwd=self.root, check=True)
         out, code = self.py("push", "--range", "HEAD", "--json")
         self.assertEqual(set(json.loads(out)),
-                         {"range", "commits", "findings", "blocks", "warns", "strict", "passed", "error"})
+                         {"range", "commits", "findings", "allowed", "blocks", "warns", "strict", "passed", "error"})  # allowed: KADR-006
         self.assertEqual(code, 0)
 
 

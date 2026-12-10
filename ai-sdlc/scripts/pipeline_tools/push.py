@@ -1,9 +1,12 @@
 """Port of the retired scripts/check-push script (tag pre-S0). Read-only scan of outgoing commits for secrets and sensitive details.
 
 Secret values are never returned in full: at most 4 leading characters, then ****.
+
+`.pushscan-allow` (KADR-006): reviewed entries for two file-name rules, legacy globs for fake-secret fixtures.
 """
 from __future__ import annotations
 
+import datetime
 import fnmatch
 import re
 import shutil
@@ -12,7 +15,7 @@ import unicodedata
 from pathlib import Path
 from typing import Any
 
-from .common import read_text, split_lines
+from .common import split_lines
 
 PLACEHOLDER = re.compile(
     r"(?i)(changeme|change_me|example|placeholder|your[_-]?|<[^>]+>|xxxx|\*\*\*\*|dummy|sample"
@@ -56,6 +59,15 @@ FILE_RULES = [
 ]
 FILE_RULES = [(n, re.compile(rx, re.I), re.compile(a, re.I) if a else None) for n, rx, a in FILE_RULES]
 
+# KADR-006: the only rules a reviewed entry may override. Keys are the rule names without case.
+OVERRIDABLE = {"personal steering (git-ignored by design)": "Personal steering (git-ignored by design)",
+               "key or certificate file": "Key or certificate file"}
+ALLOW_FILE = ".pushscan-allow"
+_ENTRY = re.compile(r"^allow\s*(\||$)", re.I)
+_BLOB = re.compile(r"^([0-9a-f]{40}|[0-9a-f]{64})$", re.I)
+_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_NOT_A_FILE_MODE = ("120000", "160000")   # symlink and submodule: an entry never matches
+
 
 def mask(v: str) -> str:
     if not v:
@@ -76,15 +88,149 @@ def _git(args: list[str], cwd: Path | None) -> _Out:
     return _Out(p.returncode, p.stdout.decode("utf-8", errors="replace"))
 
 
+def _git_bytes(args: list[str], cwd: Path | None) -> tuple[int, bytes]:
+    p = subprocess.run(["git", *args], cwd=cwd, capture_output=True)
+    return p.returncode, p.stdout
+
+
 def _lines(text: str) -> list[str]:
     """Split git output on LF only and drop one trailing CR, so CRLF files give clean lines."""
     return [ln[:-1] if ln.endswith("\r") else ln for ln in text.split("\n")]
 
 
+# ---------- .pushscan-allow (KADR-006) ----------
+
+class AllowFileError(Exception):
+    """The allow file cannot be used. The scan fails closed (exit code 2)."""
+
+
+def _decode_allow(data: bytes) -> str:
+    """Like common.read_text (UTF-32 or UTF-16 by BOM, else UTF-8, a UTF-8 BOM dropped), but strict."""
+    try:
+        if data.startswith((b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff")):   # UTF-32 before UTF-16: same first bytes
+            return data.decode("utf-32")
+        if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+            return data.decode("utf-16")
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError as e:
+        raise AllowFileError(f"{ALLOW_FILE} is not valid text ({e.reason})") from None
+
+
+def _valid_entry_path(path: str) -> bool:
+    if not path or any(ch in path for ch in "*?[]\\") or path.startswith("/") or re.match(r"^[A-Za-z]:", path):
+        return False
+    return all(seg not in ("", ".", "..") for seg in path.split("/"))
+
+
+def parse_allow(data: bytes) -> tuple[dict[tuple[str, str, str], dict[str, str]], list[str]]:
+    """Return (entries, globs). Entries are keyed by (rule without case, exact path, blob id), first one wins.
+    Globs are legacy lines: lower-cased, ** read as *. Any line that cannot be used raises AllowFileError."""
+    entries: dict[tuple[str, str, str], dict[str, str]] = {}
+    globs: list[str] = []
+    for no, raw in enumerate(_decode_allow(data).split("\n"), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+
+        def bad(why: str) -> AllowFileError:
+            return AllowFileError(f"{ALLOW_FILE} line {no}: {why}")
+        if _ENTRY.match(line):
+            parts = [p.strip() for p in line.split("|")]
+            if len(parts) != 7:
+                raise bad("an entry has exactly seven fields: allow | rule | path | blob | reason | reviewer | date")
+            _, rule, path, blob, reason, reviewer, date = parts
+            if not all(parts):
+                raise bad("an entry field is empty")
+            canonical = OVERRIDABLE.get(rule.casefold())
+            if canonical is None:
+                raise bad(f"rule '{rule}' cannot be overridden (only: {'; '.join(OVERRIDABLE.values())})")
+            if not _valid_entry_path(path):
+                raise bad("the path must be one exact repository-relative path with / separators")
+            if canonical == "Key or certificate file" and not path.lower().endswith((".pem", ".key")):
+                raise bad("this rule can be overridden for .pem and .key files only")
+            if not _BLOB.match(blob):
+                raise bad("the blob id must be the full object id (40 or 64 hex characters)")
+            try:
+                if not _DATE.match(date):
+                    raise ValueError
+                datetime.date.fromisoformat(date)
+            except ValueError:
+                raise bad("the date must be a real date as YYYY-MM-DD") from None
+            entries.setdefault((canonical.casefold(), path, blob.lower()),
+                               {"rule": canonical, "file": path, "blob": blob.lower(), "reason": reason,
+                                "reviewer": reviewer, "date": date})
+            continue
+        if "|" in line:
+            raise bad("a line with '|' that does not start with 'allow' is not understood")
+        if re.match(r"^allow\s", line, re.I):
+            raise bad("an entry separates its fields with '|'")
+        first = line.split("/")[0]
+        if "/" not in line or line.startswith("/") or any(ch in first for ch in "*?[]") \
+                or not line.strip("*?/."):
+            raise bad("a glob needs a '/' and no wildcard in its first path segment (for example docs/*)")
+        globs.append(line.replace("**", "*").lower())
+    return entries, globs
+
+
+def _range_tip(rev_args: list[str]) -> str:
+    """The positive revision of a range: B for A..B, X for 'X --not ...', else the first plain argument."""
+    for a in rev_args:
+        if a == "--not":
+            break
+        if ".." in a:
+            tip = a.split("..")[-1].strip(".")
+            return tip or "HEAD"
+        if not a.startswith(("-", "^")):
+            return a
+    return "HEAD"
+
+
+def _allow_file_changes(rev_args: list[str], cwd: Path | None, top: str, tip: str) -> list[str]:
+    """Lines added or removed in .pushscan-allow by any commit of the range, and 'uncommitted' if the
+    working-tree file differs from the file at the tip. Empty when nothing changed."""
+    log = _lines(_git(["log", "-p", "-m", "--full-history", "-U0", "--no-color", "--no-ext-diff", "--format=@@commit:%H",
+                       *rev_args, "--", ALLOW_FILE], cwd).stdout)
+    out: list[str] = []
+    in_hunk = False   # header lines (---, +++) come before the first @@ of each file diff; content lines after it
+    for raw in log:
+        if raw.startswith(("@@commit:", "diff ")):
+            in_hunk = False
+            continue
+        if raw.startswith("@@ "):
+            in_hunk = True
+            continue
+        if in_hunk and raw[:1] in ("+", "-") and raw[1:].strip():
+            out.append(raw[0] + raw[1:].strip()[:60])
+    notes: list[str] = []
+    if out:
+        notes.append(f"{sum(x[0] == '+' for x in out)} line(s) added, {sum(x[0] == '-' for x in out)} removed: "
+                     + "; ".join(out[:5]) + (" ..." if len(out) > 5 else ""))
+    work = Path(top) / ALLOW_FILE if top else None
+    rc, committed = _git_bytes(["show", f"{tip}:{ALLOW_FILE}"], cwd)
+    here = work.read_bytes() if work and work.is_file() else b""
+    if (rc != 0 and here) or (rc == 0 and committed.replace(b"\r\n", b"\n") != here.replace(b"\r\n", b"\n")):
+        notes.append("the working-tree file differs from the file at the pushed tip (uncommitted changes)")
+    return notes
+
+
+def _parse_raw(out: str) -> list[tuple[str, str, str]]:
+    """Parse `diff-tree -z --raw --no-abbrev --no-renames --no-commit-id`: records of ':src dst srcsha dstsha status'
+    NUL path NUL, read as strict pairs (a path may start with ':')."""
+    tokens = out.split("\0")
+    recs = []
+    for i in range(0, len(tokens) - 1, 2):
+        meta = tokens[i].lstrip(":").split()
+        if len(meta) >= 5 and tokens[i + 1]:
+            recs.append((meta[1], meta[3], tokens[i + 1]))   # destination mode, destination blob, path
+    return recs
+
+
+# ---------- scan ----------
+
 def scan_push(range_: str = "", strict: bool = False, cwd: Path | None = None) -> dict[str, Any]:
     if shutil.which("git") is None:
-        return {"range": range_, "commits": 0, "findings": [], "blocks": 0, "warns": 0, "strict": strict,
-                "passed": False, "error": "git was not found on PATH"}
+        return {"range": range_, "commits": 0, "findings": [], "allowed": [], "blocks": 0, "warns": 0,
+                "strict": strict, "passed": False, "error": "git was not found on PATH"}
     if range_:
         rev_args = [a for a in range_.split() if a]
     else:
@@ -93,7 +239,7 @@ def scan_push(range_: str = "", strict: bool = False, cwd: Path | None = None) -
             else ["HEAD", "--not", "--remotes"]
     rng = " ".join(rev_args)
 
-    base = {"range": rng, "commits": 0, "findings": [], "blocks": 0, "warns": 0,
+    base = {"range": rng, "commits": 0, "findings": [], "allowed": [], "blocks": 0, "warns": 0,
             "strict": strict, "passed": True, "error": None}
     rl = _git(["rev-list", *rev_args], cwd)
     if rl.returncode != 0:
@@ -103,33 +249,49 @@ def scan_push(range_: str = "", strict: bool = False, cwd: Path | None = None) -
         return {**base}
 
     top = _git(["rev-parse", "--show-toplevel"], cwd).stdout.strip()
+    entries: dict[tuple[str, str, str], dict[str, str]] = {}
     globs: list[str] = []
-    allow_file = Path(top) / ".pushscan-allow" if top else None
+    allow_file = Path(top) / ALLOW_FILE if top else None
     if allow_file and allow_file.exists():
-        for ln in split_lines(read_text(allow_file)):
-            ln = ln.strip()
-            if ln and not ln.startswith("#"):
-                globs.append(ln.replace("**", "*").lower())
+        try:
+            entries, globs = parse_allow(allow_file.read_bytes())
+        except AllowFileError as e:
+            return {**base, "passed": False, "error": str(e)}
+        except OSError as e:   # a directory or an unreadable file: fail closed (exit 2), never a traceback
+            return {**base, "passed": False, "error": f"{ALLOW_FILE} cannot be read ({e.strerror or e})"}
 
     findings: list[dict[str, Any]] = []
+    allowed: list[dict[str, Any]] = []
 
-    def add(sev: str, rule: str, commit: str, file: str, line: int, detail: str) -> None:
-        if any(fnmatch.fnmatchcase(file.lower(), g) for g in globs):
-            return
-        findings.append({"severity": sev, "rule": rule, "commit": commit[:8],
-                         "file": file, "line": line, "detail": detail})
+    def glob_hidden(file: str) -> bool:
+        # A legacy glob never hides a finding in the allow file itself.
+        return file != ALLOW_FILE and any(fnmatch.fnmatchcase(file.lower(), g) for g in globs)
+
+    def add(sev: str, rule: str, commit: str, file: str, line: int, detail: str, blob: str | None = None) -> None:
+        f = {"severity": sev, "rule": rule, "commit": commit[:8], "file": file, "line": line, "detail": detail}
+        if blob:
+            f["blob"] = blob
+        findings.append(f)
 
     for c in commits:
         # -z: names are NUL-separated and never quoted, so any path (tab, newline, quote, backslash,
-        # non-ASCII) reaches the file-name rules unchanged.
-        names = [n for n in _git(["diff-tree", "-z", "--no-commit-id", "--name-only", "--diff-filter=AMR",
-                                  "-r", "--root", c], cwd).stdout.split("\0") if n]
-        for n in names:
+        # non-ASCII) reaches the file-name rules unchanged. --raw gives the mode and blob id of each file.
+        raw = _git(["diff-tree", "-z", "--raw", "--no-abbrev", "--no-renames", "--no-commit-id",
+                    "--diff-filter=AMR", "-r", "--root", c], cwd).stdout
+        for mode, blob, n in _parse_raw(raw):
             for name, rx, allow in FILE_RULES:
                 if rx.search(n) and not (allow and allow.search(n)):
-                    add("BLOCK", name, c, n, 0, "file name matches a sensitive pattern")
+                    entry = entries.get((name.casefold(), n, blob.lower()))
+                    if entry and name.casefold() in OVERRIDABLE and mode not in _NOT_A_FILE_MODE:
+                        allowed.append({"kind": "reviewed", "rule": name, "file": n, "commit": c[:8],
+                                        "reason": entry["reason"], "reviewer": entry["reviewer"],
+                                        "date": entry["date"]})
+                        continue
+                    # A legacy glob never hides a file-name rule.
+                    add("BLOCK", name, c, n, 0, "file name matches a sensitive pattern", blob)
 
-    log = _lines(_git(["-c", "core.quotepath=off", "log", "-p", "-U0", "--no-color", "--no-ext-diff",
+    # --no-renames: a renamed file is scanned in full, so a pure rename into a reviewed path still has its content checked.
+    log = _lines(_git(["-c", "core.quotepath=off", "log", "-p", "-U0", "--no-color", "--no-ext-diff", "--no-renames",
                 "--diff-filter=AMR", "--format=@@commit:%H", *rev_args], cwd).stdout)
     commit = file = ""
     line_no = 0
@@ -153,8 +315,9 @@ def scan_push(range_: str = "", strict: bool = False, cwd: Path | None = None) -
             text = raw[1:]
             cur = line_no
             line_no += 1
-            if "pushscan:allow" in text.lower():
+            if glob_hidden(file):
                 continue
+            marked = "pushscan:allow" in text.lower()
             text = text[:4000]
             for name, sev, rx, group, check_ph in CONTENT_RULES:
                 m = rx.search(text)
@@ -163,12 +326,23 @@ def scan_push(range_: str = "", strict: bool = False, cwd: Path | None = None) -
                 val = m.group(group)
                 if check_ph and PLACEHOLDER.search(val):
                     continue
-                add(sev, name, commit, file, cur, "value starts: " + mask(val))
+                if not marked or name == "Private key block":
+                    add(sev, name, commit, file, cur, "value starts: " + mask(val))
+                elif sev == "BLOCK":
+                    # KADR-006: the inline marker still skips a BLOCK rule, but the use is a WARN, so it stays visible.
+                    add("WARN", f"Inline allow used: {name}", commit, file, cur, "pushscan:allow on this line")
+                else:
+                    allowed.append({"kind": "inline", "rule": name, "file": file, "line": cur,
+                                    "commit": commit[:8]})
+
+    notes = _allow_file_changes(rev_args, cwd, top, _range_tip(rev_args)) if top else []
+    if notes:
+        add("WARN", "Allow file changed", commits[0], ALLOW_FILE, 0, "; ".join(notes))
 
     findings.sort(key=lambda f: (f["severity"], f["commit"], f["file"], f["line"]))
     blocks = sum(f["severity"] == "BLOCK" for f in findings)
     warns = sum(f["severity"] == "WARN" for f in findings)
-    return {**base, "commits": len(commits), "findings": findings, "blocks": blocks,
+    return {**base, "commits": len(commits), "findings": findings, "allowed": allowed, "blocks": blocks,
             "warns": warns, "passed": not (blocks or (strict and warns))}
 
 
@@ -180,7 +354,8 @@ def _safe(value: Any) -> str:
     U+202E, U+200B and U+FEFF (Cf), and line or paragraph separators (Zl, Zp) are shown as escapes,
     and a backslash is doubled, so the form is unambiguous: one finding is always one line, a crafted
     name cannot imitate a report line, reorder the text or send terminal escape sequences. Letters in
-    any script stay readable. --json keeps the exact names."""
+    any script stay readable. --json keeps the exact names. A non-ASCII path character is also escaped,
+    so a look-alike character in an allow-file entry can be seen."""
     out = []
     for ch in str(value):
         if ch in _NAMED:
@@ -193,6 +368,12 @@ def _safe(value: Any) -> str:
     return "".join(out)
 
 
+def _safe_path(value: Any) -> str:
+    """_safe, and every non-ASCII character shown as an escape (used for the paths of allowed findings)."""
+    return "".join(ch if ord(ch) < 0x80 else (f"\\u{ord(ch):04x}" if ord(ch) < 0x10000 else f"\\U{ord(ch):08x}")
+                   for ch in _safe(value))
+
+
 def format_text(r: dict[str, Any]) -> str:
     if r["error"]:
         return f"check-push: {_safe(r['error'])}"
@@ -202,6 +383,12 @@ def format_text(r: dict[str, Any]) -> str:
     for f in r["findings"]:
         out.append(f"  {f['severity']:5} {f['rule']} | {f['commit']} {_safe(f['file'])}:{f['line']} | "
                    f"{_safe(f['detail'])}")
+    for a in r.get("allowed", []):
+        if a["kind"] == "reviewed":
+            out.append(f"  allowed (reviewed): {_safe(a['rule'])}, {_safe_path(a['file'])}, {_safe(a['reason'])}, "
+                       f"{_safe(a['reviewer'])}, {_safe(a['date'])}")
+        else:
+            out.append(f"  allowed (inline): {_safe(a['rule'])}, {_safe_path(a['file'])}:{a['line']}")
     out.append(f"BLOCK: {r['blocks']}   WARN: {r['warns']}   Strict: {r['strict']}")
     if not r["passed"]:
         out.append("check-push: BLOCK. Do not push.")
