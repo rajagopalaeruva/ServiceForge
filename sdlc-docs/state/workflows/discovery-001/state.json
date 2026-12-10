@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "id": "discovery-001",
+  "type": "discovery",
+  "number": 1,
+  "slug": "serviceforge-baseline",
+  "workflow": {
+    "id": "discovery",
+    "version": "0.2.0"
+  },
+  "status": "in_progress",
+  "created": "2026-12-10T04:13:54Z",
+  "updated": "2026-12-10T05:04:40Z",
+  "current_stage": "code-analysis",
+  "stages": [
+    {
+      "id": "repository-discovery",
+      "phase": "discovery",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [],
+      "note": "",
+      "started": "2026-12-10T04:16:22Z",
+      "completed": "2026-12-10T05:04:40Z"
+    },
+    {
+      "id": "code-analysis",
+      "phase": "discovery",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [],
+      "note": ""
+    },
+    {
+      "id": "architecture-runtime",
+      "phase": "discovery",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [],
+      "note": ""
+    },
+    {
+      "id": "build-test-deploy",
+      "phase": "discovery",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [],
+      "note": ""
+    },
+    {
+      "id": "debt-risk",
+      "phase": "discovery",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [],
+      "note": ""
+    },
+    {
+      "id": "validation",
+      "phase": "validation",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [],
+      "note": ""
+    },
+    {
+      "id": "baseline-approval",
+      "phase": "approval",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "pending"
+      },
+      "artifacts": [],
+      "note": ""
+    }
+  ],
+  "checkpoint": {
+    "stage": "repository-discovery",
+    "step": "auto: after stage-start",
+    "at": "2026-12-10T04:16:22Z",
+    "commit": "1ce10d0"
+  },
+  "migrated_from": null,
+  "title": "ServiceForge baseline"
+}

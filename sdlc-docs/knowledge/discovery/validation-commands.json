@@ -1,0 +1,71 @@
+{
+  "commit": "08c07dfce2f64e023c1b1a4ee497620b360074f9",
+  "at": "2026-12-10T04:53:31Z",
+  "results": [
+    {
+      "name": "backend-tests",
+      "command": [
+        "mvn",
+        "-q",
+        "-B",
+        "test"
+      ],
+      "cwd": "backend",
+      "exit_code": 0,
+      "seconds": 45.0,
+      "tail": [
+        "2026-12-10T10:23:24.865+05:30  INFO 52784 --- [serviceforge-backend] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''",
+        "2026-12-10T10:23:24.865+05:30  INFO 52784 --- [serviceforge-backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''",
+        "2026-12-10T10:23:24.865+05:30  INFO 52784 --- [serviceforge-backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms",
+        "2026-12-10T10:23:24.867+05:30  INFO 52784 --- [serviceforge-backend] [           main] c.s.c.PartsReservationAtomicityHttpTest  : Started PartsReservationAtomicityHttpTest in 0.137 seconds (process running for 37.203)",
+        "2026-12-10T10:23:24.880+05:30  INFO 52784 --- [serviceforge-backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.serviceforge.controller.ValidationErrorContractRegressionTest]: ValidationErrorContractRegressionTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.",
+        "2026-12-10T10:23:24.882+05:30  INFO 52784 --- [serviceforge-backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.serviceforge.ServiceForgeApplication for test class com.serviceforge.controller.ValidationErrorContractRegressionTest",
+        "2026-12-10T10:23:24.927+05:30  INFO 52784 --- [serviceforge-backend] [           main] t.c.s.AnnotationConfigContextLoaderUtils : Could not detect default configuration classes for test class [com.serviceforge.dto.ReserveRequestTest]: ReserveRequestTest does not declare any static, non-private, non-final, nested classes annotated with @Configuration.",
+        "2026-12-10T10:23:24.944+05:30  INFO 52784 --- [serviceforge-backend] [           main] .b.t.c.SpringBootTestContextBootstrapper : Found @SpringBootConfiguration com.serviceforge.ServiceForgeApplication for test class com.serviceforge.dto.ReserveRequestTest",
+        "2026-12-10T10:23:24.954+05:30  INFO 52784 --- [serviceforge-backend] [           main] o.s.mock.web.MockServletContext          : Initializing Spring TestDispatcherServlet ''",
+        "2026-12-10T10:23:24.954+05:30  INFO 52784 --- [serviceforge-backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''",
+        "2026-12-10T10:23:24.954+05:30  INFO 52784 --- [serviceforge-backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms",
+        "2026-12-10T10:23:24.964+05:30  INFO 52784 --- [serviceforge-backend] [           main] o.s.mock.web.MockServletContext          : Initializing Spring TestDispatcherServlet ''",
+        "2026-12-10T10:23:24.964+05:30  INFO 52784 --- [serviceforge-backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''",
+        "2026-12-10T10:23:24.964+05:30  INFO 52784 --- [serviceforge-backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms",
+        "2026-12-10T10:23:25.030+05:30  INFO 52784 --- [serviceforge-backend] [           main] o.s.mock.web.MockServletContext          : Initializing Spring TestDispatcherServlet ''",
+        "2026-12-10T10:23:25.031+05:30  INFO 52784 --- [serviceforge-backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''",
+        "2026-12-10T10:23:25.031+05:30  INFO 52784 --- [serviceforge-backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms",
+        "2026-12-10T10:23:25.040+05:30  INFO 52784 --- [serviceforge-backend] [           main] o.s.mock.web.MockServletContext          : Initializing Spring TestDispatcherServlet ''",
+        "2026-12-10T10:23:25.040+05:30  INFO 52784 --- [serviceforge-backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''",
+        "2026-12-10T10:23:25.040+05:30  INFO 52784 --- [serviceforge-backend] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms"
+      ]
+    },
+    {
+      "name": "frontend-build",
+      "command": [
+        "npm",
+        "run",
+        "build"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "seconds": 5.5,
+      "tail": [
+        "> serviceforge-frontend@0.1.0 build",
+        "> ng build",
+        "",
+        "",
+        "Initial chunk files | Names         |  Raw size",
+        "main.js             | main          |   2.37 MB | ",
+        "polyfills.js        | polyfills     | 114.75 kB | ",
+        "runtime.js          | runtime       |   5.92 kB | ",
+        "styles.css          | styles        |   1.33 kB | ",
+        "",
+        "                    | Initial total |   2.48 MB",
+        "",
+        "Build at: 2026-12-10T04:53:31.242Z - Hash: a89e8cae33415a74 - Time: 2120ms",
+        "- Generating browser application bundles (phase: setup)...",
+        "\u2714 Browser application bundle generation complete.",
+        "\u2714 Browser application bundle generation complete.",
+        "- Generating index html...",
+        "\u2714 Index html generation complete."
+      ]
+    }
+  ]
+}
