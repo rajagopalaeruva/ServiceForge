@@ -110,6 +110,32 @@ public class PartsReservationService {
     }
 
     /**
+     * Closes a SCHEDULED job as COMPLETED or CANCELLED (ADR-016). Runs under the same lock as
+     * {@link #reserve}, so a status change and a reservation for one job are ordered. Changes only
+     * {@code Job.status}; parts and reservations are untouched.
+     *
+     * @throws NotFoundException if no job has this id
+     * @throws ConflictException if the job is not SCHEDULED (also when the target equals its status)
+     */
+    public Job changeJobStatus(Long jobId, JobStatus target) {
+        lock.lock();
+        try {
+            Job job = jobId == null ? null : store.findJob(jobId).orElse(null);
+            if (job == null) {
+                throw new NotFoundException("Job " + jobId + " not found");
+            }
+            if (job.getStatus() != JobStatus.SCHEDULED) {
+                throw new ConflictException("Job " + jobId + " is " + job.getStatus()
+                        + " and its status cannot be changed");
+            }
+            job.setStatus(target);
+            return job;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
      * FR-17: the reservations recorded against a job, summed per part, in ascending part id order.
      * Empty when the job has none.
      *

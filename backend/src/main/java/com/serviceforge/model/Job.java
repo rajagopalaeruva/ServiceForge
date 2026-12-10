@@ -9,7 +9,7 @@ public class Job {
     private final String customerName;
     private final LocalDateTime startTime;
     private final LocalDateTime endTime;
-    private JobStatus status;
+    private volatile JobStatus status;
 
     public Job(Long id, Long technicianId, String customerName,
                LocalDateTime startTime, LocalDateTime endTime, JobStatus status) {
