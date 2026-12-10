@@ -101,6 +101,8 @@ From the five reviews in `sdlc-docs/state/workflows/discovery-001/reviews/`. Eve
 
 The architecture-runtime review has no open item.
 
+Triage (2026-12-10, after baseline 1): all 12 items are accepted as they are for baseline 1. None changes a fact status or a conclusion that the baseline relies on. They are corrected at the next `scan --refresh` and re-review (baseline 2). Two of them need only a reviewer re-check, not a content change: repository-discovery RV-14 and build-test-deploy RV-13.
+
 ## Needs a person at baseline-approval
 
 Architecture and business-flow assumptions that the code cannot settle:
