@@ -5,7 +5,7 @@
   python ai-sdlc/scripts/aisdlc.py scopes --check [--repo DIR]
   python ai-sdlc/scripts/aisdlc.py workflows --check | --record
   python ai-sdlc/scripts/aisdlc.py stages --check
-  python ai-sdlc/scripts/aisdlc.py discovery check|status|scan|approve|impact|run-commands [--root DIR]   (KADR-002)
+  python ai-sdlc/scripts/aisdlc.py discovery check|status|scan|approve|baseline|impact|run-commands [--root DIR]   (KADR-002)
   python ai-sdlc/scripts/aisdlc.py state <command> [id] --root DIR   (ADR-015; commands in the ADR, D-6)
 
 Optional --kit DIR points at another ai-sdlc folder (used by the tests).
@@ -490,7 +490,7 @@ def cmd_state(args, kit):
         print(f"state {c}: {e}")
         return 1
 def cmd_discovery(args, kit):
-    """Brownfield discovery (KADR-002): ledger check, status, scan, approve, impact, run-commands."""
+    """Brownfield discovery (KADR-002): ledger check, status, scan, approve, baseline, impact, run-commands."""
     root = Path(args.root).resolve()
     c = args.command
     try:
@@ -516,6 +516,12 @@ def cmd_discovery(args, kit):
         if c == "approve":
             n = dc.approve(root, args.items, args.by, args.note, args.at)
             print(f"approve: {n} approvals recorded")
+            return 0
+        if c == "baseline":
+            if len(args.items) != 1:
+                raise dc.DiscoveryError("baseline takes one workflow id, for example discovery-001")
+            d = dc.baseline(root, args.items[0], args.by, args.at)
+            print("baseline: version %d, commit %s, %d facts, written to %s" % (d["version"], d["commit"][:10], d["facts"], dc.VERSION))
             return 0
         if c == "impact":
             r = dc.impact(root, args.since, args.to, args.threshold)
@@ -622,7 +628,7 @@ def main(argv=None):
     z.add_argument("--dry-run", action="store_true")
     z.add_argument("--write", action="store_true")
     d = sub.add_parser("discovery")
-    d.add_argument("command", choices=["check", "status", "scan", "approve", "impact", "run-commands"])
+    d.add_argument("command", choices=["check", "status", "scan", "approve", "baseline", "impact", "run-commands"])
     d.add_argument("items", nargs="*")
     d.add_argument("--root", default=".")
     for o in ("since", "to", "by", "note", "at"):
