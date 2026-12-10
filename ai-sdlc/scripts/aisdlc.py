@@ -93,6 +93,11 @@ def check_agents(agents):
         if wf is not None and (not isinstance(wf, list) or any(
                 not isinstance(x, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*", x) or ".." in x.split("/") for x in wf)):
             bad("write_files must be a list of project-relative file paths without wildcards")
+        wp = a.get("write_patterns")
+        if wp is not None and (not isinstance(wp, list) or any(
+                not isinstance(x, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+(/[A-Za-z0-9_.*-]+)*", x) or ".." in x.split("/") or "**" in x
+                or "*" not in x or "*" in x.split("/")[0] for x in wp)):
+            bad("write_patterns must be a list of project-relative paths, each with a '*' (but not in the first folder and not '**')")
     return errs
 
 
@@ -153,13 +158,14 @@ def kiro_agent(a, out_dir, kit, checkers=(), project=None, trusted=()):
         if odd:  # a folder like "." or "/" would make the checker agent writable everywhere
             raise SystemExit(f"agent {a['id']}: {PROJECT_FILE} '{key}' has entries that are not project-relative folders: {odd}")
         paths += extra
-    allowed = [p.strip("/") + "/**" for p in paths] + list(a.get("write_files") or [])
+    allowed = [p.strip("/") + "/**" for p in paths] + list(a.get("write_files") or []) + list(a.get("write_patterns") or [])
     for p in allowed:
         rules.append({"capability": "fs_write", "match": ["./" + p], "effect": "allow"})
     rules.append({"capability": "fs_read", "match": ["./**"], "effect": "allow"})
     doc["permissions"] = {"rules": rules}
     if allowed:  # S4c: kiro-cli --no-interactive auto-approves writes only through fs_write.allowedPaths (the rules alone are
-        # refused); writes outside the list are refused. In allowedPaths '*' also matches '/', so write_files are exact paths.
+        # refused); writes outside the list are refused. In allowedPaths '*' also matches '/', so write_files are exact paths and write_patterns
+        # (S4f, for numbered folders and files such as feature-*/plan.md) name the fixed part of the path.
         doc.setdefault("toolsSettings", {})["fs_write"] = {"allowedPaths": allowed}
     return json.dumps(doc, indent=2) + "\n"
 

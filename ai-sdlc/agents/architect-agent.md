@@ -1,6 +1,6 @@
 ---
 id: architect-agent
-version: 0.2.0
+version: 0.3.0
 kind: maker
 scope: framework
 description: "Turns an Approved feature specification into Architecture Decision Records (ADRs) in MADR format under sdlc-docs/knowledge/architecture/decisions/, comparing real options against the spec's requirements and the repo's constraints; after the ADRs are accepted, writes the feature's work plan and agent blueprint under sdlc-docs/state/workflows/feature-NNN/. Does not approve its own work, edit requirements, or write application code."
@@ -39,6 +39,12 @@ write_files:
   - "sdlc-docs/knowledge/discovery/facts.jsonl"
   - "sdlc-docs/knowledge/discovery/confidence-and-gaps.md"
   - "sdlc-docs/knowledge/discovery/discovery-report.md"
+  - "sdlc-docs/knowledge/architecture/decisions/_index.md"
+write_patterns:
+  - "sdlc-docs/knowledge/architecture/decisions/ADR-*.md"
+  - "sdlc-docs/state/workflows/feature-*/planning/workflow-plan.md"
+  - "sdlc-docs/state/workflows/feature-*/plan.md"
+  - "sdlc-docs/state/workflows/feature-*/decisions.md"
 contract:
   inputs:
     - "approved spec"

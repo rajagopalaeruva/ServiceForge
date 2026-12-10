@@ -188,6 +188,41 @@
         "effect": "allow"
       },
       {
+        "capability": "fs_write",
+        "match": [
+          "./sdlc-docs/knowledge/architecture/decisions/_index.md"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "./sdlc-docs/knowledge/architecture/decisions/ADR-*.md"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "./sdlc-docs/state/workflows/feature-*/planning/workflow-plan.md"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "./sdlc-docs/state/workflows/feature-*/plan.md"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "./sdlc-docs/state/workflows/feature-*/decisions.md"
+        ],
+        "effect": "allow"
+      },
+      {
         "capability": "fs_read",
         "match": [
           "./**"
@@ -223,7 +258,12 @@
         "sdlc-docs/knowledge/technical-debt/improvement-backlog.md",
         "sdlc-docs/knowledge/discovery/facts.jsonl",
         "sdlc-docs/knowledge/discovery/confidence-and-gaps.md",
-        "sdlc-docs/knowledge/discovery/discovery-report.md"
+        "sdlc-docs/knowledge/discovery/discovery-report.md",
+        "sdlc-docs/knowledge/architecture/decisions/_index.md",
+        "sdlc-docs/knowledge/architecture/decisions/ADR-*.md",
+        "sdlc-docs/state/workflows/feature-*/planning/workflow-plan.md",
+        "sdlc-docs/state/workflows/feature-*/plan.md",
+        "sdlc-docs/state/workflows/feature-*/decisions.md"
       ]
     }
   }

@@ -38,11 +38,18 @@ class AllowedPaths(unittest.TestCase):
         paths = installed("architect-agent")["toolsSettings"]["fs_write"]["allowedPaths"]
         self.assertIn("sdlc-docs/knowledge/discovery/facts.jsonl", paths)
         self.assertIn("sdlc-docs/knowledge/project-overview.md", paths)
-        for p in paths:
+        patterns = ["sdlc-docs/knowledge/architecture/decisions/ADR-*.md", "sdlc-docs/state/workflows/feature-*/planning/workflow-plan.md",
+                    "sdlc-docs/state/workflows/feature-*/plan.md", "sdlc-docs/state/workflows/feature-*/decisions.md"]
+        self.assertEqual([p for p in paths if "*" in p], patterns)  # S4f: the only wildcards, for ADR and feature plan outputs
+        exact = [p for p in paths if p not in patterns]
+        for p in exact:
             self.assertFalse(set("*?[") & set(p), p)
             self.assertTrue(p.startswith("sdlc-docs/knowledge/"), p)
-        for banned in ("verdicts", "approvals.jsonl", "history", "discovery-version.json", "project.yaml", "decisions"):
+        for banned in ("verdicts", "approvals.jsonl", "history", "discovery-version.json", "project.yaml"):
             self.assertFalse([p for p in paths if banned in p], banned)
+        self.assertEqual([p for p in exact if "decisions" in p], ["sdlc-docs/knowledge/architecture/decisions/_index.md"])
+        for never in ("spec.md", "state.json", "state.md", "audit.md", "metrics.md", "review"):  # the BA, reviewer and state script own these
+            self.assertFalse([p for p in paths if never in p], never)
 
     def test_orchestrator_keeps_its_subagent_settings_and_writes_nothing(self):
         doc = installed("orchestrator-agent")
@@ -66,5 +73,15 @@ class WriteFilesCheck(unittest.TestCase):
             self.assertTrue([e for e in errs if "write_files" in e], bad)
 
 
+class WritePatternsCheck(unittest.TestCase):
+    def test_bad_patterns_are_rejected(self):
+        base = aisdlc.load_agents(KIT)["architect-agent"]
+        self.assertEqual([e for e in aisdlc.check_agents({"architect-agent": base}) if "write_patterns" in e], [])
+        for bad in (["sdlc-docs/plan.md"], ["*/plan.md"], ["sdlc-docs/**"], ["sdlc-docs/a/**/b.md"], ["../x/*.md"], ["/abs/*.md"], ["a\\b/*.md"],
+                    ["a//b/*.md"], ["a/?.md"], ["a/[1].md"], "a/*.md", [3]):
+            a = copy.deepcopy(base)
+            a["write_patterns"] = bad
+            errs = aisdlc.check_agents({"architect-agent": a})
+            self.assertTrue([e for e in errs if "write_patterns" in e], bad)
 if __name__ == "__main__":
     unittest.main()
