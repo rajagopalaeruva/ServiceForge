@@ -1,0 +1,236 @@
+{
+  "schema_version": 3,
+  "id": "feature-004",
+  "type": "feature",
+  "number": 4,
+  "slug": "sla-tracking",
+  "workflow": {
+    "id": "feature",
+    "version": "0.4.0"
+  },
+  "status": "in_progress",
+  "created": "2026-12-11T13:50:51Z",
+  "updated": "2026-12-11T17:24:38Z",
+  "current_stage": "push-review",
+  "stages": [
+    {
+      "id": "requirements",
+      "phase": "planning",
+      "status": "done",
+      "attempts": 3,
+      "rework_cycles": 2,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-11T16:08:36Z"
+      },
+      "artifacts": [],
+      "note": "Address RV-4..RV-11: keep slaDeadline/slaBreached (close Q-5); keep FR-9 only if POST /api/jobs binding confirms (Q-6); add clock-change AC (RV-5); record EC-12 as known gap (RV-6); name listing endpoint and check Reservation/ReservationResult (RV-9); fix minors RV-7,8,10",
+      "started": "2026-12-11T13:51:01Z",
+      "completed": "2026-12-11T16:08:36Z"
+    },
+    {
+      "id": "user-stories",
+      "phase": "planning",
+      "status": "skipped",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [],
+      "note": "Spec v3.0: no story changes; AC-14 exception only (as in v2.0 skip)",
+      "completed": null,
+      "started": null
+    },
+    {
+      "id": "workflow-planning",
+      "phase": "planning",
+      "status": "done",
+      "attempts": 3,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-11T16:15:12Z"
+      },
+      "artifacts": [],
+      "note": "Address plan RV-1..RV-7: record standard depth for build/test/review via per-stage table; RV-14/RV-15 owned by plan stage with defaults (AC-16 only frontend/src/app/models/ may change; AC-11 fixed expected-field list baseline); fix minors",
+      "started": "2026-12-11T16:08:59Z",
+      "completed": "2026-12-11T16:15:12Z"
+    },
+    {
+      "id": "adr",
+      "phase": "design",
+      "status": "done",
+      "attempts": 3,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [],
+      "note": "",
+      "started": "2026-12-11T16:17:41Z",
+      "completed": "2026-12-11T16:19:07Z"
+    },
+    {
+      "id": "design-review",
+      "phase": "design",
+      "status": "done",
+      "attempts": 3,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-11T16:24:35Z"
+      },
+      "artifacts": [],
+      "note": "",
+      "started": "2026-12-11T16:22:56Z",
+      "completed": "2026-12-11T16:24:35Z"
+    },
+    {
+      "id": "plan",
+      "phase": "planning",
+      "status": "done",
+      "attempts": 3,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-11T16:41:58Z"
+      },
+      "artifacts": [],
+      "note": "",
+      "started": "2026-12-11T16:24:40Z",
+      "completed": "2026-12-11T16:41:58Z"
+    },
+    {
+      "id": "build",
+      "phase": "development",
+      "status": "done",
+      "attempts": 2,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [],
+      "note": "",
+      "completed": "2026-12-11T17:03:06Z",
+      "started": "2026-12-11T16:44:29Z"
+    },
+    {
+      "id": "test",
+      "phase": "testing",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-11T17:17:55Z"
+      },
+      "artifacts": [],
+      "note": "",
+      "completed": "2026-12-11T17:17:55Z",
+      "started": "2026-12-11T17:08:10Z"
+    },
+    {
+      "id": "review",
+      "phase": "review",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-11T17:23:36Z"
+      },
+      "artifacts": [],
+      "note": "",
+      "completed": "2026-12-11T17:23:36Z",
+      "started": "2026-12-11T17:19:32Z"
+    },
+    {
+      "id": "commit",
+      "phase": "delivery",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-11T17:24:38Z"
+      },
+      "artifacts": [],
+      "note": "",
+      "completed": "2026-12-11T17:24:38Z",
+      "started": "2026-12-11T17:23:41Z"
+    },
+    {
+      "id": "push-review",
+      "phase": "delivery",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "artifacts": [],
+      "note": "",
+      "completed": null,
+      "started": null
+    },
+    {
+      "id": "pull-request",
+      "phase": "delivery",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "pending"
+      },
+      "artifacts": [],
+      "note": "",
+      "completed": null,
+      "started": null
+    }
+  ],
+  "checkpoint": {
+    "stage": "requirements",
+    "step": "auto: after stage-start",
+    "at": "2026-12-11T13:51:01Z",
+    "commit": "faa45f6"
+  },
+  "migrated_from": null,
+  "project_type": "brownfield",
+  "depth": "minimal",
+  "units": [
+    {
+      "name": "sla-fields",
+      "status": "pending"
+    }
+  ],
+  "spec_changes": [
+    {
+      "version": "2",
+      "reason": "Owner chose the narrow AC-16 default at plan approval (plan RV-1, RV-14); the spec should state the rule the plan checks: only frontend/src/app/models/ may change under frontend/. BA also closes spec RV-13..15 in v2.",
+      "by": "Rajagopal Aeruva",
+      "at": "2026-12-11T14:53:03Z",
+      "from_stage": "build",
+      "cycle": 1
+    },
+    {
+      "version": "3",
+      "reason": "AC-14 conflicts with FR-1/FR-5/AC-8: three existing tests pin the six job fields; AC-14 to allow one narrow edit adding slaDeadline and slaBreached to the expected field set in those assertions (F1-6)",
+      "by": "Rajagopal Aeruva",
+      "at": "2026-12-11T16:02:59Z",
+      "from_stage": "build",
+      "cycle": 2
+    }
+  ],
+  "delivery": {
+    "commit": "6f9929f2ea6fd69e34a92e8d0e9f356f3f72dae8",
+    "branch": "demo/sla-tracking"
+  }
+}
