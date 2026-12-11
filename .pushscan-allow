@@ -5,3 +5,7 @@
 ai-sdlc/tools/memory_pipeline/test/*
 ai-sdlc/docs/evidence/memory/memory-audit-report.md
 ai-sdlc/docs/evidence/memory/memory-audit-resolution.md
+
+# Reviewed 2026-12-11 (Rajagopal Aeruva): example Windows temp path in prose (GD-6 row), no credential.
+ai-sdlc/docs/evidence/wave9-rehearsal-1-framework-problems.md
+
