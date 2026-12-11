@@ -10,16 +10,18 @@ from pathlib import Path
 from .miniyaml import YamlError, loads
 
 SCHEMA_VERSION = 2   # KADR-003: version 2 adds the optional `delivery` record; version 1 states stay valid
-SCHEMA_VERSIONS = (1, 2)
+SCHEMA_VERSIONS = (1, 2, 3)  # KADR-007: version 3 adds `spec_changes`; written only by `state spec-change`
 DELIVERY_STAGES = ("commit", "push-review", "pull-request")
 DELIVERY_KEYS = ("commit", "branch", "base", "pr")
 PR_STATUS = ("not_configured", "prepared", "opened")
+SPEC_CHANGE_KEYS = ("version", "reason", "by", "at", "from_stage", "cycle")  # KADR-007
+DEFAULT_MAX_REWORK = 2  # KADR-007: used when config/policies.yaml has no max_rework
 HEX_COMMIT = re.compile(r"^[0-9a-f]{7,40}$")
 TYPES = ("feature", "bug", "migration", "discovery", "tech-debt")
 STATE_TYPES = ("feature", "bug", "discovery")  # types that get a state.json now (ADR-015 D-1; discovery added by KADR-002)
 TOP_REQUIRED = ("schema_version", "id", "type", "number", "slug", "workflow", "status", "created",
                 "updated", "current_stage", "stages", "checkpoint")
-TOP_OPTIONAL = ("title", "migrated_from", "project_type", "depth", "units", "delivery")
+TOP_OPTIONAL = ("title", "migrated_from", "project_type", "depth", "units", "delivery", "spec_changes")
 PROJECT_TYPES = ("greenfield", "brownfield")  # KADR-001
 DEPTHS = ("minimal", "standard", "comprehensive")
 UNIT_STATUS = ("pending", "in_progress", "done")
@@ -105,7 +107,7 @@ def _delivery_findings(s, errs):
     """KADR-003: the `delivery` record (schema version 2 only) and the stage rules that need it."""
     dv = s.get("delivery")
     if dv is not None:
-        if s.get("schema_version") != 2:
+        if not _int(s.get("schema_version")) or s["schema_version"] < 2:
             errs.append("delivery needs schema_version 2")
         if _keys(dv, (), DELIVERY_KEYS, "delivery", errs):
             if "commit" in dv and not (isinstance(dv["commit"], str) and HEX_COMMIT.match(dv["commit"])):
@@ -137,6 +139,31 @@ def _delivery_findings(s, errs):
             errs.append(f"stage pull-request: {status} needs delivery.base")
 
 
+def _spec_change_findings(s, errs):
+    """KADR-007: the `spec_changes` list (schema version 3 only)."""
+    sc = s.get("spec_changes")
+    if sc is None:
+        return
+    if not _int(s.get("schema_version")) or s["schema_version"] < 3:
+        errs.append("spec_changes needs schema_version 3")
+    if not isinstance(sc, list) or not sc:
+        errs.append("spec_changes must be a non-empty list")
+        return
+    ids = [x.get("id") for x in s.get("stages") or [] if isinstance(x, dict)]
+    for i, e in enumerate(sc):
+        w = f"spec_changes[{i}]"
+        if not _keys(e, SPEC_CHANGE_KEYS, (), w, errs):
+            continue
+        for k in ("version", "reason", "by"):
+            if not (isinstance(e.get(k), str) and e[k].strip()):
+                errs.append(f"{w}.{k} must be a non-empty string")
+        _ts(e.get("at"), f"{w}.at", errs, False)
+        if e.get("from_stage") not in ids:
+            errs.append(f"{w}.from_stage is not a stage of this workflow")
+        if not _int(e.get("cycle")) or e["cycle"] < 1:
+            errs.append(f"{w}.cycle must be an integer >= 1")
+
+
 def validate(s, defn, folder=None):
     """Return a list of findings (empty means valid). defn is the stage list of the recorded version."""
     errs = []
@@ -145,6 +172,7 @@ def validate(s, defn, folder=None):
     if s.get("schema_version") not in SCHEMA_VERSIONS or isinstance(s.get("schema_version"), bool):
         errs.append(f"schema_version must be one of {list(SCHEMA_VERSIONS)}")
     _delivery_findings(s, errs)
+    _spec_change_findings(s, errs)
     t, n = s.get("type"), s.get("number")
     if t not in TYPES:
         errs.append(f"type must be one of {list(TYPES)}")
@@ -542,7 +570,7 @@ def _refresh(s, at):
 
 def _apply_delivery(s, delivery):
     """KADR-003: merge the given delivery fields into the record. The caller validates the result."""
-    if s.get("schema_version") != 2:
+    if not _int(s.get("schema_version")) or s["schema_version"] < 2:
         raise StateError("delivery needs schema_version 2 (run migrate-workflow first)")
     if not any(x["id"] in DELIVERY_STAGES for x in s["stages"]):
         raise StateError(f"workflow {s['workflow']['id']} {s['workflow']['version']} has no delivery stages")
@@ -570,8 +598,44 @@ def _apply_delivery(s, delivery):
     s["delivery"] = d
 
 
-def apply(s, defn, cmd, at=None, stage=None, by=None, note=None, step=None, commit=None, to=None, delivery=None):
-    """Apply one writer command to a copy of the state. The result is not yet validated."""
+def _rework(s, adef, to, cap=None, override=False, by=None, note=None):
+    """Return the target stage to `in_progress` and reset every later stage (KADR-007: cap check with a human override)."""
+    if not to:
+        raise StateError("rework needs --to <stage>")
+    target = _stage(s, to)
+    _expect(target, "done")
+    cycles = target["rework_cycles"]
+    over = None
+    if cap is not None and cycles >= cap:
+        if not override:
+            raise StateError(f"rework cap reached for stage {to}: rework_cycles {cycles}, cap {cap}. Stop, write the root "
+                             f"cause and the options, ask the human. The human may allow one more cycle with "
+                             f"--override --by <human> --note <reason>")
+        if not by or not note:
+            raise StateError("--override needs both --by (the human) and --note (the reason)")
+        over = f"cap override by {by}: {note}"
+    elif override and not (by and note):
+        raise StateError("--override needs both --by (the human) and --note (the reason)")
+    later = False
+    for st in s["stages"]:
+        if st["id"] == to:
+            later = True
+            st.update(status="in_progress", attempts=st["attempts"] + 1, rework_cycles=cycles + 1,
+                      completed=None, approval={"state": "pending" if adef[to] else "not_required"})
+            if over:
+                st["note"] = f"{st['note']}; {over}" if st.get("note") else over
+        elif later:
+            st.update(status="pending", completed=None, started=None,
+                      approval={"state": "pending" if adef[st["id"]] else "not_required"})
+    s["status"] = "in_progress"
+    return target["rework_cycles"]
+
+
+def apply(s, defn, cmd, at=None, stage=None, by=None, note=None, step=None, commit=None, to=None, delivery=None,
+          cap=None, override=False, spec=None):
+    """Apply one writer command to a copy of the state. The result is not yet validated.
+    cap: the rework cap (None means no check). override: a human allowed one more cycle (needs by and note).
+    spec: {"version", "reason", "requested_by"} for spec-change (KADR-007)."""
     s = copy.deepcopy(s)
     at = at or now()
     sid = stage or s["current_stage"]
@@ -634,20 +698,23 @@ def apply(s, defn, cmd, at=None, stage=None, by=None, note=None, step=None, comm
         st["status"] = "in_progress" if st.get("started") else "pending"
         s["status"] = "in_progress"
     elif cmd == "rework":
-        if not to:
-            raise StateError("rework needs --to <stage>")
-        target = _stage(s, to)
-        _expect(target, "done")
-        later = False
-        for st in s["stages"]:
-            if st["id"] == to:
-                later = True
-                st.update(status="in_progress", attempts=st["attempts"] + 1, rework_cycles=st["rework_cycles"] + 1,
-                          completed=None, approval={"state": "pending" if adef[to] else "not_required"})
-            elif later:
-                st.update(status="pending", completed=None, started=None,
-                          approval={"state": "pending" if adef[st["id"]] else "not_required"})
-        s["status"] = "in_progress"
+        _rework(s, adef, to, cap, override, by, note)
+    elif cmd == "spec-change":
+        spec = spec or {}
+        if s.get("type") != "feature" or not any(d["id"] == "requirements" for d in defn):
+            raise StateError("spec-change is for the feature workflow (it targets the stage requirements); "
+                             "use rework --to <stage> on other workflows")
+        if s["status"] in ("done", "abandoned", "deferred"):
+            raise StateError(f"workflow is {s['status']}")
+        for k, flag in (("version", "--version"), ("reason", "--reason"), ("requested_by", "--requested-by")):
+            if not str(spec.get(k) or "").strip():
+                raise StateError(f"spec-change needs {flag}")
+        from_stage = s["current_stage"]
+        cycle = _rework(s, adef, "requirements", cap, override, by, note)
+        s["spec_changes"] = list(s.get("spec_changes") or []) + [
+            {"version": spec["version"].strip(), "reason": spec["reason"].strip(), "by": spec["requested_by"].strip(),
+             "at": at, "from_stage": from_stage, "cycle": cycle}]
+        s["schema_version"] = max(s["schema_version"], 3)
     elif cmd == "defer":
         if s["status"] in ("done", "abandoned"):
             raise StateError(f"workflow is {s['status']}")
@@ -703,7 +770,7 @@ def migrate_workflow(s, kit, at=None):
     return s, defn
 
 
-def resume_text(s):
+def resume_text(s, cap=None):
     st = next((x for x in s["stages"] if x["id"] == s["current_stage"]), None)
     cp = s.get("checkpoint")
     lines = [f"{s['id']} ({s['status']}), workflow {s['workflow']['id']} {s['workflow']['version']}"]
@@ -712,6 +779,8 @@ def resume_text(s):
                "awaiting_approval": "wait for approve or reject", "failed": "fix, then stage-start",
                "blocked": "resolve, then unblock"}[st["status"]]
         lines.append(f"stage {st['id']} is {st['status']}; next: {nxt}")
+        if cap is not None:
+            lines.append(f"rework: cycle {st['rework_cycles']} of cap {cap} for stage {st['id']}")
     if s["status"] in ("deferred", "abandoned"):
         lines.append(f"workflow is {s['status']}")
     lines.append("checkpoint: " + (f"{cp['stage']} / {cp['step']} at {cp['at']} (commit {cp['commit']})" if cp else "none"))
@@ -771,7 +840,8 @@ def schema_doc():
                               "project_type": {"enum": list(PROJECT_TYPES)}, "depth": {"enum": list(DEPTHS)},
                               "units": {"type": "array", "items": obj(("name", "status"), ())},
                               "schema_version": {"enum": list(SCHEMA_VERSIONS)},
-                              "delivery": obj((), DELIVERY_KEYS)})
+                              "delivery": obj((), DELIVERY_KEYS),
+                              "spec_changes": {"type": "array", "items": obj(SPEC_CHANGE_KEYS, ())}})
     top["properties"]["delivery"]["properties"]["pr"] = obj(("status",), ("url",))
     top["properties"]["delivery"]["properties"]["pr"]["properties"]["status"] = {"enum": list(PR_STATUS)}
     return json.dumps(top, indent=2) + "\n"

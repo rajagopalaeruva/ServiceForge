@@ -296,6 +296,226 @@ class Commands(unittest.TestCase):
         self.assertEqual(S.validate(s2, defn), [])
 
 
+class ReworkCap(unittest.TestCase):
+    """KADR-007: the rework cap, the override and the spec-change record."""
+    SPEC = {"version": "1.1", "reason": "Q-D answered", "requested_by": "Owner"}
+
+    def setUp(self):
+        self.s, self.defn = fresh()
+        self.done = run_all(self.s, self.defn)
+
+    def stage(self, s, sid):
+        return next(x for x in s["stages"] if x["id"] == sid)
+
+    def back(self, s, to, finish="stage-done", **kw):
+        """rework to `to`, then walk the target stage to done again."""
+        s = S.apply(s, self.defn, "rework", at=T1, to=to, **kw)
+        s = S.apply(s, self.defn, "stage-done", at=T1)
+        if self.stage(s, to)["status"] == "awaiting_approval":
+            s = S.apply(s, self.defn, "approve", at=T1, by="Owner")
+        return s
+
+    def test_third_rework_of_one_stage_is_refused_and_state_is_unchanged(self):
+        s = self.done
+        for _ in range(2):
+            s = self.back(s, "build", cap=2)
+            s = run_all(s, self.defn)
+        self.assertEqual(self.stage(s, "build")["rework_cycles"], 2)
+        with self.assertRaises(S.StateError) as cm:
+            S.apply(s, self.defn, "rework", at=T1, to="build", cap=2)
+        self.assertIn("cap 2", str(cm.exception))
+        self.assertEqual(self.stage(s, "build")["rework_cycles"], 2)
+
+    def test_two_returns_to_build_share_one_count_and_other_stages_count_apart(self):
+        s = self.back(self.done, "build", cap=2)  # the loop from test
+        s = run_all(s, self.defn)
+        s = self.back(s, "build", cap=2)  # the loop from review
+        s = run_all(s, self.defn)
+        with self.assertRaises(S.StateError):
+            S.apply(s, self.defn, "rework", at=T1, to="build", cap=2)
+        s = S.apply(s, self.defn, "rework", at=T1, to="plan", cap=2)  # another target stage has its own count
+        self.assertEqual(self.stage(s, "plan")["rework_cycles"], 1)
+
+    def test_no_cap_means_no_check(self):
+        s = self.done
+        for _ in range(3):
+            s = run_all(self.back(s, "build"), self.defn)
+        self.assertEqual(self.stage(s, "build")["rework_cycles"], 3)
+
+    def test_override_needs_by_and_note_and_writes_the_note(self):
+        s = self.done
+        for _ in range(2):
+            s = run_all(self.back(s, "build", cap=2), self.defn)
+        for kw in ({"override": True}, {"override": True, "by": "Owner"}, {"override": True, "note": "n"}):
+            with self.assertRaises(S.StateError):
+                S.apply(s, self.defn, "rework", at=T1, to="build", cap=2, **kw)
+        s = S.apply(s, self.defn, "rework", at=T1, to="build", cap=2, override=True, by="Owner", note="security fix")
+        b = self.stage(s, "build")
+        self.assertEqual((b["rework_cycles"], b["note"]), (3, "cap override by Owner: security fix"))
+        self.assertEqual(S.validate(s, self.defn), [])
+
+    def test_override_without_need_still_needs_by_and_note(self):
+        with self.assertRaises(S.StateError):
+            S.apply(self.done, self.defn, "rework", at=T1, to="build", cap=2, override=True)
+
+    def test_rework_of_a_done_workflow_is_still_allowed(self):
+        self.assertEqual(self.done["status"], "done")
+        s = S.apply(self.done, self.defn, "rework", at=T1, to="build", cap=2)
+        self.assertEqual(s["status"], "in_progress")
+
+    def req_done(self, s):
+        s = S.apply(S.apply(s, self.defn, "stage-start", at=T1), self.defn, "stage-done", at=T1)
+        return S.apply(s, self.defn, "approve", at=T1, by="Owner")
+
+    def req_redo(self, s):
+        """requirements is back in progress after a spec change: finish and approve it."""
+        return S.apply(S.apply(s, self.defn, "stage-done", at=T1), self.defn, "approve", at=T1, by="Owner")
+
+    def mid(self):
+        """requirements done, the workflow is at the next stage."""
+        return self.req_done(self.s)
+
+    def test_spec_change_writes_the_record_and_bumps_the_version(self):
+        s = S.apply(self.mid(), self.defn, "stage-start", at=T1)
+        s = S.apply(s, self.defn, "stage-done", at=T1)  # now in a later stage
+        cur = s["current_stage"]
+        self.assertEqual(self.s["schema_version"], 2)
+        s = S.apply(s, self.defn, "spec-change", at=T1, cap=2, spec=self.SPEC)
+        self.assertEqual(s["schema_version"], 3)
+        self.assertEqual(s["spec_changes"], [{"version": "1.1", "reason": "Q-D answered", "by": "Owner", "at": T1,
+                                              "from_stage": cur, "cycle": 1}])
+        r = self.stage(s, "requirements")
+        self.assertEqual((r["status"], r["rework_cycles"]), ("in_progress", 1))
+        self.assertEqual(self.stage(s, self.defn[1]["id"])["status"], "pending")
+        self.assertEqual(s["current_stage"], "requirements")
+        self.assertEqual(S.validate(s, self.defn), [])
+
+    def test_spec_change_counts_against_the_cap_and_appends(self):
+        s = self.mid()
+        for v in ("1.1", "1.2"):
+            s = S.apply(s, self.defn, "spec-change", at=T1, cap=2, spec={**self.SPEC, "version": v})
+            s = self.req_redo(s)
+        self.assertEqual([e["version"] for e in s["spec_changes"]], ["1.1", "1.2"])
+        self.assertEqual(s["spec_changes"][1]["cycle"], 2)
+        with self.assertRaises(S.StateError):
+            S.apply(s, self.defn, "spec-change", at=T1, cap=2, spec=self.SPEC)
+        s = S.apply(s, self.defn, "spec-change", at=T1, cap=2, spec=self.SPEC, override=True, by="Owner", note="late")
+        self.assertEqual(len(s["spec_changes"]), 3)
+
+    def test_spec_change_refusals(self):
+        with self.assertRaises(S.StateError):  # requirements is not done
+            S.apply(self.s, self.defn, "spec-change", at=T1, spec=self.SPEC)
+        s = S.apply(S.apply(S.apply(self.s, self.defn, "stage-start", at=T1), self.defn, "stage-done", at=T1),
+                    self.defn, "approve", at=T1, by="Owner")
+        for k in ("version", "reason", "requested_by"):
+            with self.assertRaises(S.StateError):
+                S.apply(s, self.defn, "spec-change", at=T1, spec={**self.SPEC, k: " "})
+        with self.assertRaises(S.StateError):
+            S.apply(s, self.defn, "spec-change", at=T1)
+        for status in ("deferred", "abandoned"):
+            with self.assertRaises(S.StateError):
+                S.apply({**s, "status": status}, self.defn, "spec-change", at=T1, spec=self.SPEC)
+        with self.assertRaises(S.StateError):  # a done workflow
+            S.apply(self.done, self.defn, "spec-change", at=T1, spec=self.SPEC)
+
+    def test_spec_change_is_feature_only(self):
+        b, bdefn = fresh("bug", 1)
+        with self.assertRaises(S.StateError) as cm:
+            S.apply(b, bdefn, "spec-change", at=T1, spec=self.SPEC)
+        self.assertIn("feature", str(cm.exception))
+
+    def test_validator_spec_changes(self):
+        s = S.apply(self.mid(), self.defn, "spec-change", at=T1, spec=self.SPEC)
+        self.assertEqual(S.validate(s, self.defn), [])
+        old = {**s, "schema_version": 2}
+        self.assertTrue(any("spec_changes needs schema_version 3" in e for e in S.validate(old, self.defn)))
+        for bad in ([], [{"version": "1"}], [{**s["spec_changes"][0], "cycle": 0}],
+                    [{**s["spec_changes"][0], "from_stage": "nope"}], [{**s["spec_changes"][0], "by": ""}]):
+            self.assertTrue(S.validate({**s, "spec_changes": bad}, self.defn), bad)
+
+    def test_version_3_accepts_delivery_and_4_is_invalid(self):
+        s = S.apply(self.mid(), self.defn, "spec-change", at=T1, spec=self.SPEC)
+        s = run_all(self.req_redo(s), self.defn)
+        self.assertEqual(S.validate(s, self.defn), [])
+        self.assertTrue(S.validate({**s, "schema_version": 4}, self.defn))
+        self.assertEqual(s["delivery"]["commit"], "abc1234")  # a version 3 state keeps its delivery record
+
+    def test_schema_doc_lists_spec_changes(self):
+        doc = json.loads(S.schema_doc())
+        self.assertIn("spec_changes", doc["properties"])
+        self.assertEqual(doc["properties"]["schema_version"]["enum"], [1, 2, 3])
+
+    def test_resume_text_shows_the_cap(self):
+        self.assertIn("rework: cycle 0 of cap 2", S.resume_text(self.s, 2))
+        self.assertNotIn("rework:", S.resume_text(self.s))
+
+
+class ReworkCapCli(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
+
+    def state(self, *a):
+        return cli("state", *a, "--root", str(self.root), "--at", T1)
+
+    def kit_with(self, text):
+        kit = self.root / "kit"
+        (kit / "config").mkdir(parents=True)
+        if text is not None:
+            (kit / "config" / "policies.yaml").write_text(text, encoding="utf-8")
+        return kit
+
+    def test_rework_cap_lookup(self):
+        head = "version: 1\nchecker_independence: true\ndefaults:\n  max_retries: 2\n  max_iterations: 3\n"
+        tail = "  on_limit: escalate\n"
+        k = self.kit_with(head + "  max_rework: 4\n" + tail + "stages:\n  - workflow: feature\n    stage: build\n    max_rework: 1\n")
+        self.assertEqual(aisdlc._rework_cap(k, "feature", "build"), 1)  # a stage entry wins
+        self.assertEqual(aisdlc._rework_cap(k, "feature", "plan"), 4)  # then the default
+        self.assertEqual(aisdlc._rework_cap(k, "bug", "build"), 4)
+        k2 = self.root / "kit2"
+        (k2 / "config").mkdir(parents=True)
+        self.assertEqual(aisdlc._rework_cap(k2, "feature", "build"), 2)  # no file
+        (k2 / "config" / "policies.yaml").write_text(head + tail, encoding="utf-8")
+        self.assertEqual(aisdlc._rework_cap(k2, "feature", "build"), 2)  # no key
+
+    def test_check_policy_needs_a_valid_max_rework(self):
+        pol = {"version": 1, "checker_independence": True,
+               "defaults": {"max_retries": 2, "max_iterations": 3, "max_rework": 2, "on_limit": "escalate"}}
+        self.assertEqual(aisdlc.check_policy(pol, {}), [])
+        gone = {**pol, "defaults": {k: v for k, v in pol["defaults"].items() if k != "max_rework"}}
+        self.assertTrue(any("max_rework missing" in e for e in aisdlc.check_policy(gone, {})))
+        for bad in (-1, True, "2"):
+            neg = {**pol, "defaults": {**pol["defaults"], "max_rework": bad}}
+            self.assertTrue(any("max_rework must be an integer" in e for e in aisdlc.check_policy(neg, {})), bad)
+
+    def test_cli_spec_change_rework_cap_and_override(self):
+        self.state("init", "feature", "99", "--slug", "demo")
+        for c in (("stage-start",), ("stage-done",), ("approve", "--by", "O")):
+            self.assertEqual(self.state(c[0], "feature-099", *c[1:])[0], 0)
+        self.assertEqual(self.state("spec-change", "feature-099", "--version", "1.1")[0], 1)  # needs the other flags
+        code, out = self.state("spec-change", "feature-099", "--version", "1.1", "--reason", "Q-D", "--requested-by", "O")
+        self.assertEqual(code, 0, out)
+        self.assertIn("cycle 1 of 2 for stage requirements", out)
+        data = json.loads((self.root / "sdlc-docs/state/workflows/feature-099/state.json").read_text())
+        self.assertEqual((data["schema_version"], len(data["spec_changes"])), (3, 1))
+        self.assertEqual(self.state("check", "feature-099")[0], 0)
+        for c in (("stage-start",), ("stage-done",), ("approve", "--by", "O")):
+            self.state(c[0], "feature-099", *c[1:])
+        self.assertEqual(self.state("rework", "feature-099", "--to", "requirements")[0], 0)
+        for c in (("stage-start",), ("stage-done",), ("approve", "--by", "O")):
+            self.state(c[0], "feature-099", *c[1:])
+        before = (self.root / "sdlc-docs/state/workflows/feature-099/state.json").read_text()
+        code, out = self.state("rework", "feature-099", "--to", "requirements")
+        self.assertEqual(code, 1)
+        self.assertIn("cap 2", out)
+        self.assertEqual(before, (self.root / "sdlc-docs/state/workflows/feature-099/state.json").read_text())
+        self.assertEqual(self.state("rework", "feature-099", "--to", "requirements", "--override", "--by", "O")[0], 1)
+        code, out = self.state("rework", "feature-099", "--to", "requirements", "--override", "--by", "O", "--note", "fix")
+        self.assertEqual(code, 0, out)
+        self.assertIn("cycle 3 of 2", out)
+        self.assertIn("cap 2", self.state("resume", "feature-099")[1])
+
+
 class Delivery(unittest.TestCase):
     """KADR-003: delivery stages and the `delivery` record (schema version 2)."""
 
@@ -486,7 +706,7 @@ class Delivery(unittest.TestCase):
         self.assertEqual(cli("state", "check", "feature-001", "--root", str(self.root))[0], 0)
 
     def test_schema_version_must_be_1_or_2_and_not_a_bool(self):
-        for v in (0, 3, True, "2"):
+        for v in (0, 4, True, "2"):  # KADR-007: 3 is valid now
             s = copy.deepcopy(self.s)
             s["schema_version"] = v
             self.bad(s, "schema_version must be one of")

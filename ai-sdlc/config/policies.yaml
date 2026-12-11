@@ -3,7 +3,8 @@ version: 1
 checker_independence: true
 defaults:
   max_retries: 2
-  max_iterations: 3
+  max_iterations: 3     # not enforced by any command
+  max_rework: 2         # KADR-007: rework cycles per target stage; `state rework` and `state spec-change` refuse at the cap
   on_limit: escalate
 stages:
   - workflow: feature

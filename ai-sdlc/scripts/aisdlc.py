@@ -426,6 +426,22 @@ def _git_head(root):
         return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
     except (OSError, subprocess.SubprocessError):
         return None
+def _rework_cap(kit, workflow, stage):
+    """KADR-007: the rework cap for a target stage. A stages: entry for (workflow, stage) wins, then defaults.max_rework,
+    then 2 when the file or the key is missing or not an integer >= 0 (`policy --validate` reports that)."""
+    try:
+        pol = read_yaml(kit / "config" / "policies.yaml") or {}  # read_yaml exits on a missing or unreadable file
+    except (SystemExit, OSError, ValueError):
+        pol = {}
+    def ok(v):
+        return isinstance(v, int) and not isinstance(v, bool) and v >= 0
+    for o in pol.get("stages") or []:
+        if isinstance(o, dict) and o.get("workflow") == workflow and o.get("stage") == stage and ok(o.get("max_rework")):
+            return o["max_rework"]
+    v = (pol.get("defaults") or {}).get("max_rework") if isinstance(pol, dict) else None
+    return v if ok(v) else st.DEFAULT_MAX_REWORK
+
+
 def cmd_state(args, kit):
     root = Path(args.root)
     wdir = root / "sdlc-docs" / "state" / "workflows"
@@ -499,7 +515,7 @@ def cmd_state(args, kit):
             print(f"audit entry appended ({wid})")
             return 0
         if c == "resume":
-            print(st.resume_text(s))
+            print(st.resume_text(s, _rework_cap(kit, s["workflow"]["id"], s["current_stage"]) if s.get("current_stage") else None))
             return 0
         if c == "render":
             (folder / "state.md").write_text(st.render_md(s), encoding="utf-8", newline="\n")
@@ -514,15 +530,25 @@ def cmd_state(args, kit):
                 s = json.loads(Path(args.file).read_text(encoding="utf-8"))
             else:
                 s = st.apply(s, defn, c, at=args.at, stage=args.stage, by=args.by, note=args.note, step=args.step,
-                             commit=args.commit or (None if c == "delivery" else _git_head(root)), to=args.to,
+                             commit=args.commit or (None if c == "delivery" else _git_head(root)),
+                             to=args.to,
                              delivery={"commit": args.commit, "branch": args.branch, "base": args.base,
-                                       "pr_status": args.pr_status, "pr_url": args.pr_url})
+                                       "pr_status": args.pr_status, "pr_url": args.pr_url},
+                             cap=(_rework_cap(kit, s["workflow"]["id"], args.to if c == "rework" else "requirements")
+                                  if c in ("rework", "spec-change") else None),
+                             override=args.override,
+                             spec={"version": args.version, "reason": args.reason, "requested_by": args.requested_by})
+
             if args.dry_run:
                 bad = st.validate(s, defn, folder.name)
                 if bad:
                     raise st.StateError("dry run: the result would be invalid: " + "; ".join(bad[:3]))
             else:
                 st.write(folder, s, defn)
+        if c in ("rework", "spec-change"):
+            tgt = args.to if c == "rework" else "requirements"
+            n = next(x["rework_cycles"] for x in s["stages"] if x["id"] == tgt)
+            print(f"cycle {n} of {_rework_cap(kit, s['workflow']['id'], tgt)} for stage {tgt}")
         print(f"{c} {'dry run ok, nothing written' if args.dry_run else 'ok'} ({wid}: {s['status']}, current stage {s['current_stage']})")
         return 0
     except (st.StateError, IndexError, ValueError, OSError, KeyError, TypeError) as e:
@@ -590,12 +616,12 @@ def check_policy(pol, wfs):
         errs.append("policies: checker_independence must be true or false")
     d = pol.get("defaults") or {}
     def limits(where, o):
-        for k in ("max_retries", "max_iterations"):
+        for k in ("max_retries", "max_iterations", "max_rework"):
             if k in o and (not isinstance(o[k], int) or isinstance(o[k], bool) or o[k] < 0):
                 errs.append(f"{where}: {k} must be an integer >= 0")
         if "on_limit" in o and o["on_limit"] not in ("escalate", "stop"):
             errs.append(f"{where}: on_limit must be escalate or stop")
-    for k in ("max_retries", "max_iterations", "on_limit"):
+    for k in ("max_retries", "max_iterations", "max_rework", "on_limit"):
         if k not in d:
             errs.append(f"policies defaults: {k} missing")
     limits("policies defaults", d)
@@ -657,13 +683,16 @@ def main(argv=None):
     z = sub.add_parser("state")
     z.add_argument("command", choices=["init", "stage-start", "stage-done", "approve", "reject", "skip", "fail",
                                        "block", "unblock", "rework", "defer", "undefer", "abandon", "checkpoint",
-                                       "migrate-workflow", "import", "check", "render", "resume", "schema", "set-plan", "audit", "delivery"])
+                                       "migrate-workflow", "import", "check", "render", "resume", "schema", "set-plan", "audit", "delivery", "spec-change"])
     z.add_argument("items", nargs="*")
     z.add_argument("--root", default=".")
     for o in ("slug", "title", "stage", "by", "note", "step", "commit", "to", "at", "file"):
         z.add_argument(f"--{o}")
     for o in ("branch", "base", "pr-status", "pr-url"):  # delivery (KADR-003)
         z.add_argument(f"--{o}")
+    for o in ("version", "reason", "requested-by"):  # spec-change (KADR-007)
+        z.add_argument(f"--{o}")
+    z.add_argument("--override", action="store_true")  # rework and spec-change at the cap (KADR-007)
     for o in ("project-type", "depth", "units", "user-input", "user-input-file", "response", "context"):  # set-plan and audit (KADR-001)
         z.add_argument(f"--{o}")
     z.add_argument("--dry-run", action="store_true")

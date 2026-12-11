@@ -19,7 +19,8 @@
     "schema_version": {
       "enum": [
         1,
-        2
+        2,
+        3
       ]
     },
     "id": {},
@@ -225,6 +226,29 @@
             },
             "url": {}
           }
+        }
+      }
+    },
+    "spec_changes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "version",
+          "reason",
+          "by",
+          "at",
+          "from_stage",
+          "cycle"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "version": {},
+          "reason": {},
+          "by": {},
+          "at": {},
+          "from_stage": {},
+          "cycle": {}
         }
       }
     }
