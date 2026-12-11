@@ -1,0 +1,101 @@
+﻿# Workflow: bug. Six stages in the order of the bug template statuses (ADR-015 D-4).
+# 0.2.0 (ADR-015): phase on every stage; outputs declare kind (file, section, adr, product).
+# 0.3.0 (KADR-003): delivery stages commit, push-review, pull-request after verify.
+id: bug
+version: 0.3.0
+status: active
+description: "Defect intake, reproduction, fix proposal, fix and verification."
+stages:
+  - id: triage
+    phase: investigation
+    maker: bug-agent
+    checker: reviewer-agent
+    gate: "Bug reported"
+    approval: true
+    outputs:
+      - id: bug-record
+        kind: file
+        file: bug.md
+  - id: reproduce
+    phase: investigation
+    maker: tester-agent
+    checker: null
+    gate: "triage approved"
+    approval: false
+    outputs:
+      - id: reproduction
+        kind: section
+        in: bug.md
+  - id: fix-proposal
+    phase: investigation
+    maker: bug-agent
+    checker: reviewer-agent
+    gate: "bug reproduced"
+    approval: true
+    outputs:
+      - id: fix-proposal
+        kind: section
+        in: bug.md
+  - id: regression-test
+    phase: development
+    maker: tester-agent
+    checker: null
+    gate: "fix proposal approved"
+    approval: false
+    outputs:
+      - id: failing-regression-test
+        kind: product
+  - id: implement
+    phase: development
+    maker: developer-agent
+    checker: reviewer-agent
+    gate: "gate --role Developer"
+    approval: false
+    outputs:
+      - id: code
+        kind: product
+  - id: verify
+    phase: validation
+    maker: tester-agent
+    checker: null
+    gate: "fix built"
+    approval: true
+    outputs:
+      - id: test-evidence
+        kind: section
+        in: bug.md
+  - id: commit
+    phase: delivery
+    maker: developer-agent
+    checker: null
+    gate: "verify stage done"
+    approval: true
+    guides:
+      - delivery/commit.md
+    outputs:
+      - id: delivery-commit
+        kind: product
+  - id: push-review
+    phase: delivery
+    maker: git-push-review-agent
+    checker: null
+    gate: "commit stage done"
+    approval: false
+    guides:
+      - delivery/push-review.md
+    outputs:
+      - id: push-review-report
+        kind: section
+        in: audit.md
+  - id: pull-request
+    phase: delivery
+    maker: developer-agent
+    checker: null
+    gate: "push-review stage done"
+    approval: true
+    guides:
+      - delivery/pull-request.md
+    outputs:
+      - id: pull-request-text
+        kind: section
+        in: bug.md

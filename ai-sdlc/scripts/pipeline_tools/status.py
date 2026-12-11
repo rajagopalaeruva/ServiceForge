@@ -53,8 +53,14 @@ def _state_slug(spec: Path) -> str | None:
 
 
 def build_status(feature: int, root: Path | None = None) -> tuple[dict[str, Any], int]:
-    """Return (result, exit_code). Exit 2 means bad input or an unrecognised status."""
+    """Return (result, exit_code). Exit 2 means bad input or an unrecognised status. The result names the root it used (WF-5)."""
     root = root or repo_root()
+    r, code = _build_status(feature, root)
+    r["root"] = str(root)
+    return r, code
+
+
+def _build_status(feature: int, root: Path) -> tuple[dict[str, Any], int]:
     specs = resolver.spec_files(root, feature)
     if not specs:
         return ({
@@ -137,10 +143,11 @@ def build_status(feature: int, root: Path | None = None) -> tuple[dict[str, Any]
 
 
 def format_text(r: dict[str, Any]) -> str:
+    root_line = f"\nRepo root     : {r['root']}" if r.get("root") else ""
     if r.get("error") and r["slug"] is None:
-        return f"{r['error']} Phase 1 (Requirements) has not started.\nNext action   : {r['next_action']}"
+        return f"{r['error']} Phase 1 (Requirements) has not started.\nNext action   : {r['next_action']}{root_line}"
     if r.get("error"):
-        return f"{r['error']} Stop and report."
+        return f"{r['error']} Stop and report.{root_line}"
     out = [
         f"Feature {r['feature']} : {r['slug']}",
         f"Spec status   : {r['spec_status']}",
@@ -160,4 +167,5 @@ def format_text(r: dict[str, Any]) -> str:
         if t["in_progress"]:
             out.append(f"In progress   : {', '.join(t['in_progress'])}")
         out.append(f"Ready to start: {', '.join(t['ready']) if t['ready'] else 'none'}")
+    out.append(f"Repo root     : {r['root']}" if r.get("root") else "Repo root     : unknown")
     return "\n".join(out)

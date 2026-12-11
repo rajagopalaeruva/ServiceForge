@@ -148,6 +148,7 @@ class RealRecordsTests(Repo):
         out["trace"] = tr
         st, code = status.build_status(n, root)
         st.pop("slug")
+        st.pop("root")  # WF-5: the root differs per temp folder
         out["status"] = [st, code]
         return out
     def test_features_1_and_2_match_across_layouts(self):

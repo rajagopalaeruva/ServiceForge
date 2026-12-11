@@ -8,6 +8,7 @@ Source: `ai-sdlc/steering/sdlc-core.md`. Installed to `.kiro/steering/sdlc/` by 
 Bug fixing is owned by the bug agent and follows the bug-fix route in `ai-sdlc/docs/orchestration.md`, with one record per bug from `ai-sdlc/templates/bug-template.md`. Requirement gaps go to the BA's feature route. Analysis-only or documentation-only requests do not authorize a code fix.
 
 ## Pipeline commands (from the repo root)
+All paths in these instructions are relative to the git root (the folder that holds `ai-sdlc/` and `.git`; in this repo `ServiceForge/`). `cd` there first: a parent folder such as `ServiceForge-AI-SDLC/` has no `ai-sdlc/` and no git. `status` prints the root it found.
 `python` must be a real interpreter on PATH (3.9 or newer, standard library only, nothing to install). The hook files call `python` too (ADR-014).
 ```
 python ai-sdlc/scripts/pipeline.py status --feature N

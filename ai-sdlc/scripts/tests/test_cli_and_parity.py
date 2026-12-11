@@ -49,7 +49,7 @@ class JsonShapeTests(Sandbox):
         self.plan(plan_text("Approved", task("T-1", "FR-1 to FR-2")))
         shapes = {
             ("status", "--feature", "1"): {"feature", "slug", "spec_status", "phase", "owner", "waiting_on",
-                                           "gate", "next_action", "tasks", "error"},
+                                           "gate", "next_action", "tasks", "error", "root"},
             ("gate", "--role", "Developer", "--feature", "1"): {"role", "feature", "passed", "passes", "failures"},
             ("plan", "--feature", "1"): {"feature", "passed", "problems", "plan", "tasks", "must_frs", "adrs"},
             ("traceability", "--feature", "1"): {"feature", "passed", "skipped", "spec", "ids", "covered",

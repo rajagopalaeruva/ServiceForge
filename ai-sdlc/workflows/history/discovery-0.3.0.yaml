@@ -1,0 +1,142 @@
+# Workflow: brownfield discovery (KADR-002). Facts go to sdlc-docs/knowledge/discovery/facts.jsonl; documents cite them as [F-0001].
+# 0.2.0: seven stages, a validator-agent checker for the validation stage, human approval of the baseline. Replaces the 0.1.0 draft.
+# 0.3.0 (KADR-003): delivery stages commit and push-review after baseline-approval (no pull request).
+id: discovery
+version: 0.3.0
+status: active
+description: "Discover an existing repository and write sdlc-docs/knowledge/ with provenance on every fact."
+stages:
+  - id: repository-discovery
+    phase: discovery
+    maker: architect-agent
+    checker: reviewer-agent
+    gate: "Discovery requested"
+    approval: false
+    guides:
+      - discovery/repository-discovery.md
+    outputs:
+      - id: project-overview
+        kind: product
+      - id: technology-stack
+        kind: product
+      - id: repository-structure
+        kind: product
+  - id: code-analysis
+    phase: discovery
+    maker: architect-agent
+    checker: reviewer-agent
+    gate: "repository-discovery done"
+    approval: false
+    guides:
+      - discovery/code-analysis.md
+    outputs:
+      - id: coding-standards
+        kind: product
+      - id: design-patterns
+        kind: product
+      - id: module-inventory
+        kind: product
+      - id: api-inventory
+        kind: product
+      - id: database-inventory
+        kind: product
+  - id: architecture-runtime
+    phase: discovery
+    maker: architect-agent
+    checker: reviewer-agent
+    gate: "code-analysis done"
+    approval: false
+    guides:
+      - discovery/architecture-runtime.md
+    outputs:
+      - id: current-architecture
+        kind: product
+      - id: component-diagram
+        kind: product
+      - id: service-dependencies
+        kind: product
+      - id: data-flow
+        kind: product
+      - id: integration-map
+        kind: product
+  - id: build-test-deploy
+    phase: discovery
+    maker: architect-agent
+    checker: reviewer-agent
+    gate: "architecture-runtime done"
+    approval: false
+    guides:
+      - discovery/build-test-deploy.md
+    outputs:
+      - id: build-instructions
+        kind: product
+      - id: test-strategy
+        kind: product
+      - id: test-execution
+        kind: product
+      - id: deployment
+        kind: product
+  - id: debt-risk
+    phase: discovery
+    maker: architect-agent
+    checker: reviewer-agent
+    gate: "build-test-deploy done"
+    approval: false
+    guides:
+      - discovery/debt-risk.md
+    outputs:
+      - id: security-baseline
+        kind: product
+      - id: dependency-risks
+        kind: product
+      - id: debt-inventory
+        kind: product
+      - id: improvement-backlog
+        kind: product
+  - id: validation
+    phase: validation
+    maker: architect-agent
+    checker: validator-agent
+    gate: "debt-risk done"
+    approval: false
+    guides:
+      - discovery/validation.md
+    outputs:
+      - id: confidence-and-gaps
+        kind: product
+      - id: discovery-report
+        kind: product
+  - id: baseline-approval
+    phase: approval
+    maker: orchestrator-agent
+    checker: null
+    gate: "validation done"
+    approval: true
+    guides:
+      - discovery/baseline-approval.md
+    outputs:
+      - id: discovery-version
+        kind: product
+  - id: commit
+    phase: delivery
+    maker: developer-agent
+    checker: null
+    gate: "baseline-approval done"
+    approval: true
+    guides:
+      - delivery/commit.md
+    outputs:
+      - id: delivery-commit
+        kind: product
+  - id: push-review
+    phase: delivery
+    maker: git-push-review-agent
+    checker: null
+    gate: "commit stage done"
+    approval: false
+    guides:
+      - delivery/push-review.md
+    outputs:
+      - id: push-review-report
+        kind: section
+        in: audit.md

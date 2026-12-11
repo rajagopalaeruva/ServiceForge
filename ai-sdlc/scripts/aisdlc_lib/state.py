@@ -9,12 +9,17 @@ from pathlib import Path
 
 from .miniyaml import YamlError, loads
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2   # KADR-003: version 2 adds the optional `delivery` record; version 1 states stay valid
+SCHEMA_VERSIONS = (1, 2)
+DELIVERY_STAGES = ("commit", "push-review", "pull-request")
+DELIVERY_KEYS = ("commit", "branch", "base", "pr")
+PR_STATUS = ("not_configured", "prepared", "opened")
+HEX_COMMIT = re.compile(r"^[0-9a-f]{7,40}$")
 TYPES = ("feature", "bug", "migration", "discovery", "tech-debt")
 STATE_TYPES = ("feature", "bug", "discovery")  # types that get a state.json now (ADR-015 D-1; discovery added by KADR-002)
 TOP_REQUIRED = ("schema_version", "id", "type", "number", "slug", "workflow", "status", "created",
                 "updated", "current_stage", "stages", "checkpoint")
-TOP_OPTIONAL = ("title", "migrated_from", "project_type", "depth", "units")
+TOP_OPTIONAL = ("title", "migrated_from", "project_type", "depth", "units", "delivery")
 PROJECT_TYPES = ("greenfield", "brownfield")  # KADR-001
 DEPTHS = ("minimal", "standard", "comprehensive")
 UNIT_STATUS = ("pending", "in_progress", "done")
@@ -96,13 +101,50 @@ def _int(v):
     return isinstance(v, int) and not isinstance(v, bool)
 
 
+def _delivery_findings(s, errs):
+    """KADR-003: the `delivery` record (schema version 2 only) and the stage rules that need it."""
+    dv = s.get("delivery")
+    if dv is not None:
+        if s.get("schema_version") != 2:
+            errs.append("delivery needs schema_version 2")
+        if _keys(dv, (), DELIVERY_KEYS, "delivery", errs):
+            if "commit" in dv and not (isinstance(dv["commit"], str) and HEX_COMMIT.match(dv["commit"])):
+                errs.append("delivery.commit must be 7 to 40 lower-case hex characters")
+            for k in ("branch", "base"):
+                if k in dv and not (isinstance(dv[k], str) and dv[k].strip()):
+                    errs.append(f"delivery.{k} must be a non-empty string")
+            pr = dv.get("pr")
+            if "pr" in dv and _keys(pr, ("status",), ("url",), "delivery.pr", errs):
+                if pr.get("status") not in PR_STATUS:
+                    errs.append(f"delivery.pr.status must be one of {list(PR_STATUS)}")
+                url = pr.get("url")
+                if url is not None and not (isinstance(url, str) and url.strip()):
+                    errs.append("delivery.pr.url must be a non-empty string or null")
+                if pr.get("status") == "opened" and not url:
+                    errs.append("delivery.pr.status 'opened' needs a url")
+    if s.get("migrated_from") is not None or not isinstance(s.get("stages"), list):
+        return
+    have = dv if isinstance(dv, dict) else {}
+    for st in s["stages"]:
+        if not isinstance(st, dict):
+            continue
+        sid, status = st.get("id"), st.get("status")
+        if sid == "commit" and status == "done":
+            for k in ("commit", "branch"):
+                if not have.get(k):
+                    errs.append(f"stage commit: done needs delivery.{k}")
+        if sid == "pull-request" and status in ("awaiting_approval", "done") and not have.get("base"):
+            errs.append(f"stage pull-request: {status} needs delivery.base")
+
+
 def validate(s, defn, folder=None):
     """Return a list of findings (empty means valid). defn is the stage list of the recorded version."""
     errs = []
     if not _keys(s, TOP_REQUIRED, TOP_OPTIONAL, "state", errs):
         return errs
-    if s.get("schema_version") != SCHEMA_VERSION:
-        errs.append(f"schema_version must be {SCHEMA_VERSION}")
+    if s.get("schema_version") not in SCHEMA_VERSIONS or isinstance(s.get("schema_version"), bool):
+        errs.append(f"schema_version must be one of {list(SCHEMA_VERSIONS)}")
+    _delivery_findings(s, errs)
     t, n = s.get("type"), s.get("number")
     if t not in TYPES:
         errs.append(f"type must be one of {list(TYPES)}")
@@ -424,6 +466,13 @@ def render_md(s):
         out += ["", "Plan: " + "; ".join(p for p in plan if p)]
     cp = s.get("checkpoint")
     out += ["", "Checkpoint: " + (f"{cp['stage']}, {cp['step']} ({cp['at']}, commit {cp['commit']})" if cp else "none")]
+    dv = s.get("delivery")
+    if dv:
+        pr = dv.get("pr") or {}
+        out.append("Delivery: " + "; ".join(x for x in (
+            f"commit {dv['commit']}" if dv.get("commit") else "", f"branch {dv['branch']}" if dv.get("branch") else "",
+            f"base {dv['base']}" if dv.get("base") else "",
+            (f"pull request {pr.get('status')}" + (f" {pr['url']}" if pr.get("url") else "")) if pr else "") if x))
     if s.get("migrated_from"):
         m = s["migrated_from"]
         out.append(f"Migrated from: {', '.join(m['paths'])} at commit {m['commit']}. {m.get('note') or ''}".rstrip())
@@ -491,7 +540,37 @@ def _refresh(s, at):
     s["updated"] = at
 
 
-def apply(s, defn, cmd, at=None, stage=None, by=None, note=None, step=None, commit=None, to=None):
+def _apply_delivery(s, delivery):
+    """KADR-003: merge the given delivery fields into the record. The caller validates the result."""
+    if s.get("schema_version") != 2:
+        raise StateError("delivery needs schema_version 2 (run migrate-workflow first)")
+    if not any(x["id"] in DELIVERY_STAGES for x in s["stages"]):
+        raise StateError(f"workflow {s['workflow']['id']} {s['workflow']['version']} has no delivery stages")
+    if s["status"] == "abandoned":
+        raise StateError("workflow is abandoned")
+    given = {k: v for k, v in (delivery or {}).items() if v is not None}  # an empty value reaches the validator
+    if not given:
+        raise StateError("delivery needs at least one of --commit, --branch, --base, --pr-status, --pr-url")
+    if ("pr_status" in given or "pr_url" in given or "base" in given) and not any(x["id"] == "pull-request" for x in s["stages"]):
+        raise StateError(f"workflow {s['workflow']['id']} has no pull-request stage: --base, --pr-status and --pr-url do not apply")
+    d = dict(s.get("delivery") or {})
+    for k in ("commit", "branch", "base"):
+        if k in given:
+            d[k] = given[k]
+    if "pr_status" in given or "pr_url" in given:
+        pr = dict(d.get("pr") or {})
+        if "pr_status" in given:
+            pr["status"] = given["pr_status"]
+        if "pr_url" in given:
+            pr["url"] = given["pr_url"]
+        if "status" not in pr:
+            raise StateError("--pr-url needs --pr-status (or an earlier pr status)")
+        pr.setdefault("url", None)
+        d["pr"] = pr
+    s["delivery"] = d
+
+
+def apply(s, defn, cmd, at=None, stage=None, by=None, note=None, step=None, commit=None, to=None, delivery=None):
     """Apply one writer command to a copy of the state. The result is not yet validated."""
     s = copy.deepcopy(s)
     at = at or now()
@@ -581,6 +660,8 @@ def apply(s, defn, cmd, at=None, stage=None, by=None, note=None, step=None, comm
         if s["status"] == "done":
             raise StateError("workflow is done")
         s["status"] = "abandoned"
+    elif cmd == "delivery":
+        _apply_delivery(s, delivery)
     elif cmd == "checkpoint":
         if s["status"] in ("done", "abandoned"):
             raise StateError(f"workflow is {s['status']}")
@@ -612,6 +693,8 @@ def migrate_workflow(s, kit, at=None):
         st["phase"] = d["phase"]
         new.append(st)
     s["stages"] = new
+    if any(d["id"] in DELIVERY_STAGES and d["id"] not in old for d in defn) and s.get("schema_version", 1) < 2:
+        s["schema_version"] = 2  # KADR-003: the delivery record needs version 2
     s["workflow"]["version"] = ver
     _refresh(s, at or now())
     if s["status"] == "done" and any(x["status"] == "pending" for x in new):
@@ -680,11 +763,15 @@ def schema_doc():
     stage["properties"]["artifacts"] = {"type": "array", "items": obj(("path",), ARTIFACT_KEYS[1:])}
     top = obj(TOP_REQUIRED, TOP_OPTIONAL)
     top["$schema"] = "https://json-schema.org/draft/2020-12/schema"
-    top["title"] = "AI SDLC workflow state (ADR-015), schema_version 1"
+    top["title"] = f"AI SDLC workflow state (ADR-015, KADR-003), schema_version {SCHEMA_VERSION}"
     top["properties"].update({"type": {"enum": list(TYPES)}, "status": {"enum": list(WF_STATUS)},
                               "stages": {"type": "array", "items": stage},
                               "workflow": obj(WORKFLOW_KEYS, ()), "checkpoint": {"anyOf": [{"type": "null"}, obj(CHECKPOINT_KEYS, ())]},
                               "migrated_from": {"anyOf": [{"type": "null"}, obj(("paths", "commit"), ("note",))]},
                               "project_type": {"enum": list(PROJECT_TYPES)}, "depth": {"enum": list(DEPTHS)},
-                              "units": {"type": "array", "items": obj(("name", "status"), ())}})
+                              "units": {"type": "array", "items": obj(("name", "status"), ())},
+                              "schema_version": {"enum": list(SCHEMA_VERSIONS)},
+                              "delivery": obj((), DELIVERY_KEYS)})
+    top["properties"]["delivery"]["properties"]["pr"] = obj(("status",), ("url",))
+    top["properties"]["delivery"]["properties"]["pr"]["properties"]["status"] = {"enum": list(PR_STATUS)}
     return json.dumps(top, indent=2) + "\n"

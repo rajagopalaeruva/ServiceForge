@@ -16,7 +16,12 @@
   ],
   "additionalProperties": false,
   "properties": {
-    "schema_version": {},
+    "schema_version": {
+      "enum": [
+        1,
+        2
+      ]
+    },
     "id": {},
     "type": {
       "enum": [
@@ -195,8 +200,35 @@
           "status": {}
         }
       }
+    },
+    "delivery": {
+      "type": "object",
+      "required": [],
+      "additionalProperties": false,
+      "properties": {
+        "commit": {},
+        "branch": {},
+        "base": {},
+        "pr": {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "enum": [
+                "not_configured",
+                "prepared",
+                "opened"
+              ]
+            },
+            "url": {}
+          }
+        }
+      }
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "AI SDLC workflow state (ADR-015), schema_version 1"
+  "title": "AI SDLC workflow state (ADR-015, KADR-003), schema_version 2"
 }

@@ -345,7 +345,7 @@ class TestFramework(unittest.TestCase):
         w = aisdlc.load_workflows(KIT)["discovery"]
         self.assertEqual(w["status"], "active")
         ids = [s["id"] for s in w["stages"]]
-        self.assertEqual(ids, ["repository-discovery", "code-analysis", "architecture-runtime", "build-test-deploy", "debt-risk", "validation", "baseline-approval"])
+        self.assertEqual(ids, ["repository-discovery", "code-analysis", "architecture-runtime", "build-test-deploy", "debt-risk", "validation", "baseline-approval", "commit", "push-review"])  # KADR-003 added the last two
         agents = aisdlc.load_agents(KIT)
         self.assertEqual(agents["validator-agent"]["kind"], "checker")
         self.assertEqual(w["stages"][5]["checker"], "validator-agent")

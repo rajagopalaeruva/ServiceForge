@@ -514,7 +514,9 @@ def cmd_state(args, kit):
                 s = json.loads(Path(args.file).read_text(encoding="utf-8"))
             else:
                 s = st.apply(s, defn, c, at=args.at, stage=args.stage, by=args.by, note=args.note, step=args.step,
-                             commit=args.commit or _git_head(root), to=args.to)
+                             commit=args.commit or (None if c == "delivery" else _git_head(root)), to=args.to,
+                             delivery={"commit": args.commit, "branch": args.branch, "base": args.base,
+                                       "pr_status": args.pr_status, "pr_url": args.pr_url})
             if args.dry_run:
                 bad = st.validate(s, defn, folder.name)
                 if bad:
@@ -655,10 +657,12 @@ def main(argv=None):
     z = sub.add_parser("state")
     z.add_argument("command", choices=["init", "stage-start", "stage-done", "approve", "reject", "skip", "fail",
                                        "block", "unblock", "rework", "defer", "undefer", "abandon", "checkpoint",
-                                       "migrate-workflow", "import", "check", "render", "resume", "schema", "set-plan", "audit"])
+                                       "migrate-workflow", "import", "check", "render", "resume", "schema", "set-plan", "audit", "delivery"])
     z.add_argument("items", nargs="*")
     z.add_argument("--root", default=".")
     for o in ("slug", "title", "stage", "by", "note", "step", "commit", "to", "at", "file"):
+        z.add_argument(f"--{o}")
+    for o in ("branch", "base", "pr-status", "pr-url"):  # delivery (KADR-003)
         z.add_argument(f"--{o}")
     for o in ("project-type", "depth", "units", "user-input", "user-input-file", "response", "context"):  # set-plan and audit (KADR-001)
         z.add_argument(f"--{o}")

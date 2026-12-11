@@ -1,0 +1,16 @@
+# Push review (delivery, step 2 of 3)
+> Framework mapping: Workflow stage: `push-review`. Maker: `git-push-review-agent` (read-only). Human approval: none; the human decides the push. KADR-003, KADR-006. `<workflow-id>` is the id in `state.json`. All paths and commands are relative to the git root (`ServiceForge/`); `cd` there first.
+**Role.** Announce the stage and its owner (`Stage: push-review, owner: git-push-review-agent`). You review exactly what a push would send. You never push, edit code or write state. The orchestrator writes the state and audit entries from your report.
+## Prerequisites
+- The `commit` stage is `done`, C and R1 exist, and `delivery.commit` is set.
+## Steps
+0. The orchestrator runs `python ai-sdlc/scripts/aisdlc.py state stage-start <workflow-id> --root .`.
+1. **Pre-flight.** Run and report (read-only commands; `git fetch` in step 2 only updates remote-tracking refs and is allowed for this agent): `git branch --show-current`, `git remote -v`, `git config core.hooksPath` and whether the pre-push hook exists there (GD-7: do not look only in `.git/hooks`), `gh auth status` (DL-2), `python ai-sdlc/scripts/pipeline.py guard-selftest`.
+2. **Base branch on the remote (DL-1).** Name the base branch: `git symbolic-ref refs/remotes/origin/HEAD` prints `refs/remotes/origin/<base>`; strip that prefix to get `<base>`. Run `git fetch`. If the current branch is the base branch (discovery only), skip the ahead check: the commits to push are the ones on this branch. Otherwise run `git rev-list --left-right --count <base>...origin/<base>`. If the base is ahead of `origin/<base>`, stop and tell the human: pushing the feature branch would publish those commits. State the range to be pushed (`origin/<base>..HEAD`) and the number of commits and files.
+3. **Scan.** Run `python ai-sdlc/scripts/pipeline.py push --strict` on that range. Any BLOCK stops the stage. Follow `agents/git-push-review-agent.md` for the judgment checks the scanner cannot make. A reviewed false positive on a file name goes into `.pushscan-allow` by the human (KADR-006).
+4. **Report.** Give: the range, the findings (none, or each with file and line), the pre-flight results, and a verdict: safe to push or not safe. Do not push.
+## Output
+A push review report in the chat. The orchestrator records the verdict in `audit.md`. The stage is set `done` only after the human's push (see Ends). These state files are committed in R2, not before the push.
+## Ends
+The human pushes the branch (agents never push) and tells the orchestrator. The orchestrator checks that `git rev-parse HEAD` equals the hash from `git ls-remote origin <branch>` (if the branch is not there, the stage stays open: "not pushed"), then runs `state stage-done` for this stage (no approval is needed). Next stage: `pull-request`.
+**Discovery** has no `pull-request` stage. After the human's push and the same `ls-remote` check, the orchestrator runs `state stage-done` for `push-review`, and the workflow becomes `done`. Then `developer-agent` makes record commit R2 from `state.json`, `state.md` and `audit.md` of the workflow (the human approves it). The orchestrator has `git-push-review-agent` run `pipeline.py push --strict` on `origin/<branch>..HEAD`, and the human pushes R2.

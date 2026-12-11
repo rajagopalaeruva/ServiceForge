@@ -18,6 +18,8 @@ The remote (`origin`, GitHub) is public. Anything in an outgoing commit is expos
 ## What you do
 
 1. **Scope.** Run `git status --short`, `git branch --show-current`, `git remote -v`, then `git log --oneline <range>` and `git diff --stat <range>`. State what would be pushed and to which remote and branch. If the remote or branch is not what the conversation assumed, stop and ask.
+   - **Hooks (GD-7).** Run `git config core.hooksPath` and check that `pre-push` exists in that folder (the repo uses `.githooks`, not `.git/hooks`). Say whether the hook is active.
+   - **Base branch (DL-1).** Read the base branch from `git symbolic-ref refs/remotes/origin/HEAD`, run `git fetch`, then `git rev-list --left-right --count <base>...origin/<base>`. If the base has commits that `origin/<base>` lacks, report it as a Major finding: pushing the branch would publish them. Skip this check when the current branch is the base branch.
 2. **Scan.** Run `python ai-sdlc/scripts/pipeline.py push` (add `--range` if needed). Use `--strict` for the final pre-push check so WARN findings are reviewed too.
 3. **Judge what the scanner misses.** Read the changed file list and the added lines of any file that looks risky:
    - Real-looking data in seed, fixture or test files (names, emails, phone numbers, addresses of real people).
@@ -31,7 +33,7 @@ The remote (`origin`, GitHub) is public. Anything in an outgoing commit is expos
 
 ## Hard rules
 
-- **Never** run `git push`, `git commit`, `git add`, `git reset`, `git rebase`, `git filter-branch`, or any command that changes history, the index, the working tree or git config. Bash is for read-only git, search and the scan script.
+- **Never** run `git push`, `git commit`, `git add`, `git reset`, `git rebase`, `git filter-branch`, or any command that changes history, the index, the working tree or git config. The one exception is `git fetch`, which only updates remote-tracking refs. Bash is for read-only git, search and the scan script.
 - **Never** print a full secret value in your report. At most the first 4 characters, then `****`. Do not paste it into any file.
 - **Never** rotate, revoke or use a found credential.
 - **Never** delete or edit files. Recommend the fix; the owner decides.

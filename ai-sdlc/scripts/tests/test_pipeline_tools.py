@@ -192,6 +192,15 @@ class StatusTests(Repo):
         r, code = status.build_status(5, self.root)
         self.assertEqual(code, 2)
 
+    def test_status_names_the_root_it_found(self):  # WF-5
+        r, _ = status.build_status(5, self.root)  # no spec: the error path
+        self.assertEqual(r["root"], str(self.root))
+        self.assertIn(f"Repo root     : {self.root}", status.format_text(r))
+        self.spec(spec_text("Draft"))
+        r, _ = status.build_status(1, self.root)
+        self.assertEqual(r["root"], str(self.root))
+        self.assertIn(f"Repo root     : {self.root}", status.format_text(r))
+
     def test_phase_follows_spec_status(self):
         expected = {"Draft": "1 Requirements", "In Review": "1 Requirements (review)",
                     "Verified": "7 Review and merge"}

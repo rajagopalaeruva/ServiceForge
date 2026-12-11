@@ -40,6 +40,10 @@ def run_all(s, defn, who="Owner"):
     """Walk every stage to done."""
     while s["current_stage"]:
         s = S.apply(s, defn, "stage-start", at=T1)
+        if s["current_stage"] == "commit":  # KADR-003: the delivery record comes before the stage is done
+            s = S.apply(s, defn, "delivery", at=T1, delivery={"commit": "abc1234", "branch": "feature/x"})
+        if s["current_stage"] == "pull-request":
+            s = S.apply(s, defn, "delivery", at=T1, delivery={"base": "main"})
         s = S.apply(s, defn, "stage-done", at=T1)
         if s["stages"][[x["id"] for x in s["stages"]].index(s["current_stage"])]["status"] == "awaiting_approval":
             s = S.apply(s, defn, "approve", at=T1, by=who)
@@ -49,9 +53,10 @@ def run_all(s, defn, who="Owner"):
 def migrated(typ, n, statuses, wf="done", note="pre-baked", cur_cp=None):
     """Fixture for a D-7 row: statuses maps stage id to (status, approval-state)."""
     s, defn = S.new_state(KIT, typ, n, "old", at=T0)
-    if typ == "feature":  # migrated features keep workflow 0.2.0 (KADR-001 added stages in 0.3.0)
-        defn = S.definition(KIT, "feature", "0.2.0")
+    if typ in ("feature", "bug"):  # migrated records keep workflow 0.2.0 (KADR-001 added feature stages in 0.3.0; KADR-003 added delivery stages later)
+        defn = S.definition(KIT, typ, "0.2.0")
         s["workflow"]["version"] = "0.2.0"
+        s["schema_version"] = 1
         s["stages"] = [S._blank(d) for d in defn]
     s["migrated_from"] = {"paths": ["pipeline/old.md"], "commit": "3a3a01d", "note": note}
     for st in s["stages"]:
@@ -281,14 +286,221 @@ class Commands(unittest.TestCase):
         shutil.copytree(KIT, kit, ignore=shutil.ignore_patterns("tools", "docs", "scripts", "node_modules", "__pycache__"))
         s, _ = S.new_state(kit, "feature", 1, "demo", at=T1)
         wf = kit / "workflows" / "feature.yaml"
-        text = wf.read_text(encoding="utf-8").replace("version: 0.3.0", "version: 0.4.0")
+        text = wf.read_text(encoding="utf-8").replace("version: 0.4.0", "version: 0.5.0")
         text += ("  - id: release\n    phase: review\n    maker: orchestrator-agent\n    checker: null\n"
                  "    gate: x\n    approval: true\n    outputs:\n      - id: notes\n        kind: product\n")
         wf.write_text(text, encoding="utf-8")
         s2, defn = S.migrate_workflow(s, kit, T1)
-        self.assertEqual(s2["workflow"]["version"], "0.4.0")
+        self.assertEqual(s2["workflow"]["version"], "0.5.0")
         self.assertEqual(s2["stages"][-1]["id"], "release")
         self.assertEqual(S.validate(s2, defn), [])
+
+
+class Delivery(unittest.TestCase):
+    """KADR-003: delivery stages and the `delivery` record (schema version 2)."""
+
+    def setUp(self):
+        self.s, self.defn = fresh()
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
+
+    def bad(self, s, text):
+        errs = S.validate(s, self.defn)
+        self.assertTrue(any(text in e for e in errs), f"{text!r} not in {errs}")
+
+    def upto(self, s, stage):
+        """Walk stages (approving) until `stage` is the current one."""
+        while s["current_stage"] != stage:
+            s = S.apply(s, self.defn, "stage-start", at=T1)
+            s = S.apply(s, self.defn, "stage-done", at=T1)
+            if s["stages"][[x["id"] for x in s["stages"]].index(s["current_stage"])]["status"] == "awaiting_approval":
+                s = S.apply(s, self.defn, "approve", at=T1, by="Owner")
+        return s
+
+    def dv(self, s, **kw):
+        return S.apply(s, self.defn, "delivery", at=T1, delivery=kw)
+
+    def test_new_state_is_version_2_with_delivery_stages(self):
+        self.assertEqual(self.s["schema_version"], 2)
+        self.assertEqual([x["id"] for x in self.s["stages"]][-3:], ["commit", "push-review", "pull-request"])
+        self.assertEqual(S.validate(self.s, self.defn), [])
+
+    def test_five_workflows_have_the_stages_in_the_agreed_places(self):
+        def ids(w):
+            return [d["id"] for d in S.definition(KIT, w)]
+        for w in ("feature", "bug", "tech-debt"):
+            self.assertEqual(ids(w)[-3:], ["commit", "push-review", "pull-request"], w)
+        m = ids("migration")
+        self.assertEqual(m[m.index("validation") + 1:], ["commit", "push-review", "pull-request", "cutover"])
+        self.assertEqual(ids("discovery")[-3:], ["baseline-approval", "commit", "push-review"])
+        self.assertNotIn("pull-request", ids("discovery"))
+
+    def test_delivery_record_is_accepted_in_version_2(self):
+        s = self.dv(self.s, commit="abc1234", branch="feature/x")
+        s = self.dv(s, base="main", pr_status="opened", pr_url="https://example.test/pr/1")
+        self.assertEqual(s["delivery"], {"commit": "abc1234", "branch": "feature/x", "base": "main",
+                                         "pr": {"status": "opened", "url": "https://example.test/pr/1"}})
+        self.assertEqual(S.validate(s, self.defn), [])
+        self.assertIn("Delivery: commit abc1234; branch feature/x; base main; pull request opened https://example.test/pr/1",
+                      S.render_md(s))
+
+    def test_delivery_is_refused_in_version_1(self):
+        s = copy.deepcopy(self.s)
+        s["schema_version"] = 1
+        s["delivery"] = {"commit": "abc1234"}
+        self.bad(s, "delivery needs schema_version 2")
+        with self.assertRaises(S.StateError):
+            S.apply(self.s | {"schema_version": 1}, self.defn, "delivery", at=T1, delivery={"commit": "abc1234"})
+
+    def test_version_1_state_without_delivery_stays_valid(self):
+        s, defn = migrated("feature", 1, {"requirements": ("done", "migrated")}, wf="deferred")
+        self.assertEqual(s["schema_version"], 1)
+        self.assertEqual(S.validate(s, defn), [])
+
+    def test_unknown_key_and_bad_values_are_refused(self):
+        s = self.dv(self.s, commit="abc1234")
+        s["delivery"]["extra"] = 1
+        self.bad(s, "unknown key 'extra'")
+        for field, value, text in (("commit", "XYZ", "delivery.commit"), ("commit", "abc12", "delivery.commit"),
+                                   ("branch", "", "delivery.branch"), ("base", 5, "delivery.base")):
+            t = self.dv(self.s, commit="abc1234")
+            t["delivery"][field] = value
+            self.bad(t, text)
+
+    def test_pr_status_rules(self):
+        s = self.dv(self.s, pr_status="prepared")
+        self.assertEqual(S.validate(s, self.defn), [])
+        self.assertEqual(self.dv(self.s, pr_status="not_configured")["delivery"]["pr"], {"status": "not_configured", "url": None})
+        s["delivery"]["pr"]["status"] = "opened"
+        self.bad(s, "'opened' needs a url")
+        s["delivery"]["pr"]["status"] = "merged"
+        self.bad(s, "delivery.pr.status must be one of")
+
+    def test_command_needs_a_field_and_a_status_with_a_url(self):
+        with self.assertRaises(S.StateError):
+            self.dv(self.s)
+        with self.assertRaises(S.StateError):
+            self.dv(self.s, pr_url="https://example.test/pr/1")
+
+    def test_command_refused_on_a_workflow_without_delivery_stages(self):
+        s, _ = migrated("feature", 1, {"requirements": ("done", "migrated")})
+        s["schema_version"] = 2
+        with self.assertRaises(S.StateError):
+            S.apply(s, S.definition(KIT, "feature", "0.2.0"), "delivery", at=T1, delivery={"commit": "abc1234"})
+
+    def test_command_refused_on_an_abandoned_workflow(self):
+        s = S.apply(self.s, self.defn, "abandon", at=T1)
+        with self.assertRaises(S.StateError):
+            self.dv(s, commit="abc1234")
+
+    def test_commit_stage_cannot_be_done_without_commit_and_branch(self):
+        s = self.upto(self.s, "commit")
+        s = S.apply(S.apply(s, self.defn, "stage-start", at=T1), self.defn, "stage-done", at=T1)
+        s = S.apply(s, self.defn, "approve", at=T1, by="Owner")
+        self.bad(s, "stage commit: done needs delivery.commit")
+        self.bad(s, "stage commit: done needs delivery.branch")
+
+    def test_commit_stage_done_with_the_record_is_valid(self):
+        s = self.upto(self.s, "commit")
+        s = S.apply(s, self.defn, "stage-start", at=T1)
+        s = self.dv(s, commit="abc1234", branch="feature/x")
+        s = S.apply(S.apply(s, self.defn, "stage-done", at=T1), self.defn, "approve", at=T1, by="Owner")
+        self.assertEqual(S.validate(s, self.defn), [])
+
+    def test_pull_request_stage_needs_a_base_before_approval(self):
+        s = self.upto(self.s, "pull-request")
+        s = S.apply(S.apply(s, self.defn, "stage-start", at=T1), self.defn, "stage-done", at=T1)
+        self.bad(s, "stage pull-request: awaiting_approval needs delivery.base")
+
+    def test_whole_feature_workflow_ends_done_after_pull_request(self):
+        s = run_all(self.s, self.defn)
+        self.assertEqual((s["status"], s["current_stage"]), ("done", None))
+        self.assertEqual(s["delivery"]["base"], "main")
+        self.assertEqual(S.validate(s, self.defn), [])
+
+    def test_a_done_workflow_still_accepts_a_delivery_correction(self):
+        s = run_all(self.s, self.defn)
+        s = self.dv(s, pr_status="opened", pr_url="https://example.test/pr/2")
+        self.assertEqual(S.validate(s, self.defn), [])
+
+    def test_migrate_workflow_moves_a_version_1_state_to_version_2(self):
+        old = S.definition(KIT, "feature", "0.3.0")
+        s = {**copy.deepcopy(self.s), "schema_version": 1, "workflow": {"id": "feature", "version": "0.3.0"},
+             "stages": [S._blank(d) for d in old]}
+        s2, defn = S.migrate_workflow(s, KIT, T1)
+        self.assertEqual((s2["schema_version"], s2["workflow"]["version"]), (2, "0.4.0"))
+        self.assertEqual([x["status"] for x in s2["stages"][-3:]], ["pending"] * 3)
+        self.assertEqual(S.validate(s2, defn), [])
+
+    def test_migrate_workflow_keeps_an_existing_delivery_key(self):
+        s = self.dv(self.s, commit="abc1234")
+        s2, _ = S.migrate_workflow(s, KIT, T1)
+        self.assertEqual(s2["delivery"], {"commit": "abc1234"})
+
+    def test_schema_document_names_version_2_and_delivery(self):
+        doc = json.loads(S.schema_doc())
+        self.assertIn("schema_version 2", doc["title"])
+        self.assertIn("delivery", doc["properties"])
+        self.assertEqual(doc["properties"]["delivery"]["properties"]["pr"]["properties"]["status"]["enum"],
+                         ["not_configured", "prepared", "opened"])
+
+    def test_cli_delivery_command(self):
+        def state(*a):
+            return cli("state", *a, "--root", str(self.root), "--at", T1)
+        self.assertEqual(state("init", "feature", "7", "--slug", "demo")[0], 0)
+        self.assertEqual(state("delivery", "feature-007")[0], 1)  # needs a field
+        code, out = state("delivery", "feature-007", "--commit", "abc1234", "--branch", "feature/demo", "--base", "main",
+                          "--pr-status", "opened", "--pr-url", "https://example.test/pr/3")
+        self.assertEqual(code, 0, out)
+        folder = self.root / "sdlc-docs" / "state" / "workflows" / "feature-007"
+        data = json.loads((folder / "state.json").read_text(encoding="utf-8"))
+        self.assertEqual(data["delivery"]["pr"], {"status": "opened", "url": "https://example.test/pr/3"})
+        self.assertEqual(data["schema_version"], 2)
+        self.assertIn("Delivery: commit abc1234", (folder / "state.md").read_text(encoding="utf-8"))
+        self.assertEqual(state("check", "feature-007")[0], 0)
+
+    def test_cli_single_flags_unknown_id_and_empty_value(self):
+        def state(*a):
+            return cli("state", *a, "--root", str(self.root), "--at", T1)
+        state("init", "feature", "7", "--slug", "demo")
+        self.assertEqual(state("delivery", "feature-099", "--commit", "abc1234")[0], 1)  # no such workflow
+        for flag, value in (("--commit", "abc1234"), ("--branch", "b"), ("--base", "main"), ("--pr-status", "prepared")):
+            self.assertEqual(state("delivery", "feature-007", flag, value)[0], 0, flag)
+        self.assertEqual(state("delivery", "feature-007", "--pr-url", "https://example.test/pr/4")[0], 0)  # status kept
+        self.assertEqual(state("delivery", "feature-007", "--commit", "")[0], 1)  # empty value reaches the validator
+        self.assertEqual(state("check", "feature-007")[0], 0)
+
+    def test_pr_flags_do_not_apply_to_discovery(self):
+        s, defn = S.new_state(KIT, "discovery", 1, "demo", at=T0)
+        self.assertEqual(S.apply(s, defn, "delivery", at=T1, delivery={"commit": "abc1234", "branch": "main"})["delivery"]["branch"], "main")
+        for kw in ({"base": "main"}, {"pr_status": "opened", "pr_url": "https://example.test/pr/1"}):
+            with self.assertRaises(S.StateError):
+                S.apply(s, defn, "delivery", at=T1, delivery=kw)
+
+    def test_state_with_a_delivery_key_round_trips_through_write_and_check(self):
+        s = self.dv(self.s, commit="abc1234", branch="b")
+        folder = self.root / "sdlc-docs" / "state" / "workflows" / "feature-001"
+        folder.mkdir(parents=True)
+        S.write(folder, s, self.defn)
+        self.assertEqual(S.load(folder)["delivery"], {"commit": "abc1234", "branch": "b"})
+        self.assertEqual(cli("state", "check", "feature-001", "--root", str(self.root))[0], 0)
+
+    def test_schema_version_must_be_1_or_2_and_not_a_bool(self):
+        for v in (0, 3, True, "2"):
+            s = copy.deepcopy(self.s)
+            s["schema_version"] = v
+            self.bad(s, "schema_version must be one of")
+
+    def test_pull_request_done_without_a_base_is_refused(self):
+        s = run_all(self.s, self.defn)
+        del s["delivery"]["base"]
+        self.bad(s, "stage pull-request: done needs delivery.base")
+
+    def test_old_workflow_version_in_a_version_2_state_validates(self):
+        old = S.definition(KIT, "feature", "0.3.0")
+        s = {**copy.deepcopy(self.s), "workflow": {"id": "feature", "version": "0.3.0"}, "stages": [S._blank(d) for d in old]}
+        s["delivery"] = {"commit": "abc1234"}
+        self.assertEqual(S.validate(s, old), [])
 
 
 class Writer(unittest.TestCase):
@@ -532,7 +744,7 @@ class Workflows(unittest.TestCase):
 
     def test_unrecorded_version(self):
         kit = self.copy_kit()
-        (kit / "workflows" / "history" / "bug-0.2.0.yaml").unlink()
+        (kit / "workflows" / "history" / "bug-0.3.0.yaml").unlink()
         code, out = cli("--kit", str(kit), "workflows", "--check")
         self.assertEqual(code, 1)
         self.assertIn("workflows --record", out)

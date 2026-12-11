@@ -2,7 +2,7 @@
 
 The one-page phase table. `ai-sdlc/docs/orchestration.md` describes each phase in detail; this file is the summary the Orchestrator and the humans read first. Check where a feature is with `python ai-sdlc/scripts/pipeline.py status --feature N`.
 
-Flow: **Requirements → ADR → Design review → Work plan (with agent blueprint) → Build → Test → Review and merge.**
+Flow: **Requirements → ADR → Design review → Work plan (with agent blueprint) → Build → Test → Review and merge → Delivery (commit, push review, pull request, KADR-003).**
 
 Principles: one role per agent; the agent that makes an artifact never approves it; every phase leaves a file in the repo; gates are scripts where possible; humans approve decisions that are costly or hard to reverse, not routine work.
 
@@ -63,4 +63,4 @@ Two stages sit between requirements (phase 1) and the ADR (phase 2): `user-stori
 
 <!-- s4b -->
 ## Brownfield discovery (KADR-002)
-The discovery workflow (`ai-sdlc/workflows/discovery.yaml`, 0.2.0) has seven stages in two phases of its own: `discovery` (five maker stages), `validation` (validator-agent) and `approval` (human baseline). It does not use phases 1 to 7 above. Facts are recorded in `sdlc-docs/knowledge/discovery/facts.jsonl`; see `ai-sdlc/stages/discovery/ledger-format.md`.
+The discovery workflow (`ai-sdlc/workflows/discovery.yaml`, 0.3.0) has nine stages. Seven are in three phases of its own: `discovery` (five maker stages), `validation` (validator-agent) and `approval` (human baseline). The last two are the `delivery` stages `commit` and `push-review` (KADR-003). It does not use phases 1 to 7 above. Facts are recorded in `sdlc-docs/knowledge/discovery/facts.jsonl`; see `ai-sdlc/stages/discovery/ledger-format.md`.

@@ -1,6 +1,7 @@
 ﻿# Workflow: migration (Wave 5). Draft: stage names follow the plan, agents are placeholders until a Validator exists.
+# 0.2.0 (KADR-003): delivery stages commit, push-review, pull-request between validation and cutover.
 id: migration
-version: 0.1.0
+version: 0.2.0
 status: draft
 description: "Assessment, PoC, incremental transformation, validation, cutover and rollback."
 stages:
@@ -28,9 +29,36 @@ stages:
     gate: "transformation built"
     approval: true
     outputs: [regression-evidence]
+  - id: commit
+    phase: delivery
+    maker: developer-agent
+    checker: null
+    gate: "validation approved"
+    approval: true
+    guides:
+      - delivery/commit.md
+    outputs: [delivery-commit]
+  - id: push-review
+    phase: delivery
+    maker: git-push-review-agent
+    checker: null
+    gate: "commit stage done"
+    approval: false
+    guides:
+      - delivery/push-review.md
+    outputs: [push-review-report]
+  - id: pull-request
+    phase: delivery
+    maker: developer-agent
+    checker: null
+    gate: "push-review stage done"
+    approval: true
+    guides:
+      - delivery/pull-request.md
+    outputs: [pull-request-text]
   - id: cutover
     maker: orchestrator-agent
     checker: null
-    gate: "validation approved"
+    gate: "pull-request stage done (the human merges before cutover)"
     approval: true
     outputs: [migration-record]
