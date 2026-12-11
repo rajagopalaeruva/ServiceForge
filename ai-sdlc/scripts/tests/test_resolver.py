@@ -226,6 +226,11 @@ class ConfigSafetyTests(Repo):
     def test_unreadable_config_leaves_the_builtin_list(self):
         write(self.root / "pipeline" / "config" / "paths.json", "{ not json")
         self.assertEqual(resolver.protected_patterns(self.root), resolver.DEFAULT_PROTECTED)
+    def test_pushscan_allow_is_protected_kadr006(self):
+        from pipeline_tools import guard_shell
+        self.assertTrue(guard_shell.is_protected(".pushscan-allow"))
+        self.assertFalse(guard_shell.is_protected("docs/pushscan-allow-notes.md"))
+
     def test_config_folder_is_protected(self):
         from pipeline_tools import guard_shell
         self.assertTrue(guard_shell.is_protected("pipeline/config/paths.json"))

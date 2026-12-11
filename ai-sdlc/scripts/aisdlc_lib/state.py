@@ -820,6 +820,56 @@ def audit_entry(stage, user_input, response, context=None, at=None):
     context = " ".join(str(context or "-").split())
     return (f"\n## {stage}\n**Timestamp**: {at or now()}\n**User Input**: {_audit_value(user_input)}\n"
             f"**AI Response**: {_audit_value(response)}\n**Context**: {context}\n---\n")
+METRICS_HEADER = "# Metrics\n\nOne block per recorded stage. A value that was not measured is `unavailable`; nothing is estimated.\n"
+METRICS_COUNTS = (("tokens_in", "Input tokens"), ("tokens_out", "Output tokens"), ("files_searched", "Files searched"),
+                  ("files_opened", "Files opened"), ("files_changed", "Files changed"))
+
+
+def _elapsed(started, completed):
+    try:
+        a = datetime.fromisoformat(str(started).replace("Z", "+00:00"))
+        b = datetime.fromisoformat(str(completed).replace("Z", "+00:00"))
+        if (a.tzinfo is None) != (b.tzinfo is None) or b < a:
+            return "unavailable"
+        secs = int((b - a).total_seconds())
+    except (TypeError, ValueError):
+        return "unavailable"
+    return f"{secs // 3600}h {secs % 3600 // 60}m {secs % 60}s"
+
+
+def metrics_entry(s, stage, vals, at=None):
+    """One metrics.md block for a stage (ST-6). Time, attempts, rework and gate come from state.json; the rest from
+    `vals` (tokens_in, tokens_out, files_*, index_status, verify). Unset values are written 'unavailable'."""
+    sd = _stage(s, stage)
+    na = "unavailable"
+    for k, _ in METRICS_COUNTS:
+        v = vals.get(k)
+        if v is not None and not re.fullmatch(r"[0-9]{1,15}", str(v)):
+            raise StateError(f"--{k.replace('_', '-')} must be a whole number of at most 15 digits, got {v!r}")
+    tin, tout = vals.get("tokens_in"), vals.get("tokens_out")
+    total = str(int(tin) + int(tout)) if tin is not None and tout is not None else na
+
+    def txt(v):  # a value from state.json or the command line: one line of text, or unavailable
+        return " ".join(str(v).split()) if isinstance(v, (str, int)) and not isinstance(v, bool) and str(v).strip() else na
+    ap = sd.get("approval")
+    ap = ap if isinstance(ap, dict) else {}
+    gate = txt(ap.get("state")) + (f" by {txt(ap['by'])}" if txt(ap.get("by")) != na else "")
+    lines = [f"\n## {txt(stage)}", f"- Recorded: {txt(at) if at else now()}",
+             f"- Started: {txt(sd.get('started'))}", f"- Completed: {txt(sd.get('completed'))}",
+             f"- Elapsed: {_elapsed(sd.get('started'), sd.get('completed'))}",
+             f"- Input tokens: {na if tin is None else int(tin)}", f"- Output tokens: {na if tout is None else int(tout)}",
+             f"- Total tokens: {total}",
+             f"- Attempts: {txt(sd.get('attempts'))}", f"- Rework cycles: {txt(sd.get('rework_cycles'))}"]
+    for k, label in METRICS_COUNTS[2:]:
+        v = vals.get(k)
+        lines.append(f"- {label}: {na if v is None else int(v)}")
+    lines.append(f"- Index status: {' '.join(str(vals['index_status']).split()) if vals.get('index_status') else na}")
+    ver = [" ".join(str(x).split()) for x in (vals.get("verify") or [])]
+    lines.append("- Verification: " + ("; ".join(ver) if ver else na))
+    lines.append(f"- Gate decision: {gate}")
+    return "\n".join(lines) + "\n"
+
+
 def schema_doc():
     """JSON Schema for editors. Documentation only: the validator enforces the rules (ADR-015 D-6)."""
     def obj(req, opt):

@@ -514,6 +514,25 @@ def cmd_state(args, kit):
                 fh.write(entry)
             print(f"audit entry appended ({wid})")
             return 0
+        if c == "metrics":  # ST-6: append one block to metrics.md; unset values are written "unavailable"
+            if not args.stage:
+                raise st.StateError("metrics needs --stage")
+            vals = {"tokens_in": args.tokens_in, "tokens_out": args.tokens_out, "files_searched": args.files_searched,
+                    "files_opened": args.files_opened, "files_changed": args.files_changed,
+                    "index_status": args.index_status, "verify": args.verify}
+            if args.dry_run:
+                st.metrics_entry(s, args.stage, vals, args.at)  # validates, writes nothing
+                print(f"metrics dry run: nothing written ({wid})")
+                return 0
+            path = folder / "metrics.md"
+            with st.Lock(folder):
+                entry = st.metrics_entry(st.load(folder), args.stage, vals, args.at)  # reload under the lock
+                with open(path, "a", encoding="utf-8", newline="\n") as fh:
+                    if path.stat().st_size == 0:
+                        fh.write(st.METRICS_HEADER)
+                    fh.write(entry)
+            print(f"metrics entry appended ({wid})")
+            return 0
         if c == "resume":
             print(st.resume_text(s, _rework_cap(kit, s["workflow"]["id"], s["current_stage"]) if s.get("current_stage") else None))
             return 0
@@ -683,7 +702,7 @@ def main(argv=None):
     z = sub.add_parser("state")
     z.add_argument("command", choices=["init", "stage-start", "stage-done", "approve", "reject", "skip", "fail",
                                        "block", "unblock", "rework", "defer", "undefer", "abandon", "checkpoint",
-                                       "migrate-workflow", "import", "check", "render", "resume", "schema", "set-plan", "audit", "delivery", "spec-change"])
+                                       "migrate-workflow", "import", "check", "render", "resume", "schema", "set-plan", "audit", "delivery", "spec-change", "metrics"])
     z.add_argument("items", nargs="*")
     z.add_argument("--root", default=".")
     for o in ("slug", "title", "stage", "by", "note", "step", "commit", "to", "at", "file"):
@@ -692,6 +711,9 @@ def main(argv=None):
         z.add_argument(f"--{o}")
     for o in ("version", "reason", "requested-by"):  # spec-change (KADR-007)
         z.add_argument(f"--{o}")
+    for o in ("tokens-in", "tokens-out", "files-searched", "files-opened", "files-changed", "index-status"):  # metrics (ST-6)
+        z.add_argument(f"--{o}")
+    z.add_argument("--verify", action="append")  # metrics: "command = result", repeatable
     z.add_argument("--override", action="store_true")  # rework and spec-change at the cap (KADR-007)
     for o in ("project-type", "depth", "units", "user-input", "user-input-file", "response", "context"):  # set-plan and audit (KADR-001)
         z.add_argument(f"--{o}")

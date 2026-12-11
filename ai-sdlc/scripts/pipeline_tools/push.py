@@ -295,21 +295,28 @@ def scan_push(range_: str = "", strict: bool = False, cwd: Path | None = None) -
                 "--diff-filter=AMR", "--format=@@commit:%H", *rev_args], cwd).stdout)
     commit = file = ""
     line_no = 0
+    in_hunk = False  # GD-8: `+++ ` and `--- ` are headers only before the first @@ of a file diff; after it they are content
     for raw in log:
         if raw.startswith("@@commit:"):
             commit = raw[9:]
+            in_hunk = False
             continue
-        if raw.startswith("+++ b/"):
-            file = raw[6:]
+        if raw.startswith("diff "):
+            in_hunk = False
             continue
-        if raw.startswith("+++ "):
-            file = ""
-            continue
-        if raw.startswith("--- "):
-            continue
+        if not in_hunk:
+            if raw.startswith("+++ b/"):
+                file = raw[6:]
+                continue
+            if raw.startswith("+++ "):
+                file = ""
+                continue
+            if raw.startswith("--- "):
+                continue
         h = re.match(r"^@@ -\d+(,\d+)? \+(\d+)(,\d+)? @@", raw)
         if h:
             line_no = int(h.group(2))
+            in_hunk = True
             continue
         if raw.startswith("+"):
             text = raw[1:]

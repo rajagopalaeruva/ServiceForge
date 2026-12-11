@@ -821,6 +821,19 @@ class AllowFilePushTests(Repo):
         self.assertEqual(len(changed), 1)
         self.assertIn("+++/*", changed[0])
 
+    def test_added_lines_that_look_like_diff_headers_are_scanned_gd8(self):
+        # GD-8: an added line "++ ..." reads "+++ ..." in the log and a removed "-- ..." reads "--- ...".
+        # Neither may reset the file name or hide the findings that follow.
+        self.commit({"c.txt": "-- old\n++ old\nkeep\n"})
+        self.commit({"c.txt": f"++ aws = {self.KEY}\nkeep\n"})
+        r = self.scan()
+        hits = [f for f in r["findings"] if f["rule"] != "Allow file changed"]
+        self.assertEqual([(f["file"], f["line"]) for f in hits], [("c.txt", 1)])
+        # an added "++ b/other" reads "+++ b/other"; the finding after it keeps its file name and line number
+        self.commit({"d.txt": f"-- x\n++ b/other\naws = {self.KEY}\n"})
+        hits = [f for f in self.scan()["findings"] if f["rule"] != "Allow file changed"]
+        self.assertEqual([(f["file"], f["line"]) for f in hits], [("d.txt", 3)])
+
     def test_range_tip_when_the_pushed_sha_is_not_head(self):
         self.commit({".pushscan-allow": "docs/*\n"})
         tip = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.root, check=True,

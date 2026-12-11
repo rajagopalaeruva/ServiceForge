@@ -60,6 +60,18 @@ class PrePushHookTests(unittest.TestCase):
         self.assertNotEqual(code, 0)
         self.assertIn("no usable 'python'", err)
 
+    def test_scanner_exit_2_blocks_with_exit_1_and_the_message(self):
+        # KADR-006: a scan that fails closed (exit 2) is folded into one blocked status by the hook.
+        if not shutil.which("python"):
+            self.skipTest("python not on PATH")
+        pydir = Path(shutil.which("python")).parent
+        (self.cwd / "ai-sdlc" / "scripts").mkdir(parents=True)
+        (self.cwd / "ai-sdlc" / "scripts" / "pipeline.py").write_text("import sys\nsys.exit(2)\n")
+        code, _, err = self.run_hook(PUSH_LINE, [pydir])
+        self.assertEqual(code, 1)
+        self.assertIn("blocked by the push scan", err)
+        self.assertIn(".pushscan-allow", err)
+
     def test_delete_ref_and_empty_input_skip_the_scan(self):
         for stdin in (DELETE_LINE, ""):
             with self.subTest(stdin=stdin):

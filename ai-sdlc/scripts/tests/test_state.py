@@ -723,6 +723,97 @@ class Delivery(unittest.TestCase):
         self.assertEqual(S.validate(s, old), [])
 
 
+class Metrics(unittest.TestCase):
+    """ST-6: `state metrics` appends one block per call to metrics.md. Unset values are `unavailable`."""
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
+        self.folder = self.root / "sdlc-docs/state/workflows/feature-099"
+        self.path = self.folder / "metrics.md"
+        self.run_cli("init", "feature", "99", "--slug", "demo")
+
+    def run_cli(self, *a, at=T1):
+        return cli("state", *a, "--root", str(self.root), "--at", at)
+
+    def make_stage_done(self):
+        self.run_cli("stage-start", "feature-099", at=T0)
+        self.run_cli("stage-done", "feature-099", at=T1)
+        self.run_cli("approve", "feature-099", "--by", "Owner", at=T1)
+
+    def test_values_from_state_and_flags(self):
+        self.make_stage_done()
+        code, out = self.run_cli("metrics", "feature-099", "--stage", "requirements", "--tokens-in", "1200",
+                                 "--tokens-out", "300", "--files-searched", "7", "--files-opened", "3",
+                                 "--files-changed", "2", "--index-status", "fresh",
+                                 "--verify", "pytest = 12 passed", "--verify", "lint = clean")
+        self.assertEqual(code, 0, out)
+        text = self.path.read_text(encoding="utf-8")
+        self.assertNotIn("\r", text)
+        self.assertTrue(text.startswith("# Metrics\n"))
+        for line in ("## requirements", f"- Started: {T0}", f"- Completed: {T1}", "- Elapsed: 1h 0m 0s",
+                     "- Input tokens: 1200", "- Output tokens: 300", "- Total tokens: 1500", "- Attempts: 1",
+                     "- Rework cycles: 0", "- Files searched: 7", "- Files opened: 3", "- Files changed: 2",
+                     "- Index status: fresh", "- Verification: pytest = 12 passed; lint = clean",
+                     "- Gate decision: approved by Owner"):
+            self.assertIn(line + "\n", text, line)
+
+    def test_unset_values_are_unavailable(self):
+        code, out = self.run_cli("metrics", "feature-099", "--stage", "requirements")
+        self.assertEqual(code, 0, out)
+        text = self.path.read_text(encoding="utf-8")
+        for line in ("- Started: unavailable", "- Completed: unavailable", "- Elapsed: unavailable",
+                     "- Input tokens: unavailable", "- Output tokens: unavailable", "- Total tokens: unavailable",
+                     "- Files searched: unavailable", "- Files opened: unavailable", "- Files changed: unavailable",
+                     "- Index status: unavailable", "- Verification: unavailable", "- Gate decision: pending"):
+            self.assertIn(line + "\n", text, line)
+        self.run_cli("metrics", "feature-099", "--stage", "requirements", "--tokens-in", "5")
+        self.assertIn("- Total tokens: unavailable\n", self.path.read_text(encoding="utf-8"))  # one side only
+
+    def test_second_call_appends_one_header(self):
+        for _ in range(2):
+            self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements")[0], 0)
+        text = self.path.read_text(encoding="utf-8")
+        self.assertEqual((text.count("# Metrics"), text.count("## requirements")), (1, 2))
+
+    def test_refusals_and_dry_run(self):
+        self.assertEqual(self.run_cli("metrics", "feature-099")[0], 1)  # needs --stage
+        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "nope")[0], 1)
+        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements", "--tokens-in", "many")[0], 1)
+        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements", "--files-opened", "-1")[0], 1)
+        for bad in ("\u00b2", "\u0663", " 3"):  # superscript, Arabic-Indic digit, space
+            self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements", "--tokens-in", bad)[0], 1, bad)
+        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements", "--tokens-in", "x", "--dry-run")[0], 1)
+        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements", "--dry-run")[0], 0)
+        self.assertFalse(self.path.exists())
+
+    def test_gate_and_rework_are_read_from_state(self):
+        self.make_stage_done()
+        s = S.load(self.folder)
+        s["stages"][0]["approval"] = {"state": None}
+        self.assertIn("- Gate decision: unavailable\n", S.metrics_entry(s, "requirements", {}))
+        del s["stages"][0]["attempts"]
+        self.assertIn("- Attempts: unavailable\n", S.metrics_entry(s, "requirements", {}))
+        s["stages"][0]["attempts"] = None
+        s["stages"][0]["started"] = 5
+        s["stages"][0]["approval"] = "approved"  # hand-corrupted: not a dict
+        out = S.metrics_entry(s, "requirements", {})
+        for line in ("- Attempts: unavailable", "- Gate decision: unavailable", "- Started: 5"):
+            self.assertIn(line + "\n", out, line)
+
+    def test_at_cannot_forge_a_heading_and_huge_counts_are_refused(self):
+        out = S.metrics_entry(S.load(self.folder), "requirements", {}, at="x\n## fake")
+        self.assertIn("- Recorded: x ## fake\n", out)
+        self.assertNotIn("\n## fake", out)
+        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements", "--tokens-in", "9" * 16)[0], 1)
+        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements", "--tokens-in", "0" * 15 + "7")[0], 1)
+        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements", "--tokens-in", "9" * 15)[0], 0)
+
+    def test_elapsed_needs_a_valid_span(self):
+        self.assertEqual(S._elapsed(T1, T0), "unavailable")  # ends before it starts
+        self.assertEqual(S._elapsed("garbage", T0), "unavailable")
+        self.assertEqual(S._elapsed(T0, "2026-12-09T10:00:42+00:00"), "0h 0m 42s")
+
+
 class Writer(unittest.TestCase):
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())

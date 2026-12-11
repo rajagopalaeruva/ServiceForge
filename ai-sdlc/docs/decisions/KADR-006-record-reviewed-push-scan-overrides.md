@@ -74,6 +74,7 @@ Chosen: option 2.
 * Bad: a changed file needs a new entry with a new blob id, and so does each version of a path in one range. A person can write a reason that explains nothing; the field is checked for presence only.
 * Bad: a person or an agent that can edit the file and answer the guard prompt can add an entry and a finding in one push (see "What this does not do"). A legacy glob such as `backend/*` hides every content finding under its directory, including a real secret and a private key block, as today; only IR-8 and review protect against a broad glob.
 * Known limits: the `reviewer` field is typed text, not an identity. The inline marker does not block in the hook (it runs without `--strict`), so a real key with the marker passes with a WARN; a value that the placeholder check ignores counts as no match. A `.pem` or `.key` with a raw, base64 or binary key and no header has no content rule, so only the reviewer's certification covers it. Files whose type changes (`--diff-filter=AMR` excludes `T`) and files added by a merge commit are not scanned by the file-name rules; both gaps exist today and are separate items. The WARN content rules remain noise. A reason or reviewer that looks like an email or a password makes the allow file itself WARN or BLOCK; the header comment says so.
+* The content scan takes `+++ ` and `--- ` as file headers only before the first `@@` of each file diff (GD-8). Inside a hunk, an added `++ ` line or a removed `-- ` line is content and is scanned. Before this fix, an added `++ <secret>` line passed the scan.
 
 ## Confirmation
 Tests in `ai-sdlc/scripts/tests/test_pipeline_tools.py`, in a temporary git repository like `PushTests`:
@@ -90,6 +91,7 @@ Tests in `ai-sdlc/scripts/tests/test_pipeline_tools.py`, in a temporary git repo
 * `--strict` ignores findings hidden by an entry and fails on `inline allow used`;
 * the scanner exits 2 when the scan fails closed, and `.githooks/pre-push` blocks the push with its message and exit 1, because the hook folds every scanner failure into one status (`test_pre_push_hook.py`);
 * the new `DEFAULT_PROTECTED` pattern has a unit test and a `guard-selftest` check;
+* an added line `++ <fake key>`, an added `++ b/other` line and a removed `-- ` line do not change the file name or the line numbers of the findings (GD-8);
 * a legacy glob cannot hide a finding in `.pushscan-allow` itself or the `allow file changed` WARN; an uppercase `.PEM` path triggers the rule and needs an entry with that exact path;
 
 ## More Information
