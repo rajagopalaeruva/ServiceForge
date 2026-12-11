@@ -67,6 +67,8 @@ def run_selftest(root: Path | None = None) -> dict[str, Any]:
         add("guard-protected allows README.md (no output)", code == 0 and not out, f"exit {code}")
         code, out, err = _call("guard-protected", _file("sdlc-docs/state/workflows/feature-001/state.json"))
         add("guard-protected asks for a workflow state.json (ask JSON)", code == 0 and '"permissionDecision":"ask"' in out, f"exit {code}")
+        code, out, err = _call("guard-protected", _file(".pushscan-allow"))
+        add("guard-protected asks for .pushscan-allow (KADR-006)", code == 0 and '"permissionDecision":"ask"' in out, f"exit {code}")
     except Exception as e:   # a guard that cannot even start is the case this check exists for
         add("guard commands start", False, f"{type(e).__name__}: {e}")
 

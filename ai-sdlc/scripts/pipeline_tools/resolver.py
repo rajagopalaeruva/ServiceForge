@@ -16,6 +16,7 @@ DEFAULT_PROTECTED = [
     r"(^|/)(pipeline|ai-sdlc)/config/[^/]+$",  # the resolver config sets layout and ADR folders: editing it is a protected change
     r"(^|/)scripts/pipeline_tools/resolver\.py$",  # holds DEFAULT_PROTECTED: editing it can shrink the guard
     r"(^|/)sdlc-docs/state/workflows/[^/]+/state\.json$",  # ADR-015: only the state command writes it
+    r"^\.pushscan-allow$",  # KADR-006: reviewed push-scan overrides; an agent edit asks the human
 ]
 LEGACY: dict[str, Any] = {
     "spec": "pipeline/features/feature-{n}-*.md",
