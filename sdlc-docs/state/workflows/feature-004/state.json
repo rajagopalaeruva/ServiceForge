@@ -8,10 +8,10 @@
     "id": "feature",
     "version": "0.4.0"
   },
-  "status": "in_progress",
+  "status": "done",
   "created": "2026-12-11T13:50:51Z",
-  "updated": "2026-12-11T17:24:38Z",
-  "current_stage": "push-review",
+  "updated": "2026-12-11T17:48:50Z",
+  "current_stage": null,
   "stages": [
     {
       "id": "requirements",
@@ -170,30 +170,32 @@
     {
       "id": "push-review",
       "phase": "delivery",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "rework_cycles": 0,
       "approval": {
         "state": "not_required"
       },
       "artifacts": [],
       "note": "",
-      "completed": null,
-      "started": null
+      "completed": "2026-12-11T17:44:50Z",
+      "started": "2026-12-11T17:25:00Z"
     },
     {
       "id": "pull-request",
       "phase": "delivery",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "rework_cycles": 0,
       "approval": {
-        "state": "pending"
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-11T17:48:50Z"
       },
       "artifacts": [],
       "note": "",
-      "completed": null,
-      "started": null
+      "completed": "2026-12-11T17:48:50Z",
+      "started": "2026-12-11T17:44:58Z"
     }
   ],
   "checkpoint": {
@@ -231,6 +233,11 @@
   ],
   "delivery": {
     "commit": "6f9929f2ea6fd69e34a92e8d0e9f356f3f72dae8",
-    "branch": "demo/sla-tracking"
+    "branch": "demo/sla-tracking",
+    "base": "framework/loop1-flow1",
+    "pr": {
+      "status": "opened",
+      "url": "https://github.com/rajagopalaeruva/ServiceForge/pull/2"
+    }
   }
 }

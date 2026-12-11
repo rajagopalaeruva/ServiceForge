@@ -341,3 +341,37 @@ One block per recorded stage. A value that was not measured is `unavailable`; no
 - Index status: unavailable
 - Verification: git rev-parse HEAD = 6f9929f; status clean except record files
 - Gate decision: approved by Rajagopal Aeruva
+
+## push-review
+- Recorded: 2026-12-11T17:44:50Z
+- Started: 2026-12-11T17:25:00Z
+- Completed: 2026-12-11T17:44:50Z
+- Elapsed: 0h 19m 50s
+- Input tokens: unavailable
+- Output tokens: unavailable
+- Total tokens: unavailable
+- Attempts: 1
+- Rework cycles: 0
+- Files searched: unavailable
+- Files opened: unavailable
+- Files changed: unavailable
+- Index status: unavailable
+- Verification: push --strict origin/framework/loop1-flow1..HEAD = BLOCK 0 WARN 0; ls-remote = HEAD 79596db
+- Gate decision: not_required
+
+## pull-request
+- Recorded: 2026-12-11T17:48:51Z
+- Started: 2026-12-11T17:44:58Z
+- Completed: 2026-12-11T17:48:50Z
+- Elapsed: 0h 3m 52s
+- Input tokens: unavailable
+- Output tokens: unavailable
+- Total tokens: unavailable
+- Attempts: 1
+- Rework cycles: 0
+- Files searched: unavailable
+- Files opened: unavailable
+- Files changed: unavailable
+- Index status: unavailable
+- Verification: gh pr create by owner = PR #2 opened
+- Gate decision: approved by Rajagopal Aeruva

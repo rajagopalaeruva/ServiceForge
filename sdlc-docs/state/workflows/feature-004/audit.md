@@ -145,3 +145,24 @@
 **AI Response**: "Review approved, option 1: carry CR-1..CR-6; CR-6 stands, CR-5 filled before commit. Recorded by the assistant on the owner's instruction."
 **Context**: code-review-agent: 0 Blocker, 0 Major, 4 Minor, 2 Question; spot-checked by orchestrator
 ---
+
+## commit
+**Timestamp**: 2026-12-11T17:48:51Z
+**User Input**: "1"
+**AI Response**: "Commit C 6f9929f and R1 79596db made after owner approval of file list and message (option 1). Earlier entries written."
+**Context**: 27 files staged by name; state check red per F1-9, owner continued
+---
+
+## push-review
+**Timestamp**: 2026-12-11T17:48:51Z
+**User Input**: "(owner ran git push for framework/loop1-flow1 then demo/sla-tracking after scan; chose option 2 framework-first)"
+**AI Response**: "Push review on origin/framework/loop1-flow1..HEAD: BLOCK 0, WARN 0, safe to push; owner pushed; ls-remote = HEAD 79596db. Agent finding 1 (allow entry removed) was a two-dot diff artefact, checked false."
+**Context**: framework branch pushed first (f74285d, allow-file WARN reviewed by owner)
+---
+
+## pull-request
+**Timestamp**: 2026-12-11T17:48:51Z
+**User Input**: "approve"
+**AI Response**: "PR text approved by owner; owner opened PR #2 (base framework/loop1-flow1, head demo/sla-tracking). Recorded by the assistant on the owner's instruction."
+**Context**: https://github.com/rajagopalaeruva/ServiceForge/pull/2
+---
