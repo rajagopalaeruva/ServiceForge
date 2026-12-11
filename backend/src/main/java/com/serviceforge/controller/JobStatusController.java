@@ -4,7 +4,10 @@ import com.serviceforge.dto.JobStatusRequest;
 import com.serviceforge.exception.InvalidRequestException;
 import com.serviceforge.model.Job;
 import com.serviceforge.model.JobStatus;
+import com.serviceforge.service.JobSlaMapper;
 import com.serviceforge.service.PartsReservationService;
+import java.time.Clock;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,15 +23,22 @@ import org.springframework.web.bind.annotation.RestController;
 public class JobStatusController {
 
     private final PartsReservationService reservationService;
+    private final JobSlaMapper slaMapper;
 
     public JobStatusController(PartsReservationService reservationService) {
+        this(reservationService, new JobSlaMapper(Clock.systemDefaultZone()));
+    }
+
+    @Autowired
+    public JobStatusController(PartsReservationService reservationService, JobSlaMapper slaMapper) {
         this.reservationService = reservationService;
+        this.slaMapper = slaMapper;
     }
 
     @PatchMapping("/api/jobs/{jobId}/status")
     public ResponseEntity<Job> changeStatus(@PathVariable Long jobId,
                                             @RequestBody JobStatusRequest request) {
-        return ResponseEntity.ok(reservationService.changeJobStatus(jobId, parseTarget(request)));
+        return ResponseEntity.ok(slaMapper.toResponse(reservationService.changeJobStatus(jobId, parseTarget(request))));
     }
 
     /** Accepts only the text COMPLETED or CANCELLED; the message names the field, not the value. */

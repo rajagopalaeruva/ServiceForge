@@ -128,7 +128,7 @@ class Feature2RegressionHttpTest {
         JsonNode jobList = JSON.readTree(jobs.getResponse().getContentAsString());
         assertEquals(2, jobList.size(), "technician 1 has two seeded jobs");
         for (JsonNode j : jobList) {
-            assertEquals(keys("id", "technicianId", "customerName", "startTime", "endTime", "status"),
+            assertEquals(keys("id", "technicianId", "customerName", "startTime", "endTime", "status", "slaDeadline", "slaBreached"),
                     fieldNames(j), "job fields");
             assertEquals("SCHEDULED", j.get("status").asText());
         }
@@ -149,7 +149,7 @@ class Feature2RegressionHttpTest {
                         """));
         assertEquals(201, created.getResponse().getStatus());
         JsonNode job = JSON.readTree(created.getResponse().getContentAsString());
-        assertEquals(keys("id", "technicianId", "customerName", "startTime", "endTime", "status"), fieldNames(job));
+        assertEquals(keys("id", "technicianId", "customerName", "startTime", "endTime", "status", "slaDeadline", "slaBreached"), fieldNames(job));
         assertEquals(2, job.get("technicianId").asInt());
         assertEquals("Contract Customer", job.get("customerName").asText());
         assertEquals("SCHEDULED", job.get("status").asText());

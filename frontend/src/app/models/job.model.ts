@@ -7,6 +7,8 @@ export interface Job {
   startTime: string;  // ISO local date-time string, e.g. "2026-07-10T09:00:00"
   endTime: string;
   status: JobStatus;
+  slaDeadline: string;
+  slaBreached: boolean;
 }
 
 export interface BookJobRequest {
