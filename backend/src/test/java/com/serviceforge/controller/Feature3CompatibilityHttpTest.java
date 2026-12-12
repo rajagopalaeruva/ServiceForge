@@ -105,7 +105,7 @@ class Feature3CompatibilityHttpTest {
     @Test
     void F3_NFR_4_featureOneBookingAndListingKeepStatusCodesAndFieldNames() throws Exception {
         Set<String> fields = new TreeSet<>(List.of(
-                "id", "technicianId", "customerName", "startTime", "endTime", "status"));
+                "id", "technicianId", "customerName", "startTime", "endTime", "status", "slaDeadline", "slaBreached"));
         String booking = "{\"technicianId\":3,\"customerName\":\"Compat Customer\","
                 + "\"startTime\":\"2033-06-06T09:00:00\",\"endTime\":\"2033-06-06T10:00:00\"}";
 
