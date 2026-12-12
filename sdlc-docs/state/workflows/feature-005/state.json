@@ -1,0 +1,226 @@
+{
+  "schema_version": 3,
+  "id": "feature-005",
+  "type": "feature",
+  "number": 5,
+  "slug": "wo-list-filter",
+  "workflow": {
+    "id": "feature",
+    "version": "0.4.0"
+  },
+  "status": "in_progress",
+  "created": "2026-12-12T07:08:08Z",
+  "updated": "2026-12-12T14:43:55Z",
+  "current_stage": "push-review",
+  "stages": [
+    {
+      "id": "requirements",
+      "phase": "planning",
+      "status": "done",
+      "attempts": 2,
+      "rework_cycles": 1,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-12T08:51:28Z"
+      },
+      "note": "",
+      "started": "2026-12-12T08:33:45Z",
+      "first_started": "2026-12-12T07:08:13Z",
+      "completed": "2026-12-12T08:51:28Z"
+    },
+    {
+      "id": "user-stories",
+      "phase": "planning",
+      "status": "done",
+      "attempts": 2,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "started": "2026-12-12T08:52:14Z",
+      "first_started": "2026-12-12T07:26:06Z",
+      "completed": "2026-12-12T08:53:17Z"
+    },
+    {
+      "id": "workflow-planning",
+      "phase": "planning",
+      "status": "done",
+      "attempts": 2,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-12T09:04:57Z"
+      },
+      "note": "",
+      "started": "2026-12-12T08:57:46Z",
+      "first_started": "2026-12-12T07:30:18Z",
+      "completed": "2026-12-12T09:04:57Z"
+    },
+    {
+      "id": "adr",
+      "phase": "design",
+      "status": "done",
+      "attempts": 2,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "started": "2026-12-12T09:05:12Z",
+      "first_started": "2026-12-12T07:34:19Z",
+      "completed": "2026-12-12T09:08:45Z"
+    },
+    {
+      "id": "design-review",
+      "phase": "design",
+      "status": "done",
+      "attempts": 2,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-12T09:14:12Z"
+      },
+      "note": "",
+      "started": "2026-12-12T09:12:12Z",
+      "first_started": "2026-12-12T07:53:25Z",
+      "completed": "2026-12-12T09:14:12Z"
+    },
+    {
+      "id": "plan",
+      "phase": "planning",
+      "status": "done",
+      "attempts": 2,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-12T09:22:32Z"
+      },
+      "note": "",
+      "started": "2026-12-12T09:14:17Z",
+      "first_started": "2026-12-12T07:59:35Z",
+      "completed": "2026-12-12T09:22:32Z"
+    },
+    {
+      "id": "build",
+      "phase": "development",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "completed": "2026-12-12T14:03:04Z",
+      "started": "2026-12-12T09:25:42Z",
+      "first_started": "2026-12-12T09:25:42Z"
+    },
+    {
+      "id": "test",
+      "phase": "testing",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-12T14:30:13Z"
+      },
+      "note": "",
+      "completed": "2026-12-12T14:30:13Z",
+      "started": "2026-12-12T14:06:40Z",
+      "first_started": "2026-12-12T14:06:40Z"
+    },
+    {
+      "id": "review",
+      "phase": "review",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-12T14:40:24Z"
+      },
+      "note": "",
+      "completed": "2026-12-12T14:40:24Z",
+      "started": "2026-12-12T14:34:24Z",
+      "first_started": "2026-12-12T14:34:24Z"
+    },
+    {
+      "id": "commit",
+      "phase": "delivery",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-12T14:43:55Z"
+      },
+      "note": "",
+      "completed": "2026-12-12T14:43:55Z",
+      "started": "2026-12-12T14:42:47Z",
+      "first_started": "2026-12-12T14:42:47Z"
+    },
+    {
+      "id": "push-review",
+      "phase": "delivery",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "completed": null,
+      "started": null
+    },
+    {
+      "id": "pull-request",
+      "phase": "delivery",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "pending"
+      },
+      "note": "",
+      "completed": null,
+      "started": null
+    }
+  ],
+  "checkpoint": {
+    "stage": "push-review",
+    "step": "auto: after approve",
+    "at": "2026-12-12T14:43:55Z",
+    "commit": "d2415aa"
+  },
+  "migrated_from": null,
+  "project_type": "brownfield",
+  "depth": "standard",
+  "units": [
+    {
+      "name": "wo-list-filter",
+      "status": "pending"
+    }
+  ],
+  "spec_changes": [
+    {
+      "version": "2",
+      "reason": "Owner requests sort parameters (sortBy field and sortDir direction) and an explicit maximum page size (size above max returns 400) on GET /api/jobs, before build starts.",
+      "by": "Rajagopal Aeruva",
+      "at": "2026-12-12T08:33:45Z",
+      "from_stage": "build",
+      "cycle": 1
+    }
+  ],
+  "delivery": {
+    "commit": "d2415aaed0ebcbf81f00587d076f05865119cd90",
+    "branch": "demo/wo-list-filter"
+  }
+}
