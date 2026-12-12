@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "stage": "requirements",
+      "k": 1,
+      "at": "2026-12-12T07:15:10Z",
+      "files": {
+        "spec.md": "5791e40c5ae4ce42dc448d49d98875dc31e35c44704601338d200234da818d19"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "requirements",
+      "k": 2,
+      "at": "2026-12-12T07:19:33Z",
+      "files": {
+        "spec.md": "7fa2b407be0351259f9b5b72d013241d07278d3492d33683c7435c69f0dc7026"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "requirements",
+      "k": 3,
+      "at": "2026-12-12T07:24:12Z",
+      "files": {
+        "spec.md": "bcf2125efe3d247f58c7760c892d7a3f4cb5ca25898ae91810181098548b6dd6"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "workflow-planning",
+      "k": 1,
+      "at": "2026-12-12T07:32:51Z",
+      "files": {
+        "planning/workflow-plan.md": "c5443a55cc5f074a0f632e2ee0243ea59eb3604e95e12e76578fa007d2c13eed"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "design-review",
+      "k": 1,
+      "at": "2026-12-12T07:56:06Z",
+      "files": {
+        "adr/ADR-018-read-list-parameters-as-raw-text-and-validate-strictly-by-hand.md": "340671013409dd74e0ad6a9e058da0e9e728ec1881ac8020e04f208387a5001c",
+        "adr/ADR-019-filter-and-page-one-unlocked-copy-of-the-job-list.md": "4a4cc8a076ac94785a0d5be5039fd7665c1970bb984e3fbd3f4c00ab7141ab73"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "plan",
+      "k": 1,
+      "at": "2026-12-12T08:06:10Z",
+      "files": {
+        "plan.md": "35eea3dc7006fc477131a61969ecff4391a9cd53046e9e86369675c9cd253c67",
+        "decisions.md": "missing"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "plan",
+      "k": 2,
+      "at": "2026-12-12T08:12:57Z",
+      "files": {
+        "plan.md": "4f204c1c0967b8b1b719f3c65ab533a5ddfeefdf9fe3a6bab6dee344a3dd1cc1",
+        "decisions.md": "missing"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "plan",
+      "k": 3,
+      "at": "2026-12-12T08:23:34Z",
+      "files": {
+        "plan.md": "83393ba4c4e5d0f198c536f3933a8c47ff44f182f2b3d089ff9eb8f808e267f1",
+        "decisions.md": "missing"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "plan",
+      "k": 4,
+      "at": "2026-12-12T08:26:26Z",
+      "files": {
+        "plan.md": "42ec0ea73617c957ca31c22d35f10da818a17ba59fc81e8cd4fc0accaa9b57c2",
+        "decisions.md": "missing"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "requirements",
+      "k": 4,
+      "at": "2026-12-12T08:37:36Z",
+      "files": {
+        "spec.md": "7f47ab9d412f17d998b0dfc6a72cab57f64dbfe7644bea41e285fae1436ccf91"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "requirements",
+      "k": 5,
+      "at": "2026-12-12T08:51:22Z",
+      "files": {
+        "spec.md": "b1319649838f369ea954195cc3be2f94f4da94cecc7880962ace003abc7a5a4d"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "workflow-planning",
+      "k": 2,
+      "at": "2026-12-12T09:04:12Z",
+      "files": {
+        "planning/workflow-plan.md": "8f3f1c24034eb0dfad76103b220c2cb257e76acbdd49587c9fbbdf33f41e27a6"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "design-review",
+      "k": 2,
+      "at": "2026-12-12T09:13:12Z",
+      "files": {
+        "adr/ADR-018-read-list-parameters-as-raw-text-and-validate-strictly-by-hand.md": "082f74b025a3593e8163358efd603daf55ad3a31a6a97f48dd68d3183169c4b7",
+        "adr/ADR-019-filter-and-page-one-unlocked-copy-of-the-job-list.md": "b64a18c33fdf68f5e99eec6388d2704e6e3cf0567b8b48985e6be2cde66ec997"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "plan",
+      "k": 5,
+      "at": "2026-12-12T09:21:55Z",
+      "files": {
+        "plan.md": "68bd17b4eef354f274c5dad3937956d696e7981868f09b45c45a0d210de0c6d3",
+        "decisions.md": "missing"
+      },
+      "reviews": 0
+    }
+  ]
+}
