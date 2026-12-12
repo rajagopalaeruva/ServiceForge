@@ -649,7 +649,7 @@ class AllowFileGrammarTests(unittest.TestCase):
     def test_the_current_repo_allow_file_is_valid(self):
         data = (Path(__file__).resolve().parents[3] / ".pushscan-allow").read_bytes()
         entries, globs = push.parse_allow(data)
-        self.assertEqual((len(entries), len(globs)), (0, 3))
+        self.assertEqual((len(entries), len(globs)), (0, 4))
 
     def test_rules_that_cannot_be_overridden(self):
         for rule in ("Environment file", "SSH private key", "Credentials file", "Terraform state",

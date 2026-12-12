@@ -541,7 +541,10 @@ def cmd_state(args, kit):
             return 0
         with (contextlib.nullcontext() if args.dry_run else st.Lock(folder)):
             if c == "migrate-workflow":
+                before = {x["id"] for x in s["stages"]}
                 s, defn = st.migrate_workflow(s, kit, args.at)
+                for hint in st.migration_hints(s, before):
+                    print(hint)
             elif c == "set-plan":
                 units = None if args.units is None else [x.strip() for x in args.units.split(",") if x.strip()]
                 s = st.set_plan(s, args.project_type, args.depth, units, args.at)

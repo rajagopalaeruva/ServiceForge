@@ -19,11 +19,13 @@ Before the plan goes to review, check that: every `Must` functional requirement 
 
 Task IDs are `T-n`, stable, never reused. A withdrawn task is marked *Withdrawn*, not deleted. Keep each task small enough to build and check on its own.
 
-| ID | Task | Covers (FR / NFR / ADR) | Depends on | Owner (role or sub-agent) | Inputs | Output | Done check | Human gate | Status |
-|---|---|---|---|---|---|---|---|---|---|
-| T-1 | | | — | | | | e.g. `F2_AC_1` passes | none | Todo |
+| ID | Task | Covers (FR / NFR / ADR) | Depends on | Owner (role or sub-agent) | Inputs | Output | Done check | Human gate | Status | Stage |
+|---|---|---|---|---|---|---|---|---|---|---|
+| T-1 | | | — | | | | e.g. `F2_AC_1` passes | none | Todo | build |
 
 Status: Todo, Doing, Built (Developer), Verified (Tester). A task is done only when its done check has been run and the result is recorded.
+
+Stage: the workflow stage the task belongs to (`build`, `test`, `review`, ...). Empty means `build`. `aisdlc.py state check` counts a task only after its stage is done, so a test task may stay Todo while `build` is done. A plan without the Stage column counts every task against `build` and `test`.
 
 ## 3. Agent blueprint
 

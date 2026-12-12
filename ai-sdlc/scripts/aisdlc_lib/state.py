@@ -336,6 +336,7 @@ def _word(cell, words):
 
 
 def _tasks(plan):
+    """Plan task rows as (id, status, stage). stage is the optional 11th column `Stage` (F1-9), else ""."""
     out = []
     try:
         lines = Path(plan).read_text(encoding="utf-8-sig").splitlines()
@@ -344,9 +345,36 @@ def _tasks(plan):
     for line in lines:
         if re.match(r"^\|\s*(T-[\w]+)\s*\|", line, re.I):
             cells = [c.strip() for c in line.strip().strip("|").split("|")]
-            if len(cells) >= 10:
-                out.append(cells[9])
+            if len(cells) >= 10 and not cells[9].lower().startswith("withdrawn"):  # a withdrawn task is never built
+                stage = cells[10].strip("`* ").lower() if len(cells) > 10 else ""
+                out.append((cells[0], cells[9], "" if stage in ("-", "—", "n/a") else stage))
     return out
+
+
+def _task_findings(tasks, st, done):
+    """F1-9: a task counts against the stage named in its Stage cell (empty means build).
+    A plan without any Stage cell keeps the earlier rule: every task counts against build and test."""
+    ok = ("Built", "Verified")
+    status = [t[1] for t in tasks]
+    if not any(t[2] for t in tasks):
+        errs = []
+        if done("build") and any(x not in ok for x in status):
+            errs.append("build is done but a plan task is not Built or Verified")
+        if done("test") and (any(x not in ok for x in status) or "Verified" not in status):
+            errs.append("test is done but a plan task is still open or none is Verified")
+        return errs
+    errs, open_by = [], {}
+    for tid, stat, stage in tasks:
+        stage = stage or "build"
+        if stage not in st:
+            errs.append(f"plan task {tid} has Stage {stage!r}, which is not a stage of this workflow")
+        elif done(stage) and stat not in ok:
+            open_by.setdefault(stage, []).append(tid)
+    for stage, ids in open_by.items():
+        errs.append(f"{stage} is done but a plan task is not Built or Verified: {', '.join(ids)}")
+    if done("test") and not any(t[1] == "Verified" for t in tasks if done(t[2] or "build")):
+        errs.append("test is done but no plan task of a done stage is Verified")
+    return errs
 
 
 def _adr_info(adr_dir, number):
@@ -397,10 +425,8 @@ def consistency(s, folder, adr_dir=None):
             if w not in PLAN_OK:
                 errs.append(f"plan is done but plan.md Status is {w!r}")
         tasks = _tasks(folder / "plan.md")
-        if done("build") and tasks and any(t not in ("Built", "Verified") for t in tasks):
-            errs.append("build is done but a plan task is not Built or Verified")
-        if done("test") and tasks and (any(t not in ("Built", "Verified") for t in tasks) or "Verified" not in tasks):
-            errs.append("test is done but a plan task is still open or none is Verified")
+        if tasks:
+            errs += _task_findings(tasks, st, done)
     elif s["type"] == "bug":
         cell = _status_cell(folder / "bug.md")
         w = _word(cell, BUG_ORDER + ["Deferred", "Routed to BA", "Cannot Reproduce", "Duplicate", "Rejected", "Reopened"])
@@ -621,13 +647,17 @@ def _rework(s, adef, to, cap=None, override=False, by=None, note=None):
         if st["id"] == to:
             later = True
             st.update(status="in_progress", attempts=st["attempts"] + 1, rework_cycles=cycles + 1,
-                      completed=None, approval={"state": "pending" if adef[to] else "not_required"})
+                      completed=None, note="", approval={"state": "pending" if adef[to] else "not_required"})  # F1-4: a note from the earlier cycle no longer applies
             if over:
                 st["note"] = f"{st['note']}; {over}" if st.get("note") else over
         elif later:
-            st.update(status="pending", completed=None, started=None,
+            st.update(status="pending", completed=None, started=None, note="",  # F1-5: same as F1-4 for the reset stages
                       approval={"state": "pending" if adef[st["id"]] else "not_required"})
     s["status"] = "in_progress"
+    order = [x["id"] for x in s["stages"]]
+    cp = s.get("checkpoint")
+    if isinstance(cp, dict) and cp.get("stage") in order and order.index(cp["stage"]) >= order.index(to):
+        s["checkpoint"] = None  # F1-3: the work it pointed at was reset; apply() sets a fresh auto checkpoint
     return target["rework_cycles"]
 
 
@@ -647,6 +677,12 @@ def apply(s, defn, cmd, at=None, stage=None, by=None, note=None, step=None, comm
         _expect(st, "pending", "failed")
         if s["status"] in ("deferred", "abandoned", "done"):
             raise StateError(f"workflow is {s['status']}")
+        for prev in s["stages"]:  # F1-10: stages run in workflow order; a stage's gate assumes the earlier stages are finished
+            if prev["id"] == sid:
+                break
+            if prev["status"] not in ("done", "skipped"):
+                raise StateError(f"cannot start {sid}: earlier stage {prev['id']} is {prev['status']} "
+                                 f"(finish or skip it first)")
         st.update(status="in_progress", attempts=st["attempts"] + 1, started=at)
         s["status"] = "in_progress"
     elif cmd == "stage-done":
@@ -738,10 +774,12 @@ def apply(s, defn, cmd, at=None, stage=None, by=None, note=None, step=None, comm
     else:
         raise StateError(f"unknown command '{cmd}'")
     _refresh(s, at)
-    if s["checkpoint"] is None and s["status"] not in ("not_started", "done", "abandoned"):
+    auto = isinstance(s["checkpoint"], dict) and str(s["checkpoint"].get("step", "")).startswith("auto:") and cmd != "checkpoint"  # F1-3: an auto checkpoint follows the workflow; one set with `checkpoint` is kept
+    if (s["checkpoint"] is None or auto) and s["status"] not in ("not_started", "done", "abandoned"):
         # an open workflow always has a resume point; commands that start work set one automatically
+        old = s["checkpoint"]["commit"] if auto else None
         s["checkpoint"] = {"stage": s["current_stage"], "step": "auto: after " + cmd, "at": at,
-                           "commit": commit or "unknown"}
+                           "commit": commit or old or "unknown"}
     return s
 
 
@@ -768,6 +806,21 @@ def migrate_workflow(s, kit, at=None):
         s["status"] = "in_progress"
         _refresh(s, s["updated"])
     return s, defn
+
+
+def migration_hints(s, before):
+    """F1-10: a stage added before later work blocks stage-start of the later stages until it is run or skipped."""
+    out, seen_new = [], []
+    for st in s["stages"]:
+        if st["id"] not in before:
+            seen_new.append(st["id"])
+            out.append(f"added stage {st['id']} (pending)")
+        elif seen_new and st["status"] != "pending":
+            out.append(f"stage {', '.join(seen_new)} was added before {st['id']} ({st['status']}): run it, or "
+                       f"`state skip <id> --stage <stage> --note <reason>` (add --by <human> if it is not "
+                       f"conditional), before the next stage-start")
+            break
+    return out
 
 
 def resume_text(s, cap=None):

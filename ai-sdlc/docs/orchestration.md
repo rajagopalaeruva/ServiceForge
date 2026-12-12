@@ -103,6 +103,7 @@ Changes after `Approved` are change requests: the BA revises the spec, bumps the
 
 ### 7 — Review and merge
 
+- **Entry gate:** there is no `pipeline.py gate` role for review. `aisdlc.py state stage-start <id> --stage review` is the gate: like every stage, it refuses to start while an earlier stage is not `done` or `skipped` (F1-10), so `test` must be finished.
 - **What it does:** the Developer prepares a short change summary (what changed, tests run, anything not verified). The Reviewer agent (code mode) checks the diff against the plan task, the spec and the ADRs and records `RV-n` items in the plan's review table.
 - **Human decision:** the human approves the review result. Nothing merges on a failed gate or an open Blocker. Agents never merge: the human does, after the delivery stages below.
 

@@ -16,6 +16,8 @@ Planning fields (all optional, set with `aisdlc.py state set-plan <workflow-id> 
 
 A conditional stage that does not run is `skipped` with a note stating the reason. Update the state in the same interaction in which a stage changes.
 
+Stages run in workflow order: `stage-start` refuses a stage while an earlier one is not `done` or `skipped` (F1-10). `rework` and `spec-change` clear the `note` of the target stage and every later stage, so a stage that was skipped is skipped again with a fresh note (F1-4, F1-5). An automatic checkpoint follows the current stage; one set with `state checkpoint` is kept until a rework resets its stage (F1-3).
+
 ## `audit.md`: append-only interaction log
 
 Log every user input and every significant AI action with a timestamp. Capture the user's complete raw input; never summarize or paraphrase it.

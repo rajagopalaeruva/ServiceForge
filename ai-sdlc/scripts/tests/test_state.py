@@ -275,6 +275,61 @@ class Commands(unittest.TestCase):
         self.assertIn("requirements", text)
         self.assertIn("task 3 of 7", text)
 
+    def test_stage_start_refuses_a_stage_before_the_earlier_ones_finish_f1_10(self):
+        with self.assertRaises(S.StateError) as e:
+            S.apply(self.s, self.defn, "stage-start", at=T1, stage="review")
+        self.assertIn("earlier stage requirements is pending", str(e.exception))
+        s = S.apply(self.s, self.defn, "stage-start", at=T1)
+        with self.assertRaises(S.StateError):  # in_progress is not finished either
+            S.apply(s, self.defn, "stage-start", at=T1, stage=self.defn[1]["id"])
+        s = S.apply(s, self.defn, "fail", at=T1, note="gate failed")
+        with self.assertRaises(S.StateError):  # failed is not finished
+            S.apply(s, self.defn, "stage-start", at=T1, stage=self.defn[1]["id"])
+        s = S.apply(s, self.defn, "stage-start", at=T1)  # the failed stage itself may be retried
+        s = S.apply(S.apply(s, self.defn, "stage-done", at=T1), self.defn, "approve", at=T1, by="Owner")
+        cond = next(d["id"] for d in self.defn if d.get("conditional"))
+        s = S.apply(s, self.defn, "skip", at=T1, stage=cond, note="internal change")
+        nxt = self.defn[[d["id"] for d in self.defn].index(cond) + 1]["id"]
+        self.assertEqual(self.stage(S.apply(s, self.defn, "stage-start", at=T1, stage=nxt), nxt)["status"],
+                         "in_progress")  # a skipped earlier stage counts as finished
+
+    def test_migration_hint_for_a_stage_added_before_later_work_f1_10(self):
+        s = run_all(self.s, self.defn)
+        ids = [x["id"] for x in s["stages"]]
+        added, later = ids[2], ids[3]
+        st = self.stage(s, added)
+        st.update(status="pending", completed=None, started=None, approval={"state": "pending"} if
+                  self.defn[2]["approval"] else {"state": "not_required"})
+        hints = S.migration_hints(s, set(ids) - {added})
+        self.assertEqual(hints[0], f"added stage {added} (pending)")
+        self.assertIn(f"was added before {later} (done)", hints[1])
+        self.assertEqual(S.migration_hints(s, set(ids)), [])  # nothing added, nothing printed
+
+    def test_auto_checkpoint_follows_the_workflow_f1_3(self):
+        s = S.apply(self.s, self.defn, "stage-start", at=T1)
+        self.assertTrue(s["checkpoint"]["step"].startswith("auto:"))
+        s = S.apply(S.apply(s, self.defn, "stage-done", at=T1), self.defn, "approve", at=T1, by="Owner")
+        self.assertEqual(s["checkpoint"]["stage"], s["current_stage"])
+        self.assertEqual(s["checkpoint"]["step"], "auto: after approve")
+        s = S.apply(s, self.defn, "block", at=T1, note="waiting", commit="c0ffee1")
+        s = S.apply(s, self.defn, "unblock", at=T1)
+        self.assertEqual(s["checkpoint"]["commit"], "c0ffee1")  # a later command without --commit keeps it
+        s = S.apply(s, self.defn, "checkpoint", at=T1, step="task 3 of 7", commit="abc1234")
+        s = S.apply(s, self.defn, "stage-start", at=T1)
+        self.assertEqual(s["checkpoint"]["step"], "task 3 of 7")  # a checkpoint set by hand is kept
+        s = S.apply(run_all(self.s, self.defn), self.defn, "rework", at=T1, to="plan")
+        self.assertEqual((s["checkpoint"]["stage"], s["checkpoint"]["step"]), ("plan", "auto: after rework"))
+
+    def test_rework_clears_notes_of_the_reset_stages_f1_4_f1_5(self):
+        s = run_all(self.s, self.defn)
+        for st in s["stages"]:
+            if st["id"] in ("plan", "build", "requirements"):
+                st["note"] = "old note"
+        s = S.apply(s, self.defn, "rework", at=T1, to="plan")
+        self.assertEqual((self.stage(s, "plan")["note"], self.stage(s, "build")["note"]), ("", ""))
+        self.assertEqual(self.stage(s, "requirements")["note"], "old note")  # a stage before the target keeps it
+        self.assertEqual(S.validate(s, self.defn), [])
+
     def test_checkpoint_needs_step_and_commit(self):
         with self.assertRaises(S.StateError):
             S.apply(self.s, self.defn, "checkpoint", at=T1)
@@ -932,6 +987,39 @@ class Consistency(unittest.TestCase):
         self.assertEqual([e for e in S.consistency(self.s, self.folder, self.adr) if "build" in e], [])
         self.mark_done("test")
         self.assertTrue(any("none is Verified" in e for e in S.consistency(self.s, self.folder, self.adr)))
+
+    def test_stage_column_counts_tasks_against_their_own_stage_f1_9(self):
+        row = "| {} | x | FR-1 | - | dev | in | out | check | no | {} | {} |\n"
+        (self.folder / "spec.md").write_text("| **Status** | Approved |\n")
+        plan = self.folder / "plan.md"
+        head = "| **Status** | Approved |\n"
+        plan.write_text(head + row.format("T-1", "Built", "build") + row.format("T-2", "Todo", "test")
+                        + row.format("T-3", "Todo", ""))
+        self.mark_done("requirements", "adr", "design-review", "plan", "build")
+        errs = [e for e in S.consistency(self.s, self.folder, self.adr) if "task" in e]
+        self.assertEqual(errs, ["build is done but a plan task is not Built or Verified: T-3"])  # empty Stage = build
+        plan.write_text(head + row.format("T-1", "Built", "build") + row.format("T-2", "Todo", "test"))
+        self.assertEqual([e for e in S.consistency(self.s, self.folder, self.adr) if "task" in e], [])
+        self.mark_done("test")
+        errs = [e for e in S.consistency(self.s, self.folder, self.adr) if "task" in e]
+        self.assertIn("test is done but a plan task is not Built or Verified: T-2", errs)
+        self.assertIn("test is done but no plan task of a done stage is Verified", errs)
+        plan.write_text(head + row.format("T-1", "Built", "build") + row.format("T-2", "Verified", "`test`"))
+        self.assertEqual([e for e in S.consistency(self.s, self.folder, self.adr) if "task" in e], [])
+        plan.write_text(head + row.format("T-1", "Built", "deploy"))
+        self.assertTrue(any("Stage 'deploy'" in e for e in S.consistency(self.s, self.folder, self.adr)))
+        plan.write_text(head + row.format("T-1", "Verified", "Build") + row.format("T-2", "Withdrawn", "test")
+                        + row.format("T-3", "Verified", "—"), encoding="utf-8")  # capitals, a withdrawn task, a dash for empty
+        self.assertEqual([e for e in S.consistency(self.s, self.folder, self.adr) if "task" in e], [])
+
+    def test_plan_without_stage_column_keeps_the_old_rule_f1_9(self):
+        row = "| {} | x | FR-1 | - | dev | in | out | check | no | {} |\n"
+        (self.folder / "spec.md").write_text("| **Status** | Approved |\n")
+        (self.folder / "plan.md").write_text("| **Status** | Approved |\n" + row.format("T-1", "Built")
+                                             + row.format("T-2", "Todo"))
+        self.mark_done("requirements", "adr", "design-review", "plan", "build")
+        self.assertIn("build is done but a plan task is not Built or Verified",
+                      S.consistency(self.s, self.folder, self.adr))
 
     def test_adr_rows(self):
         self.mark_done("requirements", "adr")
