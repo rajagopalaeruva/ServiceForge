@@ -286,3 +286,60 @@ One block per recorded stage. A value that was not measured is `unavailable`; no
 - Index status: unavailable
 - Verification: unavailable
 - Gate decision: approved by Rajagopal Aeruva
+
+## commit
+- Recorded: 2026-12-12T14:44:10Z
+- Started: 2026-12-12T14:42:47Z
+- Completed: 2026-12-12T14:43:55Z
+- First started: 2026-12-12T14:42:47Z
+- Elapsed (last attempt): 0h 1m 8s
+- Elapsed (since first start): 0h 1m 8s
+- Input tokens: unavailable
+- Output tokens: unavailable
+- Total tokens: unavailable
+- Attempts: 1
+- Rework cycles: 0
+- Files searched: unavailable
+- Files opened: unavailable
+- Files changed: unavailable
+- Index status: unavailable
+- Verification: unavailable
+- Gate decision: approved by Rajagopal Aeruva
+
+## push-review
+- Recorded: 2026-12-12T14:50:29Z
+- Started: 2026-12-12T14:45:14Z
+- Completed: 2026-12-12T14:50:21Z
+- First started: 2026-12-12T14:45:14Z
+- Elapsed (last attempt): 0h 5m 7s
+- Elapsed (since first start): 0h 5m 7s
+- Input tokens: unavailable
+- Output tokens: unavailable
+- Total tokens: unavailable
+- Attempts: 1
+- Rework cycles: 0
+- Files searched: unavailable
+- Files opened: unavailable
+- Files changed: unavailable
+- Index status: unavailable
+- Verification: unavailable
+- Gate decision: not_required
+
+## pull-request
+- Recorded: 2026-12-12T15:20:49Z
+- Started: 2026-12-12T15:17:42Z
+- Completed: 2026-12-12T15:20:49Z
+- First started: 2026-12-12T15:17:42Z
+- Elapsed (last attempt): 0h 3m 7s
+- Elapsed (since first start): 0h 3m 7s
+- Input tokens: unavailable
+- Output tokens: unavailable
+- Total tokens: unavailable
+- Attempts: 1
+- Rework cycles: 0
+- Files searched: unavailable
+- Files opened: unavailable
+- Files changed: unavailable
+- Index status: unavailable
+- Verification: unavailable
+- Gate decision: approved by Rajagopal Aeruva

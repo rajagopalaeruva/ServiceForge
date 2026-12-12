@@ -8,10 +8,10 @@
     "id": "feature",
     "version": "0.4.0"
   },
-  "status": "in_progress",
+  "status": "done",
   "created": "2026-12-12T07:08:08Z",
-  "updated": "2026-12-12T14:43:55Z",
-  "current_stage": "push-review",
+  "updated": "2026-12-12T15:20:49Z",
+  "current_stage": null,
   "stages": [
     {
       "id": "requirements",
@@ -170,35 +170,39 @@
     {
       "id": "push-review",
       "phase": "delivery",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "rework_cycles": 0,
       "approval": {
         "state": "not_required"
       },
       "note": "",
-      "completed": null,
-      "started": null
+      "completed": "2026-12-12T14:50:21Z",
+      "started": "2026-12-12T14:45:14Z",
+      "first_started": "2026-12-12T14:45:14Z"
     },
     {
       "id": "pull-request",
       "phase": "delivery",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "rework_cycles": 0,
       "approval": {
-        "state": "pending"
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-12T15:20:49Z"
       },
       "note": "",
-      "completed": null,
-      "started": null
+      "completed": "2026-12-12T15:20:49Z",
+      "started": "2026-12-12T15:17:42Z",
+      "first_started": "2026-12-12T15:17:42Z"
     }
   ],
   "checkpoint": {
-    "stage": "push-review",
-    "step": "auto: after approve",
-    "at": "2026-12-12T14:43:55Z",
-    "commit": "d2415aa"
+    "stage": "pull-request",
+    "step": "auto: after stage-done",
+    "at": "2026-12-12T15:20:48Z",
+    "commit": "5c1d398"
   },
   "migrated_from": null,
   "project_type": "brownfield",
@@ -221,6 +225,11 @@
   ],
   "delivery": {
     "commit": "d2415aaed0ebcbf81f00587d076f05865119cd90",
-    "branch": "demo/wo-list-filter"
+    "branch": "demo/wo-list-filter",
+    "base": "framework/loop1-flow1",
+    "pr": {
+      "status": "opened",
+      "url": "https://github.com/rajagopalaeruva/ServiceForge/pull/3"
+    }
   }
 }
