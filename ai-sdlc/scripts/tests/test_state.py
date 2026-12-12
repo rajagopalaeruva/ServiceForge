@@ -341,12 +341,12 @@ class Commands(unittest.TestCase):
         shutil.copytree(KIT, kit, ignore=shutil.ignore_patterns("tools", "docs", "scripts", "node_modules", "__pycache__"))
         s, _ = S.new_state(kit, "feature", 1, "demo", at=T1)
         wf = kit / "workflows" / "feature.yaml"
-        text = wf.read_text(encoding="utf-8").replace("version: 0.4.0", "version: 0.5.0")
+        text = wf.read_text(encoding="utf-8").replace("version: 0.5.0", "version: 0.6.0")
         text += ("  - id: release\n    phase: review\n    maker: orchestrator-agent\n    checker: null\n"
                  "    gate: x\n    approval: true\n    outputs:\n      - id: notes\n        kind: product\n")
         wf.write_text(text, encoding="utf-8")
         s2, defn = S.migrate_workflow(s, kit, T1)
-        self.assertEqual(s2["workflow"]["version"], "0.5.0")
+        self.assertEqual(s2["workflow"]["version"], "0.6.0")
         self.assertEqual(s2["stages"][-1]["id"], "release")
         self.assertEqual(S.validate(s2, defn), [])
 
@@ -703,7 +703,7 @@ class Delivery(unittest.TestCase):
         s = {**copy.deepcopy(self.s), "schema_version": 1, "workflow": {"id": "feature", "version": "0.3.0"},
              "stages": [S._blank(d) for d in old]}
         s2, defn = S.migrate_workflow(s, KIT, T1)
-        self.assertEqual((s2["schema_version"], s2["workflow"]["version"]), (2, "0.4.0"))
+        self.assertEqual((s2["schema_version"], s2["workflow"]["version"]), (2, "0.5.0"))
         self.assertEqual([x["status"] for x in s2["stages"][-3:]], ["pending"] * 3)
         self.assertEqual(S.validate(s2, defn), [])
 

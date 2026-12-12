@@ -381,6 +381,12 @@ def check_stages(kit, wfs):
     for name, w in wfs.items():
         for s in w.get("stages") or []:
             where = f"workflow {name}: stage {s.get('id')}"
+            fnd = s.get("findings")  # loop 2 A1: files the gate card reads for review rows
+            if fnd is not None and (not isinstance(fnd, list) or not all(isinstance(x, str) and x for x in fnd)):
+                errs.append(f"{where}: findings must be a list of folder-relative paths or adr")
+            for x in fnd if isinstance(fnd, list) else []:
+                if x != "adr" and ("\\" in str(x) or ":" in str(x) or str(x).startswith("/") or ".." in str(x).split("/")):
+                    errs.append(f"{where}: findings path {x} must be relative, inside the workflow folder")
             g = s.get("guides")
             if g is not None and (not isinstance(g, list) or not all(isinstance(x, str) for x in g)):
                 errs.append(f"{where}: guides must be a list of paths")
@@ -443,6 +449,16 @@ def _rework_cap(kit, workflow, stage):
     return v if ok(v) else st.DEFAULT_MAX_REWORK
 
 
+def _touch_checkpoint(folder, defn, cmd, at):
+    """F1-3 (loop 2): caller holds the workflow lock. An auto checkpoint records audit and metrics writes."""
+    try:
+        s = st.touch_checkpoint(st.load(folder), cmd, at)
+        if s is not None:
+            st.write(folder, s, defn)
+    except (st.StateError, OSError) as e:  # the entry is already appended; the checkpoint is a convenience
+        print(f"WARNING: {cmd} entry written, checkpoint not refreshed ({e})")
+
+
 def cmd_state(args, kit):
     root = Path(args.root)
     wdir = root / "sdlc-docs" / "state" / "workflows"
@@ -498,10 +514,20 @@ def cmd_state(args, kit):
         s = st.load(folder)
         defn = st.definition(kit, s["workflow"]["id"], s["workflow"]["version"])
         if c == "card":  # gate card (GATE-CARD-DESIGN.md): reads state, writes only under gates/
-            print(cd.card(args, kit, root, adr_dir, folder, s), end="")
+            text = cd.card(args, kit, root, adr_dir, folder, s)
+            if hasattr(sys.stdout, "reconfigure"):
+                sys.stdout.reconfigure(encoding="utf-8")  # F2-10: a diff with non-ASCII text must not crash the console codec
+            print(text, end="")
             return 0
         if c == "card-review":
             print(cd.review_done(args, kit, root, adr_dir, folder, s))
+            return 0
+        if c == "task":  # A2: set the Status cell of one plan task; nothing else in plan.md changes
+            if not args.task or not args.status:
+                raise st.StateError("task needs --task <id> and --status Todo|Doing|Built")
+            with st.Lock(folder):
+                old, new = st.set_task_status(folder / "plan.md", args.task, args.status)
+            print(f"task {args.task}: {old} -> {new} ({wid})")
             return 0
         if c == "check":
             errs = st.validate(s, defn, folder.name) + st.consistency(s, folder, adr_dir) + st.hash_findings(s, root)
@@ -519,6 +545,7 @@ def cmd_state(args, kit):
             entry = st.audit_entry(args.stage, text, args.response, args.context, args.at)
             with st.Lock(folder), open(folder / "audit.md", "a", encoding="utf-8", newline="\n") as fh:
                 fh.write(entry)
+                _touch_checkpoint(folder, defn, "audit", args.at)
             print(f"audit entry appended ({wid})")
             return 0
         if c == "metrics":  # ST-6: append one block to metrics.md; unset values are written "unavailable"
@@ -538,6 +565,7 @@ def cmd_state(args, kit):
                     if path.stat().st_size == 0:
                         fh.write(st.METRICS_HEADER)
                     fh.write(entry)
+                _touch_checkpoint(folder, defn, "metrics", args.at)
             print(f"metrics entry appended ({wid})")
             return 0
         if c == "resume":
@@ -558,6 +586,7 @@ def cmd_state(args, kit):
             elif c == "import":
                 s = json.loads(Path(args.file).read_text(encoding="utf-8"))
             else:
+                approved_stage = s["current_stage"]
                 s = st.apply(s, defn, c, at=args.at, stage=args.stage, by=args.by, note=args.note, step=args.step,
                              commit=args.commit or (None if c == "delivery" else _git_head(root)),
                              to=args.to,
@@ -574,6 +603,18 @@ def cmd_state(args, kit):
                     raise st.StateError("dry run: the result would be invalid: " + "; ".join(bad[:3]))
             else:
                 st.write(folder, s, defn)
+                if c == "approve":  # A2: the owner's approval is the verification of that stage's built tasks
+                    appr = args.stage or approved_stage
+                    try:
+                        done_ids, open_ids = st.verify_tasks(folder / "plan.md", appr)
+                    except (st.StateError, OSError) as e:  # the approval is recorded; say so, do not report a failed approve
+                        print(f"WARNING: the approval is recorded, but the plan tasks of {appr} were not marked "
+                              f"Verified ({e}). Tell the owner; `state check` stays red until the Status cells are fixed.")
+                        done_ids, open_ids = [], []
+                    if done_ids:
+                        print(f"tasks Verified by this approval: {', '.join(done_ids)}")
+                    if open_ids:
+                        print(f"tasks of {appr} not Built, left as they are: {', '.join(open_ids)}")
         if c in ("rework", "spec-change"):
             tgt = args.to if c == "rework" else "requirements"
             n = next(x["rework_cycles"] for x in s["stages"] if x["id"] == tgt)
@@ -713,7 +754,7 @@ def main(argv=None):
     z.add_argument("command", choices=["init", "stage-start", "stage-done", "approve", "reject", "skip", "fail",
                                        "block", "unblock", "rework", "defer", "undefer", "abandon", "checkpoint",
                                        "migrate-workflow", "import", "check", "render", "resume", "schema", "set-plan", "audit", "delivery", "spec-change", "metrics",
-                                       "card", "card-review"])
+                                       "card", "card-review", "task"])
     z.add_argument("items", nargs="*")
     z.add_argument("--root", default=".")
     for o in ("slug", "title", "stage", "by", "note", "step", "commit", "to", "at", "file"):
@@ -725,6 +766,8 @@ def main(argv=None):
     for o in ("tokens-in", "tokens-out", "files-searched", "files-opened", "files-changed", "index-status"):  # metrics (ST-6)
         z.add_argument(f"--{o}")
     z.add_argument("--verify", action="append")  # metrics: "command = result", repeatable
+    z.add_argument("--task")  # task: the plan task id, for example T-3
+    z.add_argument("--status")  # task: Todo, Doing or Built
     z.add_argument("--waive", action="append")  # card: ids the owner waives (traceability), comma list, repeatable
     z.add_argument("--override", action="store_true")  # rework and spec-change at the cap (KADR-007)
     for o in ("project-type", "depth", "units", "user-input", "user-input-file", "response", "context"):  # set-plan and audit (KADR-001)

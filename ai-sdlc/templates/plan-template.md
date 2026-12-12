@@ -23,7 +23,7 @@ Task IDs are `T-n`, stable, never reused. A withdrawn task is marked *Withdrawn*
 |---|---|---|---|---|---|---|---|---|---|---|
 | T-1 | | | — | | | | e.g. `F2_AC_1` passes | none | Todo | build |
 
-Status: Todo, Doing, Built (Developer), Verified (Tester). A task is done only when its done check has been run and the result is recorded.
+Status: Todo, Doing, Built, Verified. A task is done only when its done check has been run and the result is recorded. The orchestrator sets Doing and Built with `aisdlc.py state task <id> --task T-n --status Built` (no hand edit); the owner's `state approve` of the task's stage sets Verified.
 
 Stage: the workflow stage the task belongs to (`build`, `test`, `review`, ...). Empty means `build`. `aisdlc.py state check` counts a task only after its stage is done, so a test task may stay Todo while `build` is done. A plan without the Stage column counts every task against `build` and `test`.
 

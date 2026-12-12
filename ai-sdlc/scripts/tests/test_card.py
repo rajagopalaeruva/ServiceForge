@@ -101,7 +101,7 @@ class FindingsAndVersions(CardBase):
         self.spec("# Spec\nNo table here.\n")
         _, out = self.card("requirements")
         self.assertIn("Findings: not checked", out)
-        self.assertIn("findings NOT CHECKED", out)
+        self.assertIn("Result: NOT CHECKED (no review table found)", out)
 
     def test_missing_artifact_is_reported_not_crashed(self):
         code, out = self.card("requirements")

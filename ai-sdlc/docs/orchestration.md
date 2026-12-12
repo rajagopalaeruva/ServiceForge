@@ -82,7 +82,7 @@ Changes after `Approved` are change requests: the BA revises the spec, bumps the
 - **What it does:** writes `sdlc-docs/state/workflows/feature-NNN/plan.md`: small tasks (`T-n`), each with the requirements and ADRs it covers, its dependencies, owner, inputs, output and a done check; a verification task for every ADR claim that is not yet proved; and the agent blueprint (which role or sub-agent does which task, what it may read, write and must not see, and where a human must approve).
 - **Coverage rule:** every `Must` functional requirement and every accepted ADR is covered by a task; every task has an owner and a done check; no dependency cycle. `python ai-sdlc/scripts/pipeline.py plan --feature N` checks it.
 - **Review:** the Reviewer agent (plan mode) records `RV-n` items in the plan; the human approves with the sign-off table. The Architect never sets `Approved`.
-- **Plan lifecycle:** `Draft → In Review → Approved → In Progress → Done`. The human sets `Approved`; the Developer sets `In Progress`; the Tester sets `Done`. Task statuses: Todo, Doing, Built (Developer), Verified (Tester).
+- **Plan lifecycle:** `Draft → In Review → Approved → In Progress → Done`. The human sets `Approved`; the Developer sets `In Progress`; the Tester sets `Done`. Task statuses: Todo, Doing, Built (set by `aisdlc.py state task` when the Developer or Tester reports it), Verified (set by the owner's `state approve` of the task's stage).
 
 ### 5 — Build (Developer)
 

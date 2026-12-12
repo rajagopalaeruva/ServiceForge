@@ -38,7 +38,7 @@ description: Use whenever reviewing a pipeline artifact (spec, ADR, work plan or
 |---|---|---|---|---|---|---|
 | DR-1 | Considered Options, Option B | Major | Option B's disadvantage is not tied to a driver. Name which driver it fails. | reviewer-agent (design) | | Open |
 
-**Spec, plan, code (requirements, plan, code modes)**, in the artifact's existing review table (`RV-n`). For code mode add the task ID at the start of the Item cell (`T-2: …`). Status values: Open, Resolved, Rejected (with a reason). Only the maker writes a Resolution; the reviewer confirms it.
+**Spec, plan, code (requirements, plan, code modes)**, in the artifact's existing review table (`RV-n`). For code mode add the task ID at the start of the Item cell (`T-2: …`). Status values: Open, Resolved, Rejected (with a reason), Carried (the owner accepted it open at an earlier gate). Only the maker writes a Resolution; the reviewer confirms it. Every review table, including one in a separate review file (`design/design-review.md`, `review/code-review.md`), uses the seven-column header above in that order; the gate card reads columns by header name and reports a table it cannot read as NOT READABLE. A check that passed has Severity `n/a`.
 
 ## Modes
 

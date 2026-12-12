@@ -336,6 +336,15 @@ def _word(cell, words):
     return None
 
 
+def _row_cells(line):
+    """Raw cells of a Markdown table row (padding kept). An escaped `\\|` stays inside its cell; the leading and
+    trailing pipe are optional."""
+    body = line.strip()
+    body = body[1:] if body.startswith("|") else body
+    body = body[:-1] if body.endswith("|") and not body.endswith("\\|") else body
+    return re.split(r"(?<!\\)\|", body)
+
+
 def _tasks(plan):
     """Plan task rows as (id, status, stage). stage is the optional 11th column `Stage` (F1-9), else ""."""
     out = []
@@ -345,7 +354,7 @@ def _tasks(plan):
         return out
     for line in lines:
         if re.match(r"^\|\s*(T-[\w]+)\s*\|", line, re.I):
-            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            cells = [c.strip() for c in _row_cells(line)]
             if len(cells) >= 10 and not cells[9].lower().startswith("withdrawn"):  # a withdrawn task is never built
                 stage = cells[10].strip("`* ").lower() if len(cells) > 10 else ""
                 out.append((cells[0], cells[9], "" if stage in ("-", "—", "n/a") else stage))
@@ -376,6 +385,95 @@ def _task_findings(tasks, st, done):
     if done("test") and not any(t[1] == "Verified" for t in tasks if done(t[2] or "build")):
         errs.append("test is done but no plan task of a done stage is Verified")
     return errs
+
+
+TASK_SET = ("Todo", "Doing", "Built")  # A2: values `state task` sets; Verified is set only by `approve`
+
+
+def _set_cell(raw, value):
+    """Replace the text of one raw table cell and keep its padding."""
+    lead = len(raw) - len(raw.lstrip())
+    trail = len(raw) - len(raw.rstrip())
+    return raw[:lead] + value + (raw[len(raw) - trail:] if trail else "") if raw.strip() else f" {value} "
+
+
+def _edit_tasks(plan, edit):
+    """Call edit(task_id, status, stage) for each task row; it returns a new status or None. Writes plan.md only
+    when something changed, keeping its line endings. Returns the list of (task_id, old, new)."""
+    p = Path(plan)
+    try:
+        text = p.read_text(encoding="utf-8-sig", newline="")
+    except OSError as e:
+        raise StateError(f"cannot read {p.name}: {e}") from None
+    changed, out = [], []
+    for line in text.splitlines(keepends=True):
+        body = line.rstrip("\r\n")
+        if re.match(r"^\|\s*(T-[\w]+)\s*\|", body, re.I):
+            cells = _row_cells(body)  # same cells as _tasks reads
+            if len(cells) >= 10:
+                old = cells[9].strip("` *")
+                if not old.lower().startswith("withdrawn"):
+                    stage = cells[10].strip("`* ").lower() if len(cells) > 10 else ""
+                    new = edit(cells[0].strip(), old, "" if stage in ("-", "—", "n/a") else stage)
+                    if new and new != old:
+                        cells[9] = _set_cell(cells[9], new)
+                        changed.append((cells[0].strip(), old, new))
+                        lead = body[: len(body) - len(body.lstrip())]
+                        s = body.strip()
+                        tail = "|" if s.endswith("|") and not s.endswith("\\|") else ""
+                        line = lead + "|" + "|".join(cells) + tail + line[len(body):]
+        out.append(line)
+    if changed:
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_text("".join(out), encoding="utf-8", newline="")
+        os.replace(tmp, p)
+    return changed
+
+
+def set_task_status(plan, task, new):
+    """A2: `state task`. Todo, Doing and Built are set here, Verified never. Returns (old, new)."""
+    new = next((x for x in TASK_SET if x.lower() == str(new).strip().lower()), new)
+    if new not in TASK_SET:
+        raise StateError(f"task status must be one of {list(TASK_SET)}; Verified is set only when the owner approves the stage")
+    seen = []
+
+    def edit(tid, old, _stage):
+        if tid.lower() != task.lower():
+            return None
+        seen.append(old)
+        if old == "Verified":
+            raise StateError(f"task {tid} is Verified; it is not changed here")
+        if old not in TASK_SET:
+            raise StateError(f"task {tid} has status {old!r}; expected one of {list(TASK_SET)}")
+        return new
+    _edit_tasks(plan, edit)
+    if not seen:
+        raise StateError(f"no task {task} (or it is withdrawn) in {Path(plan).name}")
+    return seen[0], new
+
+
+def verify_tasks(plan, stage):
+    """A2: approving a human gate marks the Built tasks of that stage Verified. A task whose Stage cell is empty
+    belongs to build; in a plan with no Stage cell at all the tasks belong to build and test. Returns (verified, left open)."""
+    if not Path(plan).is_file():
+        return [], []
+    rows = _tasks(plan)
+    legacy = not any(t[2] for t in rows)
+    left = []
+
+    def mine(row_stage):
+        return stage == "test" if legacy else (row_stage or "build") == stage
+
+    def edit(tid, old, row_stage):
+        if not mine(row_stage):
+            return None
+        if old == "Built":
+            return "Verified"
+        if old != "Verified":
+            left.append(tid)
+        return None
+    done = _edit_tasks(plan, edit)
+    return [t[0] for t in done], left
 
 
 def _adr_info(adr_dir, number):
@@ -793,6 +891,18 @@ def apply(s, defn, cmd, at=None, stage=None, by=None, note=None, step=None, comm
     return s
 
 
+def touch_checkpoint(s, cmd, at=None):
+    """F1-3 (loop 2): audit and metrics write files after the last state command; an auto checkpoint records them.
+    A checkpoint set with `checkpoint` is kept. Returns a new state, or None when nothing changes."""
+    cp = s.get("checkpoint")
+    if not (isinstance(cp, dict) and str(cp.get("step", "")).startswith("auto:")) or s["status"] in ("not_started", "done", "abandoned"):
+        return None
+    s = copy.deepcopy(s)
+    s["checkpoint"] = {"stage": s["current_stage"], "step": "auto: after " + cmd, "at": at or now(),
+                       "commit": cp.get("commit") or "unknown"}  # the commit of the last state command; audit and metrics do not commit
+    return s
+
+
 def migrate_workflow(s, kit, at=None):
     """Move a state to the current workflow version; new stages start pending. Removing a stage is refused."""
     ver = current_version(kit, s["type"])
@@ -847,6 +957,9 @@ def resume_text(s, cap=None):
     if s["status"] in ("deferred", "abandoned"):
         lines.append(f"workflow is {s['status']}")
     lines.append("checkpoint: " + (f"{cp['stage']} / {cp['step']} at {cp['at']} (commit {cp['commit']})" if cp else "none"))
+    if cp and s.get("current_stage") and cp["stage"] != s["current_stage"]:  # F1-3 (loop 2): never present an old stage as the resume point
+        lines.append(f"WARNING: the checkpoint names stage {cp['stage']}, the current stage is {s['current_stage']}; "
+                     f"trust the stage line above and set a new checkpoint")
     return "\n".join(lines)
 
 

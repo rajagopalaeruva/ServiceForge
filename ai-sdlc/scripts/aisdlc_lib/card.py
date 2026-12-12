@@ -56,13 +56,15 @@ def _safe_label(label):
 
 
 def resolve(wf, stage_id, folder, adr_dir, number):
-    """Return (tracked, finding_files, notes). tracked and finding_files map label -> Path.
+    """Return (tracked, finding_files, notes, optional). tracked and finding_files map label -> Path; `optional` holds
+    the labels that may be absent (an `optional: true` output, a file named only in the stage's `findings:` list).
+    The stage key `findings:` (workflow 0.5.0) names more files to read: folder-relative paths, or `adr`.
     `file` and `adr` outputs are tracked (hash, snapshot, diff). A `section` hosted in an `adr` output tracks the
     ADR files; a section hosted in a file only adds that file to the findings. `product` outputs are not tracked."""
     stages = {x.get("id"): x for x in wf.get("stages") or []}
     by_id = {o.get("id"): o for x in stages.values() for o in x.get("outputs") or []}
     folder = Path(folder)
-    tracked, findings, notes = {}, {}, []
+    tracked, findings, notes, optional = {}, {}, [], set()
 
     def add_adr():
         for f in _adr_files(adr_dir, number):
@@ -74,6 +76,8 @@ def resolve(wf, stage_id, folder, adr_dir, number):
         if kind == "file":
             label = _safe_label(str(o.get("file")))
             tracked[label] = findings[label] = folder / label
+            if o.get("optional") is True:
+                optional.add(label)  # F2-8: an optional output (decisions.md) is not a problem while it is absent
         elif kind == "adr":
             add_adr()
         elif kind == "section":
@@ -81,13 +85,22 @@ def resolve(wf, stage_id, folder, adr_dir, number):
             h = by_id.get(host)
             if h is not None and h.get("kind") == "adr":
                 add_adr()
-            else:
+            elif "findings" not in (stages.get(stage_id) or {}):  # a `findings:` key replaces the host file (F2-16)
                 name = _safe_label(str(h.get("file") if h is not None and h.get("file") else host))
                 findings[name] = folder / name
                 notes.append(f"section '{oid}' lives in {name}: findings read, no snapshot")
         else:
             notes.append(f"output '{oid}' ({kind}): not tracked (files outside the workflow folder)")
-    return tracked, findings, notes
+    extra = (stages.get(stage_id) or {}).get("findings") or []
+    for name in extra if isinstance(extra, list) else []:
+        if str(name) == "adr":
+            add_adr()
+        else:
+            label = _safe_label(str(name))
+            if label not in findings:
+                findings[label] = folder / label
+                optional.add(label)
+    return tracked, findings, notes, optional
 
 
 # ---------- hashing, ledger, snapshots ----------
@@ -159,32 +172,76 @@ def _cells(line):
     return [c.strip() for c in re.split(r"(?<!\\)\|", body)]
 
 
-def parse_findings(findings):
-    """Read RV/DR rows from the finding files. Returns (rows, problems); rows keep only open ones in `open`."""
-    rows, problems, found_table = [], [], False
+ITEM_NAMES = ("item", "question", "finding", "title", "topic", "check", "description")
+COMMENT_NAMES = ("comment", "comments", "detail", "details", "note", "notes")
+CLOSED_WORDS = ("resolved", "rejected", "closed", "withdrawn")
+
+
+def _header(cells):
+    """A review table header has an ID column and a Severity column. Returns the column positions, else None."""
+    low = [c.strip("*` ").lower() for c in cells]
+    if "severity" not in low or not any(x in ("id", "#") for x in low):
+        return None
+    pick = lambda names: next((i for i, x in enumerate(low) if x in names), None)  # noqa: E731
+    return {"id": pick(("id", "#")), "sev": low.index("severity"), "item": pick(ITEM_NAMES),
+            "comment": pick(COMMENT_NAMES), "status": pick(("status",))}
+
+
+def parse_findings(findings, optional=()):
+    """Read RV/DR rows from the finding files by header name (F2-2, F2-6). Only tables with ID and Severity columns
+    count, so RV rows in other tables are ignored. Returns (rows, problems, found_table, no_status). A row is `open`, or closed
+    by its Status (a table with no Status column: by the first word of the Comment; those files are the 4th value); a `Carried` row (accepted at an earlier gate) is closed and marked `carried`. A missing file in
+    `optional` is skipped; any other missing file is a problem."""
+    rows, problems, found_table, no_status = [], [], False, []
     for label, p in findings.items():
         if not Path(p).is_file():
-            problems.append(f"{label}: file missing")
+            if label not in optional:
+                problems.append(f"{label}: file missing")
             continue
         prefix = Path(label).name.split("-")[0:2]
         tag = "-".join(prefix) + "/" if label.startswith("adr/") else ""
+        head = None
         for line in _text(p).split("\n"):
-            m = ROW.match(line)
-            if not m:
+            if not line.lstrip().startswith("|"):
+                head = None
                 continue
-            found_table = True
             c = _cells(line)
-            if len(c) < 5:
-                problems.append(f"{label}: row {c[0]} has {len(c)} cells, expected at least 5")
+            h = _header(c)
+            if h:
+                head, found_table = h, True
                 continue
-            sev = c[2].split()[0].lower().strip("*") if c[2].split() else ""
+            m = ROW.match(line)
+            if not m or head is None:
+                continue
+            need = max(i for i in head.values() if i is not None)
+            if len(c) <= need:
+                problems.append(f"{label}: row {c[0]} has {len(c)} cells, the header has {need + 1}")
+                continue
+            words = c[head["sev"]].split()
+            sev = words[0].lower().strip("*`.,;:") if words else ""
+            if sev in ("n/a", "na", "none", "-"):
+                sev = "minor"  # a check row with no severity counts as Minor
             if sev not in SEVERITIES:
-                problems.append(f"{label}: row {c[0]} has severity {c[2]!r}")
+                problems.append(f"{label}: row {c[0]} has severity {c[head['sev']]!r}")
                 continue
-            status = c[-1].lower()
-            closed = status.startswith(("resolved", "rejected", "closed")) and "verify" not in status  # "Resolved, to verify" stays open
-            rows.append({"id": tag + c[0], "item": c[1], "severity": sev, "comment": c[3], "open": not closed})
-    return rows, problems, found_table
+            if head["status"] is not None:
+                status = c[head["status"]].lower().strip("*` ")
+            else:  # a table with no Status column (4-column review files of run 2): the Comment starts with the status
+                status = c[head["comment"]].lower().strip("*` ") if head["comment"] is not None else ""
+                if label not in no_status:
+                    no_status.append(label)
+            carried = status.startswith("carried")
+            closed = carried or (status.startswith(CLOSED_WORDS) and "verify" not in status)  # "Resolved, to verify" stays open
+            rows.append({"id": tag + c[0], "item": c[head["item"]] if head["item"] is not None else c[0],
+                         "severity": sev, "comment": c[head["comment"]] if head["comment"] is not None else "",
+                         "open": not closed, "carried": carried, "file": label})
+    seen = {}
+    for r in rows:
+        seen.setdefault(r["id"], set()).add(r["file"])
+    for r in rows:  # the same id in two files (DR-1 in design-review.md and in an ADR) gets the file name
+        if len(seen[r["id"]]) > 1 and "/" not in r["id"]:
+            r["id"] = Path(r["file"]).stem + "/" + r["id"]
+    return rows, problems, found_table, no_status
 
 
 def _short(text, n=110):
@@ -250,9 +307,9 @@ def _context(args, kit, root, adr_dir, folder, s):
         raise st.StateError(f"no stage '{stage_id}'")
     wf = _workflow(kit, s["workflow"]["id"], s["workflow"]["version"])
     sdef = next((x for x in wf.get("stages") or [] if x.get("id") == stage_id), {})
-    tracked, findings, notes = resolve(wf, stage_id, folder, adr_dir, s["number"])
+    tracked, findings, notes, optional = resolve(wf, stage_id, folder, adr_dir, s["number"])
     hashes = {label: _sha(p) for label, p in tracked.items()}
-    return stage_id, entry, sdef, tracked, findings, notes, hashes
+    return stage_id, entry, sdef, tracked, findings, notes, hashes, optional
 
 
 def card(args, kit, root, adr_dir, folder, s):
@@ -265,7 +322,7 @@ def card(args, kit, root, adr_dir, folder, s):
 
 
 def _card(args, kit, root, adr_dir, folder, s):
-    stage_id, entry, sdef, tracked, findings, notes, hashes = _context(args, kit, root, adr_dir, folder, s)
+    stage_id, entry, sdef, tracked, findings, notes, hashes, optional = _context(args, kit, root, adr_dir, folder, s)
     at = args.at or st.now()
     led = _load_ledger(folder)
     mine = _entries(led, stage_id)
@@ -280,10 +337,12 @@ def _card(args, kit, root, adr_dir, folder, s):
         head_ver = f"v{ver['k']} ({hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()[:8]})"
     else:
         ver, new, key, head_ver = None, False, f"a{entry['attempts']}", "not tracked"
-    rows, problems, found_table = parse_findings(findings)
+    rows, problems, found_table, no_status = parse_findings(findings, optional)
+    notes = notes + [f"no Status column in {x}: status read from the start of the Comment" for x in no_status]
     openrows = [r for r in rows if r["open"]]
     count = {k: sum(1 for r in openrows if r["severity"] == k) for k in SEVERITIES}
-    resolved_minor = sum(1 for r in rows if r["severity"] == "minor" and not r["open"])
+    carried = sum(1 for r in rows if r["carried"])
+    resolved_minor = sum(1 for r in rows if r["severity"] == "minor" and not r["open"] and not r["carried"])
     checks, waived = script_checks(s, kit, root, folder, adr_dir, stage_id, str(sdef.get("gate") or ""), getattr(args, "waive", None))
     bad = [n for n, stt, _ in checks if stt in ("FAIL", "NOT CHECKED")]
 
@@ -291,8 +350,14 @@ def _card(args, kit, root, adr_dir, folder, s):
     if not sdef.get("approval"):
         out.append("(this stage has no human gate; the card is for information)")
     why = ([f"{count['blocker']} open Blocker(s)"] if count["blocker"] else []) + ([f"script check: {', '.join(bad)}"] if bad else [])
-    out.append("Result: NOT READY FOR APPROVAL (" + "; ".join(why) + ")" if why else
-               "Result: ready for the owner to review" + ("" if found_table else " (findings NOT CHECKED: no review table found)"))
+    if why:  # F2-2: never "ready" when the findings could not be read
+        out.append("Result: NOT READY FOR APPROVAL (" + "; ".join(why + ([f"{len(problems)} parse problem(s)"] if problems else [])) + ")")
+    elif problems:
+        out.append(f"Result: NOT READABLE ({len(problems)} parse problem(s); the counts below are incomplete)")
+    elif not found_table:
+        out.append("Result: NOT CHECKED (no review table found)")
+    else:
+        out.append("Result: ready for the owner to review")
     out.append("Script checks:")
     for name, stt, reason in checks:
         out.append(f"- {name}: {stt}" + (f" ({_short(reason, 160)})" if reason else ""))
@@ -302,6 +367,8 @@ def _card(args, kit, root, adr_dir, folder, s):
         n_rev = ver.get("reviews", 0)
         prior = [e for e in mine if e["k"] < ver["k"] and e.get("reviews", 0) > 0]
         line = f"Review of this version: {n_rev} run(s), limit {REVIEW_LIMIT} (advisory)"
+        if n_rev == 0:  # F2-4: only `state card-review` counts a run
+            line += "; recorded only when the orchestrator calls `state card-review` after a reviewer run"
         if n_rev > REVIEW_LIMIT:
             line += ": over the limit, go to the human"
         if n_rev == 0 and prior:
@@ -317,6 +384,8 @@ def _card(args, kit, root, adr_dir, folder, s):
         if len(items) > LIST_MAX:
             out.append(f"- ... {len(items) - LIST_MAX} more in the artifact")
     out.append(f"Minors: {count['minor']} open, {resolved_minor} resolved (not listed)")
+    if carried:
+        out.append(f"Carried: {carried} (accepted at an earlier gate, closed, not listed)")
     for pr in problems[:5]:
         out.append(f"Parse problem: {pr}")
     prev = None
@@ -356,7 +425,7 @@ def _card(args, kit, root, adr_dir, folder, s):
 
 def review_done(args, kit, root, adr_dir, folder, s):
     """Count one review run for the current artifact version. Refused without a card or after the artifact changed."""
-    stage_id, entry, sdef, tracked, findings, notes, hashes = _context(args, kit, root, adr_dir, folder, s)
+    stage_id, entry, sdef, tracked, findings, notes, hashes, _optional = _context(args, kit, root, adr_dir, folder, s)
     if not hashes:
         raise st.StateError(f"stage {stage_id} has no tracked artifact; nothing to count")
     with st.Lock(folder):
