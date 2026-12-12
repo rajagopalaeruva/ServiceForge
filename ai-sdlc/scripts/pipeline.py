@@ -7,6 +7,7 @@
   python ai-sdlc/scripts/pipeline.py push          [--range RANGE] [--strict] [--json]
   python ai-sdlc/scripts/pipeline.py guard-adr     (hook helper, reads JSON on stdin)
   python ai-sdlc/scripts/pipeline.py paths --check [--force] [--json]
+  python ai-sdlc/scripts/pipeline.py usage-log     [--session ID|latest] [--hook]
 """
 import argparse
 import json
@@ -15,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from pipeline_tools import adr_guard, gates, guard_protected, guard_selftest, guard_shell, paths_check, plan, push, resolver, run_summary, status, traceability  # noqa: E402
+from pipeline_tools import adr_guard, gates, guard_protected, guard_selftest, guard_shell, paths_check, plan, push, resolver, run_summary, status, traceability, usage_log  # noqa: E402
 from pipeline_tools.common import repo_root, to_copilot  # noqa: E402
 
 
@@ -73,8 +74,29 @@ def main() -> int:
     rs.add_argument("--write", action="store_true", help="write sdlc-docs/state/runs/summaries/<date>-<label>.md")
     rs.add_argument("--force", action="store_true", help="report structural problems as warnings, exit 0")
 
-    a = p.parse_args()
+    ul = add("usage-log", "Write sdlc-docs/usage-log.md: credits per turn and per stage from Kiro's session files", feature=False, json_flag=False)
+    ul.add_argument("--session", default="latest", help="session id or 'latest'")
+    ul.add_argument("--hook", action="store_true", help="Stop hook mode: read the hook JSON on stdin, print nothing, always exit 0")
 
+    try:
+        a = p.parse_args()
+    except SystemExit:
+        if "--hook" in sys.argv[1:]:
+            return 0  # a Stop hook must never fail, even on a bad flag
+        raise
+
+    if a.command == "usage-log":
+        text = ""
+        if a.hook:
+            try:
+                if sys.stdin is not None and not sys.stdin.isatty():
+                    text = sys.stdin.buffer.read(65536).decode("utf-8-sig", errors="replace")
+            except Exception:
+                text = ""
+        code, msg = usage_log.run(session=a.session, hook=a.hook, stdin_text=text)
+        if not a.hook:
+            (sys.stdout if code == 0 else sys.stderr).write(msg + "\n")
+        return code
     if a.command == "status":
         r, code = status.build_status(a.feature)
         emit(r, status.format_text(r), a.json)

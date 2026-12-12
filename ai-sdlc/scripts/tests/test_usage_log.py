@@ -1,0 +1,384 @@
+"""Tests for the usage log (`pipeline.py usage-log`, pipeline_tools/usage_log.py). Standard library only."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from pipeline_tools import run_summary, usage_log  # noqa: E402
+from test_run_summary import SID, SID2, ev, happy_events, make_session, usage  # noqa: E402
+
+PIPELINE = Path(__file__).resolve().parents[1] / "pipeline.py"
+HOOK_JSON = Path(__file__).resolve().parents[2] / "hooks" / "kiro" / "usage-log.json"
+NOW = datetime(2026, 11, 25, 10, 1, 0, tzinfo=timezone.utc)
+MARKER = "SECRET-MARKER-Q9"
+
+
+def iso(sec, z=True):
+    return "2026-11-25T10:00:%02d%s" % (sec, "Z" if z else "")
+
+
+def stage(sid, first=None, started=None, completed=None, **extra):
+    d = {"id": sid, "status": "done"}
+    if first:
+        d["first_started"] = first
+    if started:
+        d["started"] = started
+    if completed:
+        d["completed"] = completed
+    d.update(extra)
+    return d
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.tmp = Path(td.name)
+        self.home = self.tmp / "kiro"
+        self.root = self.tmp / "repo"
+        self.root.mkdir()
+
+    def session(self, events=None, sid=SID, **kw):
+        return make_session(self.home, [str(self.root)], happy_events() if events is None else events, sid=sid, **kw)
+
+    def workflow(self, wf_id, stages):
+        d = self.root / "sdlc-docs" / "state" / "workflows" / wf_id
+        d.mkdir(parents=True, exist_ok=True)
+        p = d / "state.json"
+        p.write_text(json.dumps({"stages": stages}), encoding="utf-8")
+        return p
+
+    def run_log(self, **kw):
+        kw.setdefault("now", NOW)
+        return usage_log.run(root=self.root, kiro_home=self.home, **kw)
+
+    def text(self):
+        return (self.root / "sdlc-docs" / "usage-log.md").read_text(encoding="utf-8")
+
+
+class PerTurn(Case):
+    def test_totals_and_rows(self):
+        self.session()
+        code, msg = self.run_log()
+        self.assertEqual(code, 0)
+        self.assertIn("3 turns", msg)
+        t = self.text()
+        self.assertIn("- Turns: 3", t)
+        self.assertIn("| 1 | 2026-11-25 10:00:05 | 0.50 | 0.50 | 1 | 1 |", t)
+        self.assertIn("| 3 | 2026-11-25 10:00:22 | 1.50 | 3.00 | 3 | 1 |", t)
+        self.assertIn("- Agent time: 0.1 minutes", t)
+        self.assertIn("- Latest context use: 15.0%", t)
+
+    def header_total(self):
+        line = [x for x in self.text().splitlines() if x.startswith("- Credits used: ")][0]
+        return float(line.split()[3])
+
+    def test_header_total_matches_run_summary_and_shows_per_turn_sum(self):
+        folder = self.session()
+        self.run_log()
+        total = run_summary.summarize(folder, root=self.root)["cost"]["total"]
+        self.assertEqual(total, 3.75)
+        self.assertEqual(self.header_total(), total)
+        self.assertIn("- Credits used: 3.75 (sum of per-turn credits: 3.00)", self.text())
+
+    def test_without_credit_split_the_per_turn_sum_is_the_total(self):
+        evs = [e for e in happy_events() if e[1].get("key") != "creditSplit"]
+        folder = self.session(evs)
+        self.run_log()
+        total = run_summary.summarize(folder, root=self.root)["cost"]["total"]
+        self.assertEqual(self.header_total(), total)
+        self.assertIn("- Credits used: 3.00\n", self.text())
+
+    def test_bad_elapsed_and_usage_values_never_raise(self):
+        raw = []
+        for el in ("1e30", "Infinity", "NaN", "-5000", '"slow"', "null"):
+            raw.append('{"timestamp":"2026-11-25T10:00:30.000Z","payload":{"type":"usage_summary","elapsedTime":%s,'
+                       '"promptTurnSummaries":[{"usage":-3,"usedTools":[]},{"usage":Infinity}]}}' % el)
+        self.session([], raw_after=raw)
+        self.assertEqual(self.run_log()[0], 0)
+        t = self.text()
+        self.assertIn("- Turns: 6", t)
+        self.assertIn("- Credits used: 0.00", t)
+        self.assertIn("- Agent time: 0.0 minutes", t)
+
+    def test_missing_timestamp_and_extreme_timestamps(self):
+        raw = ['{"payload":{"type":"usage_summary","promptTurnSummaries":[{"usage":2}]}}',
+               '{"timestamp":"0001-01-01T00:00:00+05:00","payload":{"type":"usage_summary","elapsedTime":1000,'
+               '"promptTurnSummaries":[{"usage":1}]}}']
+        self.session([], raw_after=raw)
+        self.assertEqual(self.run_log()[0], 0)
+        t = self.text()
+        self.assertIn("- Credits used: 3.00", t)
+        self.assertIn("| 1 | unknown | 2.00 |", t)
+
+    def test_malformed_lines_are_skipped(self):
+        self.session(raw_after=["{not json", "[]", '{"payload": 3}'])
+        self.run_log()
+        self.assertIn("- Turns: 3", self.text())
+
+    def test_session_without_tool_calls_still_reports(self):
+        evs = [e for e in happy_events() if e[1].get("type") not in ("tool_call", "tool_result")]
+        self.session(evs)
+        self.run_log()
+        self.assertIn("- Turns: 3", self.text())
+
+    def test_session_with_no_usage_records(self):
+        self.session([ev(1, type="session_start"), ev(2, type="turn_start", turnId="t1")])
+        self.run_log()
+        self.assertIn("the session has no usage records yet", self.text())
+
+    def test_non_numeric_usage_counts_as_zero(self):
+        evs = [ev(5, type="usage_summary", turnId="t1", elapsedTime=1000,
+                  promptTurnSummaries=[{"usage": "lots", "usedTools": "x"}, "junk"])]
+        self.session(evs)
+        self.run_log()
+        self.assertIn("| 1 | 2026-11-25 10:00:05 | 0.00 | 0.00 | 1 | 0 |", self.text())
+
+    def test_format_change_is_a_warning(self):
+        self.session(schema="9.9.9")
+        self.run_log()
+        self.assertIn("- Warning: " + run_summary.FORMAT_MSG, self.text())
+
+
+class PerStage(Case):
+    def turns(self):
+        return run_summary.read_turns(self.session())["turns"]
+
+    def test_turn_inside_outside_and_overlapping_windows(self):
+        # turn 1 starts at :04, turn 2 at :12, turn 3 at :19
+        self.workflow("feature-001", [
+            stage("requirements", first=iso(0), completed=iso(10)),
+            stage("design", first=iso(11), started=iso(15), completed=iso(18)),  # rework reset: first_started wins
+        ])
+        self.workflow("bug-001", [stage("fix", started=iso(3), completed=iso(30))])  # overlaps all three turns
+        acc = usage_log.attribute(self.turns(), usage_log.stage_windows(self.root, NOW))
+        # latest-started window wins: turn 1 (:04) -> fix (:03 beats requirements :00); turn 2 (:12) -> design (:11 beats fix :03);
+        # turn 3 (:19) -> fix (design ended at :18)
+        self.assertEqual(acc[("bug-001", "fix")]["turns"], 2)
+        self.assertEqual(acc[("feature-001", "design")]["turns"], 1)
+        self.assertNotIn(("feature-001", "requirements"), acc)
+        self.assertAlmostEqual(acc[("bug-001", "fix")]["credits"], 2.0)
+
+    def test_turn_outside_every_window(self):
+        self.workflow("feature-001", [stage("requirements", first=iso(0), completed=iso(2))])
+        acc = usage_log.attribute(self.turns(), usage_log.stage_windows(self.root, NOW))
+        self.assertEqual(acc[("", usage_log.OUTSIDE)]["turns"], 3)
+
+    def test_turn_that_completes_a_stage_counts_in_that_stage(self):
+        # turn 1 ends at :05 and started at :04, the stage completes at :05
+        # the stage completes at :04, after the turn started and before it ended: attribution is by turn start
+        self.workflow("feature-001", [stage("requirements", first=iso(0), completed=iso(4))])
+        acc = usage_log.attribute(self.turns(), usage_log.stage_windows(self.root, NOW))
+        self.assertEqual(acc[("feature-001", "requirements")]["turns"], 1)
+
+    def test_open_stage_runs_until_now(self):
+        self.workflow("feature-001", [stage("build", first=iso(0))])
+        acc = usage_log.attribute(self.turns(), usage_log.stage_windows(self.root, NOW))
+        self.assertEqual(acc[("feature-001", "build")]["turns"], 3)
+
+    def test_stage_without_start_has_no_window(self):
+        self.workflow("feature-001", [stage("build")])
+        self.assertEqual(usage_log.stage_windows(self.root, NOW), [])
+
+    def test_mixed_z_and_naive_times(self):
+        self.workflow("feature-001", [stage("a", first=iso(0, z=False), completed=iso(10, z=True))])
+        acc = usage_log.attribute(self.turns(), usage_log.stage_windows(self.root, NOW))
+        self.assertEqual(acc[("feature-001", "a")]["turns"], 1)
+
+    def test_bad_state_files_are_ignored(self):
+        d = self.root / "sdlc-docs" / "state" / "workflows" / "feature-002"
+        d.mkdir(parents=True)
+        (d / "state.json").write_text("{broken", encoding="utf-8")
+        self.workflow("feature-003", "not a list")
+        self.assertEqual(usage_log.stage_windows(self.root, NOW), [])
+
+    def test_table_is_in_the_log(self):
+        self.session()
+        self.workflow("feature-001", [stage("requirements", first=iso(0), completed=iso(10))])
+        self.run_log()
+        t = self.text()
+        self.assertIn("| feature-001 | requirements | 1 | 0.50 | 1 | 1 |", t)
+        self.assertIn("| - | outside stages | 2 | 2.50 |", t)
+
+    def test_state_json_is_not_changed(self):
+        p = self.workflow("feature-001", [stage("requirements", first=iso(0), completed=iso(10))])
+        before = p.read_bytes()
+        self.session()
+        self.run_log()
+        self.assertEqual(p.read_bytes(), before)
+
+
+class Hook(Case):
+    def hook(self, stdin):
+        return self.run_log(hook=True, stdin_text=stdin)
+
+    def test_hook_uses_the_session_id_from_stdin(self):
+        self.session(sid=SID, mtime=2000000000)  # newest, but not the one asked for
+        evs = [usage(5, "t1", 7.0, 1000)]
+        self.session(evs, sid=SID2, ws="ws-2", mtime=1000000000)
+        code, msg = self.hook(json.dumps({"session_id": SID2, "hook_event_name": "Stop", "cwd": "x"}))
+        self.assertEqual((code, msg.startswith("usage-log: wrote")), (0, True))
+        self.assertIn("- Credits used: 7.00", self.text())
+        self.assertIn(SID2, self.text())
+
+    def test_id_without_the_session_prefix_falls_back_to_latest(self):
+        self.session()
+        self.hook(json.dumps({"session_id": "not-a-session"}))
+        self.assertIn("- Turns: 3", self.text())
+
+    def test_bad_stdin_still_exits_zero(self):
+        self.session()
+        for stdin in ("", "{", "[]", "null", '{"session_id": 5}', "\x00\xff"):
+            with self.subTest(stdin=stdin):
+                self.assertEqual(self.hook(stdin)[0], 0)
+                self.assertIn("- Turns: 3", self.text())
+
+    def test_no_session_writes_unavailable_and_exits_zero(self):
+        code, _ = self.hook("")
+        self.assertEqual(code, 0)
+        self.assertIn("- Status: unavailable: no Kiro session found for this repository", self.text())
+
+    def test_large_file_is_skipped_in_hook_mode_only(self):
+        self.session()
+        with mock.patch.object(usage_log, "MAX_HOOK_BYTES", 10):
+            self.hook("")
+            self.assertIn("skipped: large session file", self.text())
+            self.run_log()  # by hand: no cap
+            self.assertIn("- Turns: 3", self.text())
+
+    def test_write_failure_never_fails_the_hook(self):
+        self.session()
+        with mock.patch.object(usage_log, "write_log", side_effect=PermissionError("locked")):
+            self.assertEqual(self.hook("")[0], 0)
+            code, msg = self.run_log()
+        self.assertEqual(code, 2)
+        self.assertEqual(msg, "usage-log: could not write the log")
+        self.assertNotIn("locked", msg)
+
+    def test_real_replace_failure_leaves_no_temp_file_and_the_old_log(self):
+        self.session()
+        self.run_log()
+        before = (self.root / "sdlc-docs" / "usage-log.md").read_bytes()
+        with mock.patch("pipeline_tools.usage_log.os.replace", side_effect=PermissionError("locked")):
+            self.assertEqual(self.hook("")[0], 0)
+            self.assertEqual(self.run_log()[0], 2)
+        self.assertEqual((self.root / "sdlc-docs" / "usage-log.md").read_bytes(), before)
+        self.assertEqual([p.name for p in (self.root / "sdlc-docs").glob(".usage-log-*")], [])
+
+    def test_unexpected_error_in_hook_mode_exits_zero_and_keeps_the_old_log(self):
+        self.session()
+        self.run_log()
+        before = self.text()
+        with mock.patch.object(usage_log, "read_turns", side_effect=RuntimeError(MARKER)):
+            code, msg = self.hook("")
+        self.assertEqual(code, 0)
+        self.assertEqual(self.text(), before)
+        self.assertNotIn(MARKER, msg + self.text())
+
+    def test_valid_but_unknown_session_id_falls_back_to_latest(self):
+        self.session()
+        self.hook(json.dumps({"session_id": SID2}))
+        self.assertIn("- Turns: 3", self.text())
+        self.assertIn(SID, self.text())
+
+    def test_pipeline_main_in_hook_mode_prints_nothing_and_reads_a_bounded_stdin(self):
+        import io
+        import pipeline
+        seen = {}
+
+        def fake_run(**kw):
+            seen.update(kw)
+            return 0, "usage-log: wrote x"
+
+        class Stdin:
+            buffer = io.BytesIO(b'{"session_id": "x"}' + b" " * 70000)
+
+            def isatty(self):
+                return False
+
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(sys, "argv", ["pipeline", "usage-log", "--hook"]), mock.patch.object(sys, "stdin", Stdin()), \
+                mock.patch.object(sys, "stdout", out), mock.patch.object(sys, "stderr", err), \
+                mock.patch.object(usage_log, "run", fake_run):
+            self.assertEqual(pipeline.main(), 0)
+        self.assertEqual((out.getvalue(), err.getvalue()), ("", ""))
+        self.assertTrue(seen["hook"])
+        self.assertLessEqual(len(seen["stdin_text"]), 65536)
+        self.assertIn("session_id", seen["stdin_text"])
+
+    def test_hook_with_a_bad_flag_exits_zero_silently(self):
+        r = subprocess.run([sys.executable, str(PIPELINE), "usage-log", "--hook", "--bogus"], capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL)
+        self.assertEqual((r.returncode, r.stdout), (0, ""))
+        r = subprocess.run([sys.executable, str(PIPELINE), "usage-log", "--bogus"], capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL)
+        self.assertEqual(r.returncode, 2)
+
+
+class Output(Case):
+    def test_rewritten_not_appended_lf_only_no_temp_files(self):
+        self.session()
+        self.run_log()
+        self.run_log()
+        raw = (self.root / "sdlc-docs" / "usage-log.md").read_bytes()
+        self.assertEqual(raw.count(b"# Usage log"), 1)
+        self.assertNotIn(b"\r", raw)
+        self.assertEqual([p.name for p in (self.root / "sdlc-docs").glob(".usage-log-*")], [])
+
+    def test_no_outside_text_reaches_the_file(self):
+        evs = happy_events() + [
+            ev(30, type="user", content=MARKER),
+            ev(31, type="usage_summary", turnId="t9", elapsedTime=500, status="bad %s" % MARKER,
+               promptTurnSummaries=[{"usage": 1.0, "usedTools": [MARKER]}]),
+        ]
+        self.session(evs)
+        self.workflow("feature-001", [stage("bad %s" % MARKER, first=iso(0), completed=iso(40), note=MARKER)])
+        self.run_log()
+        t = self.text()
+        self.assertNotIn(MARKER, t)
+        self.assertNotIn(str(self.root), t)
+        self.assertNotIn(str(self.home), t)
+        self.assertIn("<other>", t)
+
+    def test_unavailable_reasons_are_fixed_text(self):
+        self.run_log()
+        self.assertIn("unavailable: " + usage_log.REASONS["no_session"], self.text())
+
+
+class Wiring(unittest.TestCase):
+    def test_hook_json(self):
+        d = json.loads(HOOK_JSON.read_text(encoding="utf-8"))
+        self.assertEqual(len(d["hooks"]), 1)
+        h = d["hooks"][0]
+        self.assertEqual(h["trigger"], "Stop")
+        self.assertIs(h["enabled"], True)
+        self.assertEqual(h["action"]["command"], "python ai-sdlc/scripts/pipeline.py usage-log --hook")
+        self.assertLessEqual(h["timeout"], 10)
+
+    def test_installed_copy_equals_the_source(self):
+        installed = HOOK_JSON.parents[3] / ".kiro" / "hooks" / "usage-log.json"
+        if not installed.is_file():
+            self.skipTest("run `aisdlc.py init` to install the hook")
+        # line endings may differ (init copies text; git may convert): compare the content
+        self.assertEqual(installed.read_bytes().replace(b"\r\n", b"\n"), HOOK_JSON.read_bytes().replace(b"\r\n", b"\n"))
+
+    def test_help_lists_the_command(self):
+        r = subprocess.run([sys.executable, str(PIPELINE), "usage-log", "--help"], capture_output=True, text=True,
+                           encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("--hook", r.stdout)
+
+    def test_gitignore_lists_the_log(self):
+        gi = (Path(__file__).resolve().parents[3] / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn("/sdlc-docs/usage-log.md", gi)
+
+
+if __name__ == "__main__":
+    unittest.main()

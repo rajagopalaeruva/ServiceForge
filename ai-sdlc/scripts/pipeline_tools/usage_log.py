@@ -1,0 +1,217 @@
+"""Usage log: credits, agent time and tool calls per turn and per workflow stage, from Kiro's own session files.
+
+Writes `sdlc-docs/usage-log.md` (rewritten each run, git-ignored). Runs by hand
+(`pipeline.py usage-log`) or from the Stop hook (`pipeline.py usage-log --hook`, which never fails,
+prints nothing and always exits 0). Reads the session files read-only. Only numbers, timestamps and
+allowlisted names are written: no message text, arguments, notes, exception text or absolute paths.
+Kiro does not record tokens, only credits.
+"""
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from . import run_summary
+from .common import repo_root
+from .run_summary import SESSION_RE, SummaryError, _parse_time, _safe, read_turns
+
+MAX_HOOK_BYTES = 20 * 1024 * 1024
+LOG_REL = Path("sdlc-docs") / "usage-log.md"
+WORKFLOWS_REL = Path("sdlc-docs") / "state" / "workflows"
+OUTSIDE = "outside stages"
+REASONS = {
+    "no_session": "no Kiro session found for this repository",
+    "no_file": "session file not found",
+    "large": "skipped: large session file, run `python ai-sdlc/scripts/pipeline.py usage-log` by hand",
+    "no_usage": "the session has no usage records yet",
+    "error": "the session file could not be read",
+}
+
+
+def find_by_id(session_id: str, kiro_home: Path | None = None) -> Path | None:
+    """Direct lookup `sessions/*/<id>/` (no scan of every session.json). None unless the id looks like a session id."""
+    if not isinstance(session_id, str) or not SESSION_RE.match(session_id):
+        return None
+    base = run_summary._kiro_home(kiro_home) / "sessions"
+    if not base.is_dir():
+        return None
+    for folder in base.glob(f"*/{session_id}"):
+        if (folder / "messages.jsonl").is_file():
+            return folder
+    return None
+
+
+def _hook_session_id(stdin_text: str) -> str:
+    try:
+        d = json.loads(stdin_text or "{}")
+    except ValueError:
+        return ""
+    sid = d.get("session_id") if isinstance(d, dict) else None
+    return sid if isinstance(sid, str) else ""
+
+
+def stage_windows(root: Path, now: datetime) -> list[tuple[datetime, datetime, str, str]]:
+    """(start, end, workflow id, stage id) per stage with a start time.
+
+    State keeps only the last attempt's started/completed (rework resets them), so the window starts at
+    `first_started` (or `started`) and ends at `completed`, or at `now` while the stage is open."""
+    out: list[tuple[datetime, datetime, str, str]] = []
+    base = Path(root) / WORKFLOWS_REL
+    if not base.is_dir():
+        return out
+    for sj in sorted(base.glob("*/state.json")):
+        try:
+            s = json.loads(sj.read_text(encoding="utf-8-sig"))
+            stages = s["stages"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if not isinstance(stages, list):
+            continue
+        wf = _safe(sj.parent.name)
+        for st in stages:
+            if not isinstance(st, dict):
+                continue
+            a = _parse_time(st.get("first_started")) or _parse_time(st.get("started"))
+            if a is None:
+                continue
+            b = _parse_time(st.get("completed")) or now
+            out.append((a, max(a, b), wf, _safe(st.get("id"))))
+    return out
+
+
+def attribute(turns: list[dict[str, Any]], windows: list[tuple[datetime, datetime, str, str]]) -> dict[tuple[str, str], dict[str, float]]:
+    """Credits per (workflow, stage). A turn counts once, by its start time, in the latest-started window containing it."""
+    acc: dict[tuple[str, str], dict[str, float]] = {}
+    for t in turns:
+        start = t["start"] or t["end"]
+        hit = None
+        if start is not None:
+            for w in windows:
+                if w[0] <= start <= w[1] and (hit is None or w[0] >= hit[0]):
+                    hit = w
+        key = (hit[2], hit[3]) if hit else ("", OUTSIDE)
+        row = acc.setdefault(key, {"turns": 0, "credits": 0.0, "seconds": 0.0, "tools": 0})
+        row["turns"] += 1
+        row["credits"] += t["credits"]
+        row["seconds"] += t["elapsed_ms"] / 1000
+        row["tools"] += t["tools"]
+    return acc
+
+
+def _ts(t: datetime | None) -> str:
+    try:
+        return t.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S") if t else "unknown"
+    except (OverflowError, ValueError, OSError):
+        return "unknown"
+
+
+def render(session: str, data: dict[str, Any] | None, reason: str | None, windows, now: datetime) -> str:
+    out = [
+        "# Usage log",
+        "",
+        "Written by `python ai-sdlc/scripts/pipeline.py usage-log` (Stop hook `usage-log`) from the session's",
+        "`usage_summary` records in `~/.kiro/sessions/`. Credits only: Kiro does not record tokens. This file is",
+        "rewritten each run and is git-ignored. The hook can run before the last turn's record is saved, so run",
+        "the command once by hand at the end of a run.",
+        "",
+        f"- Session: `{session}`",
+        f"- Updated: {now.strftime('%Y-%m-%d %H:%M:%S')} UTC",
+    ]
+    if data is None:
+        out.append(f"- Status: unavailable: {REASONS[reason or 'error']}")
+        return "\n".join(out) + "\n"
+    turns = data["turns"]
+    per_turn_sum = sum(t["credits"] for t in turns)
+    split = data["split"]
+    total = sum(split.values()) if split else per_turn_sum
+    out.append(f"- Turns: {len(turns)}")
+    out.append(f"- Credits used: {total:.2f}" + (f" (sum of per-turn credits: {per_turn_sum:.2f})" if split and abs(total - per_turn_sum) > 0.005 else ""))
+    out.append(f"- Agent time: {sum(t['elapsed_ms'] for t in turns) / 60000:.1f} minutes")
+    ctx = data["context"]
+    out.append(f"- Latest context use: {ctx:.1f}%" if isinstance(ctx, (int, float)) else "- Latest context use: unavailable")
+    for p in data["problems"]:
+        out.append(f"- Warning: {p}")
+    if not turns:
+        out.append(f"- Status: {REASONS['no_usage']}")
+        return "\n".join(out) + "\n"
+    out += ["", "## Per stage (approximate)", "",
+            "A turn is counted once, by its start time, in the latest-started stage window that contains it. Windows run",
+            "from the first start of the stage to its completion (rework time and human waits are inside). Turns outside every",
+            "window are listed as `outside stages`.", "",
+            "| Workflow | Stage | Turns | Credits | Agent time (s) | Tool calls |", "|---|---|---:|---:|---:|---:|"]
+    acc = attribute(turns, windows)
+    for (wf, stage), r in sorted(acc.items(), key=lambda kv: (kv[0][1] == OUTSIDE, kv[0])):
+        out.append(f"| {wf or '-'} | {stage} | {int(r['turns'])} | {r['credits']:.2f} | {r['seconds']:.0f} | {int(r['tools'])} |")
+    out += ["", "## Per turn", "",
+            "| Turn | Ended (UTC) | Credits | Running total | Agent time (s) | Tool calls | Status |",
+            "|---:|---|---:|---:|---:|---:|---|"]
+    running = 0.0
+    for i, t in enumerate(turns, 1):
+        running += t["credits"]
+        out.append(f"| {i} | {_ts(t['end'])} | {t['credits']:.2f} | {running:.2f} | {t['elapsed_ms'] / 1000:.0f} | {t['tools']} | {t['status']} |")
+    return "\n".join(out) + "\n"
+
+
+def write_log(root: Path, text: str) -> Path:
+    """Temp file in the same folder, then os.replace, with LF endings."""
+    path = Path(root) / LOG_REL
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".usage-log-", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+    return path
+
+
+def run(root: Path | None = None, session: str = "latest", hook: bool = False, stdin_text: str = "",
+        kiro_home: Path | None = None, now: datetime | None = None) -> tuple[int, str]:
+    """Returns (exit code, one-line message). In hook mode nothing is raised and the code is always 0."""
+    root = Path(root) if root else repo_root()
+    now = now or datetime.now(timezone.utc)
+    try:
+        return _run(root, session, hook, stdin_text, kiro_home, now)
+    except BaseException as e:  # noqa: BLE001  (a hook must never fail; by hand, re-raise Ctrl-C)
+        if isinstance(e, KeyboardInterrupt) and not hook:
+            raise
+        return (0 if hook else 2), "usage-log: could not write the log"
+
+
+def _run(root: Path, session: str, hook: bool, stdin_text: str, kiro_home: Path | None, now: datetime) -> tuple[int, str]:
+    folder: Path | None = None
+    reason: str | None = None
+    if hook:
+        folder = find_by_id(_hook_session_id(stdin_text), kiro_home)
+        session = "latest" if folder is None else folder.name
+    elif session != "latest":
+        folder = find_by_id(session, kiro_home)
+    if folder is None:
+        try:
+            folder = run_summary.find_session(session, kiro_home, root)
+        except SummaryError:
+            reason = "no_session"
+    data = None
+    label = folder.name if folder is not None and SESSION_RE.match(folder.name) else "unknown"
+    if folder is not None:
+        msgs = folder / "messages.jsonl"
+        if hook and msgs.is_file() and msgs.stat().st_size > MAX_HOOK_BYTES:
+            reason = "large"
+        else:
+            data = read_turns(folder)
+            if not data["turns"] and any(p.startswith("messages.jsonl") for p in data["problems"]):
+                data, reason = None, "no_file"
+    text = render(label, data, reason, stage_windows(root, now) if data else [], now)
+    write_log(root, text)
+    n = len(data["turns"]) if data else 0
+    return 0, f"usage-log: wrote {LOG_REL.as_posix()} ({n} turns)" if data else f"usage-log: wrote {LOG_REL.as_posix()} (unavailable)"

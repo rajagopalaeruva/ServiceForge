@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Usage log",
+      "trigger": "Stop",
+      "description": "After each agent turn, write sdlc-docs/usage-log.md from Kiro's own session records: credits, agent time and tool calls per turn and per workflow stage. Credits only (Kiro records no tokens). Prints nothing, always exits 0, skips session files over 20 MB. The last turn may be missing: run `python ai-sdlc/scripts/pipeline.py usage-log` once at the end of a run. The log is git-ignored. To switch off, set enabled to false.",
+      "action": {
+        "type": "command",
+        "command": "python ai-sdlc/scripts/pipeline.py usage-log --hook"
+      },
+      "timeout": 10,
+      "enabled": true
+    }
+  ]
+}

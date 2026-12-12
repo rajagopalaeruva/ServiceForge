@@ -12,7 +12,7 @@ import os
 import re
 import statistics
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -109,6 +109,69 @@ def find_session(session: str, kiro_home: Path | None = None, root: Path | None 
     if not found:
         raise SummaryError("no Kiro session found for this repository")
     return max(found, key=lambda f: (f / "messages.jsonl").stat().st_mtime)
+
+
+def _nonneg(v: Any, cap: float) -> float:
+    """A finite number clamped to 0..cap; anything else (text, NaN, infinity, negative) is 0."""
+    n = _num(v)
+    return n if n is not None and 0 <= n <= cap else 0.0
+
+
+def read_turns(folder: Path) -> dict[str, Any]:
+    """Per-turn usage for `usage-log`: one entry per `usage_summary` record, oldest first.
+
+    Returns derived numbers only: `turns` (start, end as datetimes or None, credits, elapsed_ms, tools,
+    status), `split` (last creditSplit as main/delegated/auxiliary, or None), `context` (last context
+    percentage or None) and `problems` (fixed texts). Never raises on bad content."""
+    folder = Path(folder)
+    problems: list[str] = []
+    try:
+        meta = json.loads((folder / "session.json").read_text(encoding="utf-8-sig"))
+        if not isinstance(meta, dict):
+            raise ValueError
+    except (OSError, ValueError):
+        meta = {}
+        problems.append("session.json is missing or unreadable")
+    if meta and (meta.get("schemaVersion") != SUPPORTED_SCHEMA or meta.get("dataModelVersion") != SUPPORTED_MODEL):
+        problems.append(FORMAT_MSG)
+    turns: list[dict[str, Any]] = []
+    split: dict[str, float] | None = None
+    context: float | None = None
+    try:
+        raw = (folder / "messages.jsonl").read_bytes()
+    except OSError:
+        raw = b""
+        problems.append("messages.jsonl is missing or unreadable")
+    for line in raw.decode("utf-8", errors="replace").splitlines():
+        if not line.strip():
+            continue
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        p = d.get("payload") if isinstance(d, dict) else None
+        if not isinstance(p, dict):
+            continue
+        typ = p.get("type")
+        if typ == "usage_summary":
+            summaries = [s for s in (p.get("promptTurnSummaries") or []) if isinstance(s, dict)]
+            credits = sum(_nonneg(s.get("usage"), 1e9) for s in summaries)
+            tools = sum(len(s["usedTools"]) for s in summaries if isinstance(s.get("usedTools"), list))
+            elapsed = _nonneg(p.get("elapsedTime"), 7 * 24 * 3600 * 1000)
+            end = _parse_time(d.get("timestamp"))
+            try:
+                start = end - timedelta(milliseconds=elapsed) if end else None
+            except (OverflowError, ValueError):
+                start = None
+            turns.append({"start": start, "end": end, "credits": credits, "elapsed_ms": elapsed,
+                          "tools": tools, "status": _safe(p.get("status"))})
+        elif typ == "session_metadata" and p.get("key") == "creditSplit" and isinstance(p.get("value"), dict):
+            split = {k: _num(p["value"].get(k)) or 0.0 for k in ("main", "delegated", "auxiliary")}
+        elif typ == "session_metadata" and p.get("key") == "contextUsage" and isinstance(p.get("value"), dict):
+            n = _num(p["value"].get("usagePercentage"))
+            if n is not None:
+                context = n
+    return {"turns": turns, "split": split, "context": context, "problems": problems}
 
 
 def _stats(values: list[float]) -> dict[str, float]:
