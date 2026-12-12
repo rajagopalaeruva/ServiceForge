@@ -805,7 +805,8 @@ class Metrics(unittest.TestCase):
         text = self.path.read_text(encoding="utf-8")
         self.assertNotIn("\r", text)
         self.assertTrue(text.startswith("# Metrics\n"))
-        for line in ("## requirements", f"- Started: {T0}", f"- Completed: {T1}", "- Elapsed: 1h 0m 0s",
+        for line in ("## requirements", f"- Started: {T0}", f"- Completed: {T1}", f"- First started: {T0}",
+                     "- Elapsed (last attempt): 1h 0m 0s", "- Elapsed (since first start): 1h 0m 0s",
                      "- Input tokens: 1200", "- Output tokens: 300", "- Total tokens: 1500", "- Attempts: 1",
                      "- Rework cycles: 0", "- Files searched: 7", "- Files opened: 3", "- Files changed: 2",
                      "- Index status: fresh", "- Verification: pytest = 12 passed; lint = clean",
@@ -816,7 +817,8 @@ class Metrics(unittest.TestCase):
         code, out = self.run_cli("metrics", "feature-099", "--stage", "requirements")
         self.assertEqual(code, 0, out)
         text = self.path.read_text(encoding="utf-8")
-        for line in ("- Started: unavailable", "- Completed: unavailable", "- Elapsed: unavailable",
+        for line in ("- Started: unavailable", "- Completed: unavailable", "- First started: unavailable",
+                     "- Elapsed (last attempt): unavailable", "- Elapsed (since first start): unavailable",
                      "- Input tokens: unavailable", "- Output tokens: unavailable", "- Total tokens: unavailable",
                      "- Files searched: unavailable", "- Files opened: unavailable", "- Files changed: unavailable",
                      "- Index status: unavailable", "- Verification: unavailable", "- Gate decision: pending"):
@@ -1157,5 +1159,83 @@ class Workflows(unittest.TestCase):
         self.assertNotEqual([d["id"] for d in old], [d["id"] for d in defn])
 
 
+class StepB(unittest.TestCase):
+    """Fix loop 1 step B: F1-13 (no `artifacts` written), time metric (`first_started`), F1-12 (skip note)."""
+    def setUp(self):
+        self.s, self.defn = fresh()
+    def stage(self, s, sid):
+        return next(x for x in s["stages"] if x["id"] == sid)
+    def test_init_writes_no_artifacts_and_validates_f1_13(self):
+        self.assertTrue(all("artifacts" not in x for x in self.s["stages"]))
+        self.assertEqual(S.validate(self.s, self.defn, "feature-001"), [])
+    def test_artifacts_in_an_older_file_are_still_accepted_f1_13(self):
+        self.s["stages"][0]["artifacts"] = []
+        self.assertEqual(S.validate(self.s, self.defn, "feature-001"), [])
+    def test_first_started_is_kept_and_started_follows_the_last_attempt(self):
+        s = S.apply(self.s, self.defn, "stage-start", at=T0)
+        s = S.apply(s, self.defn, "stage-done", at=T0)
+        s = S.apply(s, self.defn, "approve", at=T0, by="Owner")
+        st = self.stage(s, "requirements")
+        self.assertEqual((st["first_started"], st["started"]), (T0, T0))
+        s = S.apply(s, self.defn, "rework", at=T1, to="requirements")
+        st = self.stage(s, "requirements")
+        self.assertEqual((st["first_started"], st["started"], st["attempts"]), (T0, T1, 2))
+        self.assertEqual(S.validate(s, self.defn, "feature-001"), [])
+    def test_reset_stage_keeps_first_started_and_restarts_started(self):
+        s = run_all(self.s, self.defn)
+        first = self.stage(s, "build")["first_started"]
+        s = S.apply(s, self.defn, "rework", at="2026-12-09T12:00:00Z", to="requirements")
+        b = self.stage(s, "build")
+        self.assertEqual((b["first_started"], b["started"]), (first, None))
+    def test_old_state_without_first_started_falls_back_to_started(self):
+        s = run_all(self.s, self.defn)
+        for x in s["stages"]:
+            x.pop("first_started", None)
+        text = S.metrics_entry(s, "build", {}, at=T1)
+        self.assertIn(f"- First started: {T1}\n", text)
+        s = S.apply(s, self.defn, "rework", at="2026-12-09T12:00:00Z", to="build")
+        b = self.stage(s, "build")
+        self.assertEqual((b["first_started"], b["started"]), (T1, "2026-12-09T12:00:00Z"))
+    def test_rework_of_a_stage_without_any_start_writes_no_first_started_key(self):
+        s = run_all(self.s, self.defn)
+        for x in s["stages"]:
+            x.pop("first_started", None)
+            x["started"] = None
+        s = S.apply(s, self.defn, "rework", at=T1, to="build")
+        self.assertNotIn("first_started", self.stage(s, "build"))
+    def test_spec_change_restarts_the_requirements_clock_and_keeps_first_started(self):
+        s = self.s
+        while s["current_stage"] != "build":  # spec-change is for an open workflow: stop before build
+            s = S.apply(s, self.defn, "stage-start", at=T1)
+            s = S.apply(s, self.defn, "stage-done", at=T1)
+            if self.stage(s, s["current_stage"])["status"] == "awaiting_approval":
+                s = S.apply(s, self.defn, "approve", at=T1, by="Owner")
+        first = self.stage(s, "requirements")["first_started"]
+        s = S.apply(s, self.defn, "spec-change", at="2026-12-09T13:00:00Z",
+                    spec={"version": "2", "reason": "x", "requested_by": "Owner"})
+        r = self.stage(s, "requirements")
+        self.assertEqual((r["first_started"], r["started"]), (first, "2026-12-09T13:00:00Z"))
+    def test_short_note_is_still_accepted_on_a_non_conditional_stage_f1_12(self):
+        s = S.apply(self.s, self.defn, "skip", at=T1, stage="build", note="n", by="Owner")
+        self.assertEqual(self.stage(s, "build")["status"], "skipped")
+    def test_metrics_print_both_elapsed_times(self):
+        s = S.apply(self.s, self.defn, "stage-start", at=T0)
+        s = S.apply(s, self.defn, "stage-done", at=T0)
+        s = S.apply(s, self.defn, "approve", at=T0, by="Owner")
+        s = S.apply(s, self.defn, "rework", at=T1, to="requirements")
+        s = S.apply(s, self.defn, "stage-done", at="2026-12-09T11:20:00Z")
+        s = S.apply(s, self.defn, "approve", at="2026-12-09T11:30:00Z", by="Owner")
+        text = S.metrics_entry(s, "requirements", {}, at=T1)
+        for line in (f"- First started: {T0}", "- Elapsed (last attempt): 0h 30m 0s", "- Elapsed (since first start): 1h 30m 0s"):
+            self.assertIn(line + "\n", text, line)
+    def test_skip_note_of_a_conditional_stage_must_be_long_enough_f1_12(self):
+        with self.assertRaises(S.StateError) as cm:
+            S.apply(self.s, self.defn, "skip", at=T1, stage="user-stories", note="not needed")
+        self.assertIn("Criteria:", str(cm.exception))
+        crit = next(d["criteria"] for d in self.defn if d["id"] == "user-stories")
+        self.assertTrue(crit)
+        self.assertIn(crit, str(cm.exception))
+        ok = S.apply(self.s, self.defn, "skip", at=T1, stage="user-stories", note="Skip IF: infrastructure change, no user impact")
+        self.assertEqual(self.stage(ok, "user-stories")["status"], "skipped")
 if __name__ == "__main__":
     unittest.main()

@@ -11,6 +11,7 @@ Checked against: the spec, `sdlc-docs/knowledge/architecture/decisions/_index.md
 - Confirmation names `AC-`/`EC-`/`NFR-` IDs or a review item a tester can check.
 - No conflict with an accepted ADR, a rule, or `AGENTS.md`; any departure is called out and superseding is proposed.
 - Claims about library or framework behaviour that are not proved are marked unverified and have a verification task or test named.
+- If the decision adds, removes or renames a field of an existing response or schema, search the existing tests for assertions that pin that shape (field-name sets, exact JSON, field counts); the ADR's Consequences section lists them and says whether the spec lets the task change them. Raise a missing test as a Major (F1-6).
 - A revisit trigger is stated and observable.
 - Open questions have a proposed default and an owner.
 

@@ -10,6 +10,7 @@ Checked against: the spec, the ADRs, the plan template, and the plan check outpu
 - Owners are correct for the role (the Developer builds, the Tester writes and runs tests, an independent writer never sees the implementation).
 - The blueprint says what each role may read and must not see, and every human gate is named.
 - Nothing in the plan expands scope beyond the spec or contradicts an ADR.
+- If the change adds, removes or renames a field of an existing response or schema, the plan names every existing test that pins that shape (field-name sets, exact JSON, field counts) and says whether the spec lets the task edit it; a search that missed such a test is a Major (F1-6).
 - Risks and open questions have a proposed default and an owner.
 
 Example item: `RV-2 | T-5 | Major | Done check is "tests pass" and does not show AC-17 is met; name the concurrency test. | reviewer-agent (plan) | | Open`

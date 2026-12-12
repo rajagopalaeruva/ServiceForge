@@ -110,6 +110,7 @@
             }
           },
           "started": {},
+          "first_started": {},
           "completed": {},
           "artifacts": {
             "type": "array",

@@ -26,7 +26,8 @@ PROJECT_TYPES = ("greenfield", "brownfield")  # KADR-001
 DEPTHS = ("minimal", "standard", "comprehensive")
 UNIT_STATUS = ("pending", "in_progress", "done")
 STAGE_REQUIRED = ("id", "phase", "status", "attempts", "rework_cycles", "approval")
-STAGE_OPTIONAL = ("started", "completed", "artifacts", "note")
+SKIP_NOTE_MIN = 15
+STAGE_OPTIONAL = ("started", "first_started", "completed", "artifacts", "note")  # F1-13: `artifacts` is accepted but no longer written; first_started: time metric
 APPROVAL_KEYS = ("state", "by", "at")
 CHECKPOINT_KEYS = ("stage", "step", "at", "commit")
 ARTIFACT_KEYS = ("path", "anchor", "sha256")
@@ -53,7 +54,7 @@ def now():
 # ---------- workflow definitions ----------
 def _stage_def(s):
     return {"id": s.get("id"), "phase": s.get("phase"), "approval": bool(s.get("approval")),
-            "conditional": s.get("conditional") is True}
+            "conditional": s.get("conditional") is True, "criteria": str(s.get("criteria") or "").strip()}
 
 
 def definition(kit, wf_id, version=None):
@@ -238,7 +239,7 @@ def validate(s, defn, folder=None):
         for k in ("attempts", "rework_cycles"):
             if not _int(st.get(k)) or st.get(k) < 0:
                 errs.append(f"{w}: {k} must be an integer >= 0")
-        for k in ("started", "completed"):
+        for k in ("started", "first_started", "completed"):
             _ts(st.get(k), f"{w}: {k}", errs)
         ap = st.get("approval")
         astate = None
@@ -571,7 +572,7 @@ def new_state(kit, typ, number, slug, title=None, at=None):
 
 def _blank(d):
     return {"id": d["id"], "phase": d["phase"], "status": "pending", "attempts": 0, "rework_cycles": 0,
-            "approval": {"state": "pending" if d["approval"] else "not_required"}, "artifacts": [], "note": ""}
+            "approval": {"state": "pending" if d["approval"] else "not_required"}, "note": ""}
 
 
 def _stage(s, sid):
@@ -624,7 +625,7 @@ def _apply_delivery(s, delivery):
     s["delivery"] = d
 
 
-def _rework(s, adef, to, cap=None, override=False, by=None, note=None):
+def _rework(s, adef, to, cap=None, override=False, by=None, note=None, at=None):
     """Return the target stage to `in_progress` and reset every later stage (KADR-007: cap check with a human override)."""
     if not to:
         raise StateError("rework needs --to <stage>")
@@ -646,7 +647,11 @@ def _rework(s, adef, to, cap=None, override=False, by=None, note=None):
     for st in s["stages"]:
         if st["id"] == to:
             later = True
+            first = st.get("first_started") or st.get("started")
+            if first:
+                st["first_started"] = first
             st.update(status="in_progress", attempts=st["attempts"] + 1, rework_cycles=cycles + 1,
+                      started=at or now(),  # time metric: `started` is the last attempt, `first_started` the first one
                       completed=None, note="", approval={"state": "pending" if adef[to] else "not_required"})  # F1-4: a note from the earlier cycle no longer applies
             if over:
                 st["note"] = f"{st['note']}; {over}" if st.get("note") else over
@@ -683,7 +688,8 @@ def apply(s, defn, cmd, at=None, stage=None, by=None, note=None, step=None, comm
             if prev["status"] not in ("done", "skipped"):
                 raise StateError(f"cannot start {sid}: earlier stage {prev['id']} is {prev['status']} "
                                  f"(finish or skip it first)")
-        st.update(status="in_progress", attempts=st["attempts"] + 1, started=at)
+        st.update(status="in_progress", attempts=st["attempts"] + 1, started=at,
+                  first_started=st.get("first_started") or at)
         s["status"] = "in_progress"
     elif cmd == "stage-done":
         st = _stage(s, sid)
@@ -710,6 +716,10 @@ def apply(s, defn, cmd, at=None, stage=None, by=None, note=None, step=None, comm
         _expect(st, "pending", "in_progress")
         if not note:
             raise StateError("skip needs --note")
+        cdef = next((d for d in defn if d["id"] == sid and d.get("conditional")), None)
+        if cdef and len(note.strip()) < SKIP_NOTE_MIN:  # F1-12: the reason names the Skip IF criterion that applies
+            raise StateError(f"skip note for conditional stage {sid} must be at least {SKIP_NOTE_MIN} characters and name the "
+                             f"criterion that applies. Criteria: {cdef.get('criteria') or '(none recorded)'}")
         if not adef[sid] and not any(d["id"] == sid and d.get("conditional") for d in defn):
             if not by:  # KADR-001: only a conditional stage is skipped on the orchestrator's record alone
                 raise StateError("skipping a stage that is not conditional needs --by (the human who decided)")
@@ -734,7 +744,7 @@ def apply(s, defn, cmd, at=None, stage=None, by=None, note=None, step=None, comm
         st["status"] = "in_progress" if st.get("started") else "pending"
         s["status"] = "in_progress"
     elif cmd == "rework":
-        _rework(s, adef, to, cap, override, by, note)
+        _rework(s, adef, to, cap, override, by, note, at)
     elif cmd == "spec-change":
         spec = spec or {}
         if s.get("type") != "feature" or not any(d["id"] == "requirements" for d in defn):
@@ -746,7 +756,7 @@ def apply(s, defn, cmd, at=None, stage=None, by=None, note=None, step=None, comm
             if not str(spec.get(k) or "").strip():
                 raise StateError(f"spec-change needs {flag}")
         from_stage = s["current_stage"]
-        cycle = _rework(s, adef, "requirements", cap, override, by, note)
+        cycle = _rework(s, adef, "requirements", cap, override, by, note, at)
         s["spec_changes"] = list(s.get("spec_changes") or []) + [
             {"version": spec["version"].strip(), "reason": spec["reason"].strip(), "by": spec["requested_by"].strip(),
              "at": at, "from_stage": from_stage, "cycle": cycle}]
@@ -909,7 +919,9 @@ def metrics_entry(s, stage, vals, at=None):
     gate = txt(ap.get("state")) + (f" by {txt(ap['by'])}" if txt(ap.get("by")) != na else "")
     lines = [f"\n## {txt(stage)}", f"- Recorded: {txt(at) if at else now()}",
              f"- Started: {txt(sd.get('started'))}", f"- Completed: {txt(sd.get('completed'))}",
-             f"- Elapsed: {_elapsed(sd.get('started'), sd.get('completed'))}",
+             f"- First started: {txt(sd.get('first_started') or sd.get('started'))}",
+             f"- Elapsed (last attempt): {_elapsed(sd.get('started'), sd.get('completed'))}",
+             f"- Elapsed (since first start): {_elapsed(sd.get('first_started') or sd.get('started'), sd.get('completed'))}",
              f"- Input tokens: {na if tin is None else int(tin)}", f"- Output tokens: {na if tout is None else int(tout)}",
              f"- Total tokens: {total}",
              f"- Attempts: {txt(sd.get('attempts'))}", f"- Rework cycles: {txt(sd.get('rework_cycles'))}"]

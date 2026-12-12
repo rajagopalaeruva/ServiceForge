@@ -29,7 +29,7 @@ This stage has two parts in one stage.
 
 ### Part 1 — Story Planning
 1. Confirm the Execute IF criteria are met; if not, record the skip in
-   the workflow's `state.json` (recorded by the orchestrator) and return to the orchestrator.
+   the workflow's `state.json` (recorded by the orchestrator) and return to the orchestrator. The skip note quotes the Skip IF line that applies and says why the Execute IF lines do not (F1-12); the human reads it at the next gate.
 2. Create a story plan and, if anything is unclear, a
    `sdlc-docs/state/workflows/<workflow-id>/planning/user-stories-questions.md` per `ai-sdlc/stages/common/question-format.md`.
 3. ⛔ GATE: wait for answers; validate for contradictions.

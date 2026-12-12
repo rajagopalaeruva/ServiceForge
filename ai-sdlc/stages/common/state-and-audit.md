@@ -4,7 +4,7 @@ Three files per workflow, in `sdlc-docs/state/workflows/<workflow-id>/`. Keep th
 
 ## `state.json` and `state.md`: resumable progress
 
-`state.json` holds the stage list, each stage's status, attempts, rework cycles, approval and artifacts, and a checkpoint. Only `python ai-sdlc/scripts/aisdlc.py state ...` writes it, under a lock, and it regenerates `state.md`. Never edit either by hand. Read the position with `aisdlc.py state resume <workflow-id>` and check consistency with `aisdlc.py state check <workflow-id>`.
+`state.json` holds the stage list, each stage's status, attempts, rework cycles, approval, start times, and a checkpoint (the `artifacts` list of older files is still accepted but no command writes it, F1-13). Only `python ai-sdlc/scripts/aisdlc.py state ...` writes it, under a lock, and it regenerates `state.md`. Never edit either by hand. Read the position with `aisdlc.py state resume <workflow-id>` and check consistency with `aisdlc.py state check <workflow-id>`.
 
 Planning fields (all optional, set with `aisdlc.py state set-plan <workflow-id> [--project-type greenfield|brownfield] [--depth minimal|standard|comprehensive] [--units a,b]`):
 
@@ -14,7 +14,7 @@ Planning fields (all optional, set with `aisdlc.py state set-plan <workflow-id> 
 | `depth` | the depth chosen in workflow planning (`depth-levels.md`) |
 | `units` | units of work: list of `{name, status}` with status `pending`, `in_progress` or `done` |
 
-A conditional stage that does not run is `skipped` with a note stating the reason. Update the state in the same interaction in which a stage changes.
+A conditional stage that does not run is `skipped` with a note that names the Skip IF criterion that applies (at least 15 characters; the command refuses a shorter note and prints the criteria). The command cannot judge the meaning, so the human reads the note at the next gate (F1-12). Update the state in the same interaction in which a stage changes.
 
 Stages run in workflow order: `stage-start` refuses a stage while an earlier one is not `done` or `skipped` (F1-10). `rework` and `spec-change` clear the `note` of the target stage and every later stage, so a stage that was skipped is skipped again with a fresh note (F1-4, F1-5). An automatic checkpoint follows the current stage; one set with `state checkpoint` is kept until a rework resets its stage (F1-3).
 
@@ -37,7 +37,7 @@ Do not write credentials or personal data into the audit. Framework problems fou
 
 ## `metrics.md`: honest measurement
 
-For each stage record start and end time, elapsed time, input, output and total tokens if the client reports them, retries and rework cycles, files searched, opened and changed, index status, verification commands and results, and the gate decision. If a value is not available, write `unavailable`. Never estimate it as fact.
+For each stage record first start, last start and end time, elapsed time of the last attempt and since the first start (a reworked stage restarts the last-attempt clock), input, output and total tokens if the client reports them, retries and rework cycles, files searched, opened and changed, index status, verification commands and results, and the gate decision. If a value is not available, write `unavailable`. Never estimate it as fact.
 
 Write one block per stage with `aisdlc.py state metrics <workflow-id> --stage S [--tokens-in N --tokens-out N --files-searched N --files-opened N --files-changed N --index-status T --verify "command = result"]` (`--verify` can repeat). The command takes times, attempts, rework cycles and the gate decision from `state.json`, writes every flag you leave out as `unavailable`, and appends to `metrics.md` (it creates the file on the first call). Run it after the gate decision, with the numbers the client reported.
 
