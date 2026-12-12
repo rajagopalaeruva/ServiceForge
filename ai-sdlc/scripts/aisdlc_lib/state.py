@@ -996,7 +996,10 @@ def audit_entry(stage, user_input, response, context=None, at=None):
     context = " ".join(str(context or "-").split())
     return (f"\n## {stage}\n**Timestamp**: {at or now()}\n**User Input**: {_audit_value(user_input)}\n"
             f"**AI Response**: {_audit_value(response)}\n**Context**: {context}\n---\n")
-METRICS_HEADER = "# Metrics\n\nOne block per recorded stage. A value that was not measured is `unavailable`; nothing is estimated.\n"
+METRICS_HEADER = ("# Metrics\n\nOne block per recorded stage. A value that was not measured is `unavailable`; nothing is estimated.\n\n"
+                  "The `Credits` line is read from `sdlc-docs/usage-log.md` when the block is written and can be stale: turns after "
+                  "that moment (the approval turn, rework, a stage that is redone) can belong to the stage. Run "
+                  "`python ai-sdlc/scripts/pipeline.py usage-log` by hand before `state metrics` for a fresh number.\n")
 METRICS_COUNTS = (("tokens_in", "Input tokens"), ("tokens_out", "Output tokens"), ("files_searched", "Files searched"),
                   ("files_opened", "Files opened"), ("files_changed", "Files changed"))
 
@@ -1013,9 +1016,38 @@ def _elapsed(started, completed):
     return f"{secs // 3600}h {secs % 3600 // 60}m {secs % 60}s"
 
 
-def metrics_entry(s, stage, vals, at=None):
+def credits_from_usage_log(log_path, workflow_id, stage):
+    """Credits of one workflow stage, read from the per-stage table of `sdlc-docs/usage-log.md` by column name (the log
+    is the interface; nothing is imported from pipeline_tools). Returns the text after `- Credits: `. `unavailable`
+    when the log is missing, unreadable, or has no row for this workflow and stage."""
+    na = "unavailable"
+    try:
+        lines = Path(log_path).read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, ValueError):
+        return na
+    updated, cols = None, None
+    for ln in lines:
+        if ln.startswith("- Updated:"):
+            updated = ln[len("- Updated:"):].strip()
+        elif ln.startswith("|"):
+            cells = [c.strip() for c in ln.strip().strip("|").split("|")]
+            if cols is None:
+                if {"Workflow", "Stage", "Sessions", "Credits"} <= set(cells):
+                    cols = {name: i for i, name in enumerate(cells)}
+                continue
+            if len(cells) == len(cols) and cells[cols["Workflow"]] == workflow_id and cells[cols["Stage"]] == stage:
+                credits, n = cells[cols["Credits"]], cells[cols["Sessions"]]
+                if not re.fullmatch(r"[0-9]{1,12}(\.[0-9]{1,3})?", credits) or not re.fullmatch(r"[0-9]{1,6}", n):
+                    return na
+                when = updated if updated and re.fullmatch(r"[0-9: UTC-]{1,40}", updated) else "an unknown time"
+                return f"{credits} (from usage-log at {when}, {int(n)} session{'' if int(n) == 1 else 's'})"
+    return na
+
+
+def metrics_entry(s, stage, vals, at=None, credits=None):
     """One metrics.md block for a stage (ST-6). Time, attempts, rework and gate come from state.json; the rest from
-    `vals` (tokens_in, tokens_out, files_*, index_status, verify). Unset values are written 'unavailable'."""
+    `vals` (tokens_in, tokens_out, files_*, index_status, verify). Unset values are written 'unavailable'.
+    `credits` is the text of the `- Credits:` line (see `credits_from_usage_log`); None means unavailable."""
     sd = _stage(s, stage)
     na = "unavailable"
     for k, _ in METRICS_COUNTS:
@@ -1041,6 +1073,7 @@ def metrics_entry(s, stage, vals, at=None):
     for k, label in METRICS_COUNTS[2:]:
         v = vals.get(k)
         lines.append(f"- {label}: {na if v is None else int(v)}")
+    lines.append(f"- Credits: {credits if credits else na}")
     lines.append(f"- Index status: {' '.join(str(vals['index_status']).split()) if vals.get('index_status') else na}")
     ver = [" ".join(str(x).split()) for x in (vals.get("verify") or [])]
     lines.append("- Verification: " + ("; ".join(ver) if ver else na))

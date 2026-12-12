@@ -4,7 +4,9 @@ import path from "node:path";
 
 export const TYPE_TAGS = ["decision", "fact", "dependency", "episode"];
 export const STATUSES = ["current", "superseded", "proposed"];
-export const FEATURES = [1, 2, "all"];
+export const MAX_FEATURE = 9999;
+/** F1-14: a feature is a positive whole number (any feature number, not only 1 and 2) or "all". */
+export const isFeature = f => f === "all" || (Number.isInteger(f) && f >= 1 && f <= MAX_FEATURE);
 export const REQUIRED = [
   "id", "namespace", "feature", "type_tag", "status",
   "source_task", "source_path", "timestamp", "importance", "summary",
@@ -55,7 +57,7 @@ export function validateRecord(r) {
   }
   if (r.type_tag && !TYPE_TAGS.includes(r.type_tag)) problems.push(`bad type_tag: ${r.type_tag}`);
   if (r.status && !STATUSES.includes(r.status)) problems.push(`bad status: ${r.status}`);
-  if (r.feature !== undefined && !FEATURES.includes(r.feature)) problems.push(`bad feature: ${r.feature}`);
+  if (r.feature !== undefined && !isFeature(r.feature)) problems.push(`bad feature: ${r.feature}`);
   if (r.importance !== undefined && ![1, 2, 3].includes(r.importance)) problems.push("importance must be 1, 2 or 3");
   if (r.timestamp) {
     try { tsOf(r.timestamp); } catch (e) { problems.push(e.message); }

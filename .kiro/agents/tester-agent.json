@@ -4,11 +4,15 @@
   "prompt": "file://../../ai-sdlc/agents/tester-agent.md",
   "tools": [
     "read",
+    "grep_search",
+    "file_search",
     "write",
     "shell"
   ],
   "allowedTools": [
-    "read"
+    "read",
+    "grep_search",
+    "file_search"
   ],
   "resources": [
     "file://AGENTS.md",

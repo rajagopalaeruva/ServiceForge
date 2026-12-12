@@ -3,7 +3,7 @@
 //   node src/cli.mjs extract [--sources <file>] [--out <file>]   propose candidates from repo documents (read-only; prints a summary)
 //   node src/cli.mjs sync [--sources <file>]               extract, then write only what is new or changed (idempotent)
 //   node src/cli.mjs stale [--sources <file>]              report new / changed / removed records without writing; exit 3 if any, 0 if in sync
-//   node src/cli.mjs query --text "<task text>" [--as-of YYYY-MM-DD] [--namespace ns] [--features 1,all]
+//   node src/cli.mjs query --text "<task text>" [--as-of YYYY-MM-DD] [--namespace ns] [--features 1,all]   (default 1,all; use --features 1,2,3,4,5,all to include later features)
 //                          [--include-history] [--budget 500] [--json]
 // Store: --store json (default), chroma or qdrant. sync and stale default to the extracted store
 // (memory_store.extracted.json, or the memory_extracted collection), never the hand-written replay seed.

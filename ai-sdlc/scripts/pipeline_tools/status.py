@@ -52,6 +52,53 @@ def _state_slug(spec: Path) -> str | None:
         return None
 
 
+# F2-14: owner, entry-gate role and next action per feature workflow stage (ai-sdlc/workflows/feature.yaml).
+STAGE_INFO = {
+    "requirements": ("BA agent", None, "BA writes the spec; reviewer checks it; the human approves the gate."),
+    "user-stories": ("BA agent", None, "BA writes the stories or the orchestrator records the skip."),
+    "workflow-planning": ("Architect agent", None, "Architect writes the workflow plan; the human approves it."),
+    "adr": ("Architect agent", "Architect", "Architect writes the ADRs for this feature."),
+    "design-review": ("Reviewer agent, then human", None, "Resolve review rows, then the human accepts the ADRs."),
+    "plan": ("Architect agent (planner duty)", "Planner", "Architect writes the plan; the human approves it."),
+    "build": ("Developer agent", "Developer", "Developer starts with a context-gatherer, then builds the next ready task."),
+    "test": ("Tester agent", "Tester", "Tester writes tests from the spec, runs them, then runs python ai-sdlc/scripts/pipeline.py traceability."),
+    "review": ("Code review agent", None, "Code review agent reviews the diff; the human approves the result."),
+    "commit": ("Developer agent", None, "Developer makes commits C and R1; the human approves."),
+    "push-review": ("Git push review agent", None, "Push review agent scans the range; the human pushes."),
+    "pull-request": ("Developer agent", None, "Developer prepares the pull request text; the human opens the PR."),
+}
+
+
+def _state_phase(spec: Path) -> dict[str, Any] | None:
+    """Phase from the workflow's state.json (F2-14). None when there is no readable state.json or no current stage."""
+    try:
+        s = json.loads((spec.parent / "state.json").read_text(encoding="utf-8-sig"))
+        if not isinstance(s, dict):
+            return None
+        if s.get("status") == "done":
+            return {"phase": "complete (workflow done)", "owner": "nobody", "waiting": "nobody",
+                    "next": "Workflow done. The human merges the pull request.", "gate": None}
+        if s.get("status") in ("abandoned", "deferred", "blocked"):
+            w = s["status"]
+            human = {"abandoned": "Workflow abandoned. Nothing to do unless the human reopens it.",
+                     "deferred": "Workflow deferred. The human decides when to resume it.",
+                     "blocked": "Workflow blocked. The human clears the block (see state resume)."}[w]
+            return {"phase": f"workflow {w} (from state.json)", "owner": "-",
+                    "waiting": "HUMAN: unblock" if w == "blocked" else "nobody", "next": human, "gate": None}
+        cur = s.get("current_stage")
+        stage = next((x for x in s.get("stages") or [] if isinstance(x, dict) and x.get("id") == cur), None)
+    except (OSError, ValueError, AttributeError, TypeError):
+        return None
+    if not isinstance(cur, str) or stage is None:
+        return None
+    st, ph = stage.get("status") or "unknown", stage.get("phase") or "unknown"
+    owner, gate, nxt = STAGE_INFO.get(cur, ("-", None, "See python ai-sdlc/scripts/aisdlc.py state resume."))
+    waiting = {"awaiting_approval": f"HUMAN: approve {cur}", "failed": f"HUMAN: decide on failed {cur}",
+               "blocked": f"HUMAN: unblock {cur}"}.get(st, "nobody")
+    return {"phase": f"{cur} ({st}; phase {ph}; from state.json)", "owner": owner, "waiting": waiting,
+            "next": nxt, "gate": gate}
+
+
 def build_status(feature: int, root: Path | None = None) -> tuple[dict[str, Any], int]:
     """Return (result, exit_code). Exit 2 means bad input or an unrecognised status. The result names the root it used (WF-5)."""
     root = root or repo_root()
@@ -92,6 +139,10 @@ def _build_status(feature: int, root: Path) -> tuple[dict[str, Any], int]:
             "tasks": task_summary(plan) if plan else None,
             "error": error,
         }
+
+    sp = _state_phase(spec)
+    if sp is not None:  # F2-14: a workflow with state.json reports its current stage, not a phase guessed from status words
+        return report(sp["phase"], sp["owner"], sp["waiting"], sp["next"], sp["gate"]), 0
 
     s = spec_status
     if s == "Pre":

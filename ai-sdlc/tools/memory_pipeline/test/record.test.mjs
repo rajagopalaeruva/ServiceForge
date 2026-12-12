@@ -47,6 +47,11 @@ describe("validateRecord (F-18)", () => {
     for (const summary of [12345, { a: 1 }, ["text"], true]) assert.match(validateRecord(good({ summary })).join(), /summary must be a string/, JSON.stringify(summary));
   });
 
+  it("F1-14: feature is any positive whole number up to 9999, or 'all'", () => {
+    for (const feature of [1, 2, 3, 5, 12, 9999, "all"]) assert.deepEqual(validateRecord(good({ feature })), [], String(feature));
+    for (const feature of [0, -1, 1.5, 10000, "2", "ALL", NaN, {}, [3]]) assert.match(validateRecord(good({ feature })).join(), /bad feature/, String(feature));
+  });
+
   it("id: letters, digits and . _ : - only, starting with a letter or digit, at most 100", () => {
     for (const id of ["mem-x-f1-a_b", "A1", "mem:x.y-z", "9lives", "a".repeat(100)]) assert.deepEqual(validateRecord(good({ id })), [], id);
     for (const id of ["../../x", "a/b", "a\\b", "-leading", ".hidden", "has space", "a..b", "x".repeat(101), "caf\u00e9", 42]) {

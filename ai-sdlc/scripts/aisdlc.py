@@ -121,6 +121,9 @@ def claude_agent(a, body):
     return (f"---\nname: {a['id']}\ndescription: {a['description']}\ntools: {', '.join(tools)}\nmodel: inherit\n---\n" + body)
 
 
+KIRO_SEARCH_TOOLS = ("grep_search", "file_search")  # read-only; file_search matches a path substring, not a glob
+
+
 def kiro_agent(a, out_dir, kit, checkers=(), project=None, trusted=()):
     """Kiro V3 agent file (installed to .kiro/agents/). Written in the V3 format so kiro-cli does not rewrite it
     (spike, Wave 1.5; re-checked at S3: a V3 file without `kiroUpgrade` loads and stays unchanged)."""
@@ -130,8 +133,12 @@ def kiro_agent(a, out_dir, kit, checkers=(), project=None, trusted=()):
         if x not in tools:
             tools.append(x)
     for t in a.get("tools") or []:
-        if t in ("read", "search"):
+        if t == "read":
             add("read")
+        elif t == "search":
+            add("read")
+            for s in KIRO_SEARCH_TOOLS:  # live check 2026-12-13 (kiro-cli v2): `grep`/`glob` are ignored, these load and run
+                add(s)
         elif t in ("write", "edit"):
             add("write")
         elif t == "shell":
@@ -143,7 +150,7 @@ def kiro_agent(a, out_dir, kit, checkers=(), project=None, trusted=()):
     resources += [f"skill://.kiro/skills/{s}/SKILL.md" for s in res.get("skills") or []]
     rel = os.path.relpath(kit / "agents" / f"{a['id']}.md", out_dir).replace("\\", "/")
     doc = {"name": a["id"], "description": a["description"], "prompt": f"file://{rel}", "tools": tools,
-           "allowedTools": [t for t in tools if t == "read"], "resources": resources}
+           "allowedTools": [t for t in tools if t == "read" or t in KIRO_SEARCH_TOOLS], "resources": resources}
     if "use_subagent" in tools:
         names = [c for c in checkers if c != a["id"]]
         tools += [f"subagent/{c}" for c in names]
@@ -554,13 +561,14 @@ def cmd_state(args, kit):
             vals = {"tokens_in": args.tokens_in, "tokens_out": args.tokens_out, "files_searched": args.files_searched,
                     "files_opened": args.files_opened, "files_changed": args.files_changed,
                     "index_status": args.index_status, "verify": args.verify}
+            credits = st.credits_from_usage_log(folder.parent.parent.parent / "usage-log.md", wid, args.stage)  # sdlc-docs/usage-log.md
             if args.dry_run:
-                st.metrics_entry(s, args.stage, vals, args.at)  # validates, writes nothing
+                st.metrics_entry(s, args.stage, vals, args.at, credits)  # validates, writes nothing
                 print(f"metrics dry run: nothing written ({wid})")
                 return 0
             path = folder / "metrics.md"
             with st.Lock(folder):
-                entry = st.metrics_entry(st.load(folder), args.stage, vals, args.at)  # reload under the lock
+                entry = st.metrics_entry(st.load(folder), args.stage, vals, args.at, credits)  # reload under the lock
                 with open(path, "a", encoding="utf-8", newline="\n") as fh:
                     if path.stat().st_size == 0:
                         fh.write(st.METRICS_HEADER)

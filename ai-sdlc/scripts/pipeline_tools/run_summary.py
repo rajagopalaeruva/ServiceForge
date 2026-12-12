@@ -92,7 +92,8 @@ def _kiro_home(kiro_home: Path | None) -> Path:
     return Path(os.environ.get("KIRO_HOME") or (Path.home() / ".kiro"))
 
 
-def find_session(session: str, kiro_home: Path | None = None, root: Path | None = None) -> Path:
+def find_sessions(kiro_home: Path | None = None, root: Path | None = None) -> list[Path]:
+    """Every session folder whose `workspacePaths` holds the root and that has a `messages.jsonl` (unordered)."""
     root = root or repo_root()
     base = _kiro_home(kiro_home) / "sessions"
     want = _norm(str(root)).lower()
@@ -104,6 +105,11 @@ def find_session(session: str, kiro_home: Path | None = None, root: Path | None 
             continue
         if any(isinstance(x, str) and _norm(x).lower() == want for x in paths) and (sj.parent / "messages.jsonl").exists():
             found.append(sj.parent)
+    return found
+
+
+def find_session(session: str, kiro_home: Path | None = None, root: Path | None = None) -> Path:
+    found = find_sessions(kiro_home, root)
     if session != "latest":
         found = [f for f in found if f.name == session]
     if not found:

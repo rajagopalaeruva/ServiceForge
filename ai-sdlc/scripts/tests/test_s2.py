@@ -67,14 +67,14 @@ class StateJsonGuardTests(unittest.TestCase):
 
 
 class NextIdTests(Repo):
-    def run_next(self, kind):
+    def run_next(self, kind, *extra):
         spec = importlib.util.spec_from_file_location("next_id_under_test", NEXT_ID)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         (self.root / "ai-sdlc").mkdir(exist_ok=True)  # next_id.py finds the repo root by this folder
         buf = io.StringIO()
         with mock.patch("pathlib.Path.cwd", return_value=self.root), redirect_stdout(buf):
-            code = mod.main([kind, "--json"])
+            code = mod.main([kind, "--json", *extra])
         self.assertEqual(code, 0)
         return json.loads(buf.getvalue())
 
@@ -95,6 +95,55 @@ class NextIdTests(Repo):
         r = self.run_next("adr")
         self.assertEqual(r["next_id"], "ADR-015")
         self.assertTrue(r["path"].startswith("sdlc-docs/knowledge/architecture/decisions/ADR-015-"))
+
+    def _git(self, *a):
+        import subprocess
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                        "-c", "commit.gpgsign=false", *a], check=True, capture_output=True)
+
+    def test_f2_5_adr_number_on_another_branch_is_not_reused(self):
+        import shutil
+        if not shutil.which("git"):
+            self.skipTest("git not on PATH")
+        adr = self.root / "sdlc-docs" / "knowledge" / "architecture" / "decisions"
+        self._git("init", "-q", "-b", "main")
+        write(adr / "ADR-017-a.md", "x")
+        self._git("add", "--", "sdlc-docs")
+        self._git("commit", "-q", "-m", "base")
+        self._git("checkout", "-q", "-b", "other")
+        write(adr / "ADR-019-b.md", "x")
+        self._git("add", "--", "sdlc-docs")
+        self._git("commit", "-q", "-m", "other")
+        self._git("checkout", "-q", "main")
+        self.assertFalse((adr / "ADR-019-b.md").exists())
+        r = self.run_next("adr")
+        self.assertEqual((r["next_id"], r["seen_on"]), ("ADR-020", "other"))
+        r = self.run_next("adr", "--no-git")
+        self.assertEqual((r["next_id"], r["seen_on"]), ("ADR-018", None))
+
+    def test_f2_5_a_tag_with_the_name_of_a_branch_does_not_hide_the_branch(self):
+        import shutil
+        if not shutil.which("git"):
+            self.skipTest("git not on PATH")
+        adr = self.root / "sdlc-docs" / "knowledge" / "architecture" / "decisions"
+        self._git("init", "-q", "-b", "main")
+        write(adr / "ADR-017-a.md", "x")
+        self._git("add", "--", "sdlc-docs")
+        self._git("commit", "-q", "-m", "base")
+        self._git("tag", "other")  # tag on the base commit
+        self._git("checkout", "-q", "-b", "other")  # branch with the same short name
+        write(adr / "ADR-019-b.md", "x")
+        self._git("add", "--", "sdlc-docs")
+        self._git("commit", "-q", "-m", "other")
+        self._git("checkout", "-q", "main")
+        r = self.run_next("adr")
+        self.assertEqual((r["next_id"], r["seen_on"]), ("ADR-020", "other"))
+    def test_f2_5_no_git_repo_falls_back_to_the_checkout(self):
+        write(self.root / "sdlc-docs" / "knowledge" / "architecture" / "decisions" / "ADR-003-y.md", "x")
+        with mock.patch("subprocess.run", side_effect=OSError("no git")):
+            r = self.run_next("adr")
+        self.assertEqual(r["next_id"], "ADR-004")
+        self.assertEqual(r["note"], "other branches not checked (git failed)")
 
 
 if __name__ == "__main__":

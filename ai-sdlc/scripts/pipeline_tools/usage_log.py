@@ -20,13 +20,15 @@ from .common import repo_root
 from .run_summary import SESSION_RE, SummaryError, _parse_time, _safe, read_turns
 
 MAX_HOOK_BYTES = 20 * 1024 * 1024
+MAX_HOOK_SESSIONS = 20
+MAX_HOOK_TOTAL_BYTES = 100 * 1024 * 1024
 LOG_REL = Path("sdlc-docs") / "usage-log.md"
 WORKFLOWS_REL = Path("sdlc-docs") / "state" / "workflows"
 OUTSIDE = "outside stages"
 REASONS = {
     "no_session": "no Kiro session found for this repository",
     "no_file": "session file not found",
-    "large": "skipped: large session file, run `python ai-sdlc/scripts/pipeline.py usage-log` by hand",
+    "large": "skipped: large session file or too many sessions in range, run `python ai-sdlc/scripts/pipeline.py usage-log` by hand",
     "no_usage": "the session has no usage records yet",
     "error": "the session file could not be read",
 }
@@ -83,9 +85,18 @@ def stage_windows(root: Path, now: datetime) -> list[tuple[datetime, datetime, s
     return out
 
 
-def attribute(turns: list[dict[str, Any]], windows: list[tuple[datetime, datetime, str, str]]) -> dict[tuple[str, str], dict[str, float]]:
-    """Credits per (workflow, stage). A turn counts once, by its start time, in the latest-started window containing it."""
-    acc: dict[tuple[str, str], dict[str, float]] = {}
+def attribute(turns: list[dict[str, Any]], windows: list[tuple[datetime, datetime, str, str]]) -> dict[tuple[str, str], dict[str, Any]]:
+    """Credits per (workflow, stage). A turn counts once, by its start time, in the latest-started window containing it.
+
+    A turn that starts inside a workflow's range (its earliest stage start to its latest completion) but in no stage
+    window is a human wait: it goes to the stage of that workflow that completed most recently before the turn (F2-20).
+    A turn before the first start or after the last completion of every workflow stays `outside stages`.
+    A turn may carry a `session` name; each row counts the distinct sessions in `sessions`."""
+    ranges: dict[str, tuple[datetime, datetime]] = {}
+    for a, b, wf, _ in windows:
+        lo, hi = ranges.get(wf, (a, b))
+        ranges[wf] = (min(lo, a), max(hi, b))
+    acc: dict[tuple[str, str], dict[str, Any]] = {}
     for t in turns:
         start = t["start"] or t["end"]
         hit = None
@@ -93,13 +104,76 @@ def attribute(turns: list[dict[str, Any]], windows: list[tuple[datetime, datetim
             for w in windows:
                 if w[0] <= start <= w[1] and (hit is None or w[0] >= hit[0]):
                     hit = w
+            if hit is None:
+                for w in windows:
+                    if w[1] < start <= ranges[w[2]][1] and (hit is None or (w[1], w[0]) > (hit[1], hit[0])):
+                        hit = w
         key = (hit[2], hit[3]) if hit else ("", OUTSIDE)
-        row = acc.setdefault(key, {"turns": 0, "credits": 0.0, "seconds": 0.0, "tools": 0})
+        row = acc.setdefault(key, {"turns": 0, "credits": 0.0, "seconds": 0.0, "tools": 0, "names": set()})
         row["turns"] += 1
         row["credits"] += t["credits"]
         row["seconds"] += t["elapsed_ms"] / 1000
         row["tools"] += t["tools"]
+        row["names"].add(t.get("session") or "")
+    for row in acc.values():
+        row["sessions"] = len(row.pop("names"))
     return acc
+
+
+def in_ranges(turn: dict[str, Any], windows) -> bool:
+    start = turn["start"] or turn["end"]
+    if start is None:
+        return False
+    spans: dict[str, list[datetime]] = {}
+    for a, b, wf, _ in windows:
+        s = spans.setdefault(wf, [a, b])
+        s[0], s[1] = min(s[0], a), max(s[1], b)
+    return any(lo <= start <= hi for lo, hi in spans.values())
+
+
+def _range_start(windows, now: datetime, hook: bool) -> datetime:
+    """Earliest time a session can still matter. By hand: the earliest stage start of any workflow. In hook mode: the
+    earliest start of the workflows that still have an open stage, or, when none is open, the latest completion (the
+    approval and commit turns after it). Finished workflows from weeks ago would otherwise let every session pass."""
+    if hook:
+        open_wf = {w[2] for w in windows if w[1] >= now}
+        if open_wf:
+            return min(w[0] for w in windows if w[2] in open_wf)
+        return max(w[1] for w in windows)
+    return min(w[0] for w in windows)
+
+
+def collect_other_sessions(root: Path, kiro_home: Path | None, windows, selected: Path | None, hook: bool,
+                           now: datetime | None = None) -> tuple[list[dict[str, Any]], int, bool]:
+    """Turns of the other sessions that can overlap the workflow ranges: (turns in range, sessions read, over the hook cap).
+
+    Sessions whose `messages.jsonl` was last written before the range start (see `_range_start`) are skipped without
+    reading (mtime filter; hook and manual mode). In hook mode the other sessions that pass (the selected session is not
+    counted) are capped at MAX_HOOK_SESSIONS files and MAX_HOOK_TOTAL_BYTES; above that nothing is read and `over` is True."""
+    if not windows:
+        return [], 0, False
+    lo = _range_start(windows, now or datetime.now(timezone.utc), hook)
+    cands: list[tuple[float, int, Path]] = []
+    for f in run_summary.find_sessions(kiro_home, root):
+        if selected is not None and f == selected:
+            continue
+        try:
+            st = (f / "messages.jsonl").stat()
+        except OSError:
+            continue
+        if st.st_mtime < lo.timestamp():
+            continue
+        cands.append((st.st_mtime, st.st_size, f))
+    if hook and (len(cands) > MAX_HOOK_SESSIONS or sum(c[1] for c in cands) > MAX_HOOK_TOTAL_BYTES):
+        return [], 0, True
+    out: list[dict[str, Any]] = []
+    n = 0
+    for _, _, f in sorted(cands, reverse=True):
+        n += 1
+        for t in read_turns(f)["turns"]:
+            if in_ranges(t, windows):
+                out.append(dict(t, session=f.name))
+    return out, n, False
 
 
 def _ts(t: datetime | None) -> str:
@@ -109,7 +183,8 @@ def _ts(t: datetime | None) -> str:
         return "unknown"
 
 
-def render(session: str, data: dict[str, Any] | None, reason: str | None, windows, now: datetime) -> str:
+def render(session: str, data: dict[str, Any] | None, reason: str | None, windows, now: datetime,
+           other_turns: list[dict[str, Any]] | None = None, others_read: int = 0) -> str:
     out = [
         "# Usage log",
         "",
@@ -137,15 +212,25 @@ def render(session: str, data: dict[str, Any] | None, reason: str | None, window
         out.append(f"- Warning: {p}")
     if not turns:
         out.append(f"- Status: {REASONS['no_usage']}")
-        return "\n".join(out) + "\n"
-    out += ["", "## Per stage (approximate)", "",
+        if not other_turns:
+            return "\n".join(out) + "\n"
+    out.append("- The lines above and the per-turn table describe the latest session only; the table per workflow and stage adds the other sessions in range.")
+    out += ["", "## Per workflow and stage (approximate)", "",
             "A turn is counted once, by its start time, in the latest-started stage window that contains it. Windows run",
-            "from the first start of the stage to its completion (rework time and human waits are inside). Turns outside every",
-            "window are listed as `outside stages`.", "",
-            "| Workflow | Stage | Turns | Credits | Agent time (s) | Tool calls |", "|---|---|---:|---:|---:|---:|"]
-    acc = attribute(turns, windows)
+            "from the first start of the stage to its completion (rework time is inside). A turn that starts between two",
+            "stages of a workflow (a human wait, the approval, the commit work) is counted in the stage that completed most",
+            "recently before it. This rule is approximate. Turns before the first start or after the last completion of every",
+            "workflow are listed as `outside stages`. The latest session is read in full; the other sessions of this",
+            "repository add the turns that start inside a workflow's date range.", ""]
+    if windows:
+        lo, hi = min(w[0] for w in windows), max(w[1] for w in windows)
+        out += [f"Sessions read: {1 + others_read} (range {_ts(lo)} to {_ts(hi)} UTC)", ""]
+    out += ["| Workflow | Stage | Sessions | Turns | Credits | Agent time (s) | Tool calls |", "|---|---|---:|---:|---:|---:|---:|"]
+    acc = attribute([dict(t, session=session) for t in turns] + list(other_turns or []), windows)
     for (wf, stage), r in sorted(acc.items(), key=lambda kv: (kv[0][1] == OUTSIDE, kv[0])):
-        out.append(f"| {wf or '-'} | {stage} | {int(r['turns'])} | {r['credits']:.2f} | {r['seconds']:.0f} | {int(r['tools'])} |")
+        out.append(f"| {wf or '-'} | {stage} | {int(r['sessions'])} | {int(r['turns'])} | {r['credits']:.2f} | {r['seconds']:.0f} | {int(r['tools'])} |")
+    if not turns:
+        return "\n".join(out) + "\n"
     out += ["", "## Per turn", "",
             "| Turn | Ended (UTC) | Credits | Running total | Agent time (s) | Tool calls | Status |",
             "|---:|---|---:|---:|---:|---:|---|"]
@@ -211,7 +296,16 @@ def _run(root: Path, session: str, hook: bool, stdin_text: str, kiro_home: Path 
             data = read_turns(folder)
             if not data["turns"] and any(p.startswith("messages.jsonl") for p in data["problems"]):
                 data, reason = None, "no_file"
-    text = render(label, data, reason, stage_windows(root, now) if data else [], now)
+    windows = stage_windows(root, now) if data else []
+    others: list[dict[str, Any]] = []
+    others_read = 0
+    if data:
+        others, others_read, over = collect_other_sessions(root, kiro_home, windows, folder, hook, now)
+        if over:  # too many session files for a hook run: ask for the manual run
+            if (Path(root) / LOG_REL).is_file():  # keep the last good log instead of replacing it with a status page
+                return 0, f"usage-log: kept {LOG_REL.as_posix()} (too many sessions for a hook run)"
+            data, reason, windows, others, others_read = None, "large", [], [], 0
+    text = render(label, data, reason, windows, now, others, others_read)
     write_log(root, text)
     n = len(data["turns"]) if data else 0
     return 0, f"usage-log: wrote {LOG_REL.as_posix()} ({n} turns)" if data else f"usage-log: wrote {LOG_REL.as_posix()} (unavailable)"

@@ -147,6 +147,8 @@ Where the tool supports sub-agents, these steps are delegated to keep each role'
 
 The role that delegates stays responsible for the result: it reviews what comes back, runs the suite itself, and records the evidence.
 
+**Time limit and timeout (F2-11).** Every sub-agent brief states a time limit (20 minutes by default; the orchestrator may raise it for a known slow suite) and tells the sub-agent to run Maven detached with the output in a file and a bounded wait. If a sub-agent times out or is aborted: (1) run `git status` and list the side effects (new files, edited plan cells, leftover probe classes); (2) read any partial evidence; (3) re-dispatch once with a narrower brief that names only the open rows; (4) if that also fails, the delegating role does the remaining rows itself; (5) record the timeout, the side effects and the outcome in `audit.md`.
+
 ## Safe recovery
 
 If any step produces something that doesn't match its input (a spec with no Definition of Done, code that doesn't match the spec, tests that can't run), stop and surface that to a human rather than proceeding on a guess. This pipeline has no silent fallback.

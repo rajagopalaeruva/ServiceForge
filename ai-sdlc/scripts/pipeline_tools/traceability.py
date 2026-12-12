@@ -27,10 +27,16 @@ def check_traceability(feature: int, strict: bool = False, waive: list[str] | No
     spec = specs[0]
 
     items = []
+    seen: set[tuple[str, int]] = set()
     for line in read_lines(spec):
         m = re.match(r"^\|\s*(AC|EC)-(\d+)\s*\|", line, re.I)
         if m:
             kind, num = m.group(1), int(m.group(2))  # ids are printed as written in the spec
+            # F2-13: an id counts once, from its first row (the requirements table); later rows that repeat it
+            # (test evidence, matrix) are ignored, so the count and the waived list hold each id once.
+            if (kind.upper(), num) in seen:
+                continue
+            seen.add((kind.upper(), num))
             cells = [c.strip() for c in line.split("|") if c.strip()]
             priority = cells[-1] if kind.upper() == "AC" else "Must"
             items.append((kind, num, f"{kind}-{num}", priority))

@@ -4,6 +4,8 @@
   "prompt": "file://../../ai-sdlc/agents/orchestrator-agent.md",
   "tools": [
     "read",
+    "grep_search",
+    "file_search",
     "shell",
     "use_subagent",
     "subagent/code-review-agent",
@@ -13,7 +15,9 @@
     "subagent/validator-agent"
   ],
   "allowedTools": [
-    "read"
+    "read",
+    "grep_search",
+    "file_search"
   ],
   "resources": [
     "file://ai-sdlc/stages/common/*.md"

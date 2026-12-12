@@ -843,6 +843,49 @@ class Metrics(unittest.TestCase):
         self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements", "--dry-run")[0], 0)
         self.assertFalse(self.path.exists())
 
+    LOG = ("# Usage log\n\n- Session: `x`\n- Updated: 2026-12-12 15:31:00 UTC\n\n## Per workflow and stage (approximate)\n\n"
+           "Sessions read: 4 (range a to b)\n\n"
+           "| Workflow | Stage | Sessions | Turns | Credits | Agent time (s) | Tool calls |\n|---|---|---:|---:|---:|---:|---:|\n"
+           "| feature-099 | requirements | 4 | 9 | 3.42 | 100 | 5 |\n| feature-099 | adr | 1 | 2 | 0.50 | 10 | 1 |\n"
+           "| - | outside stages | 1 | 1 | 0.10 | 1 | 0 |\n")
+
+    def write_log(self, text):
+        (self.root / "sdlc-docs" / "usage-log.md").write_text(text, encoding="utf-8")
+
+    def test_credits_line_from_the_usage_log(self):
+        self.write_log(self.LOG)
+        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements")[0], 0)
+        self.assertIn("- Credits: 3.42 (from usage-log at 2026-12-12 15:31:00 UTC, 4 sessions)\n", self.path.read_text(encoding="utf-8"))
+        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "adr")[0], 0)
+        self.assertIn("- Credits: 0.50 (from usage-log at 2026-12-12 15:31:00 UTC, 1 session)\n", self.path.read_text(encoding="utf-8"))
+
+    def test_credits_line_is_unavailable_without_a_log_or_without_that_stage(self):
+        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements")[0], 0)  # no log
+        self.write_log(self.LOG)
+        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "build")[0], 0)  # log without this stage
+        self.write_log("# Usage log\n- Status: unavailable: no Kiro session found for this repository\n")  # log without a table
+        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "adr")[0], 0)
+        self.write_log(self.LOG.replace("3.42", "lots"))  # unreadable number
+        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements")[0], 0)
+        self.assertEqual(self.path.read_text(encoding="utf-8").count("- Credits: unavailable\n"), 4)
+
+    def test_credits_of_another_workflow_are_not_used(self):
+        self.write_log(self.LOG.replace("feature-099", "feature-050"))
+        self.run_cli("metrics", "feature-099", "--stage", "requirements")
+        self.assertIn("- Credits: unavailable\n", self.path.read_text(encoding="utf-8"))
+
+    def test_header_says_the_credits_line_can_be_stale(self):
+        self.run_cli("metrics", "feature-099", "--stage", "requirements")
+        text = self.path.read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("# Metrics\n"))
+        self.assertIn("can be stale", text)
+        self.assertIn("pipeline.py usage-log", text)
+
+    def test_credits_reader_never_raises(self):
+        self.assertEqual(S.credits_from_usage_log(self.root / "nope.md", "w", "s"), "unavailable")
+        (self.root / "bin.md").write_bytes(b"\xff\xfe\x00|||")
+        self.assertEqual(S.credits_from_usage_log(self.root / "bin.md", "w", "s"), "unavailable")
+
     def test_gate_and_rework_are_read_from_state(self):
         self.make_stage_done()
         s = S.load(self.folder)

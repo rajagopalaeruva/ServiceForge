@@ -204,8 +204,9 @@ class PerStage(Case):
         self.workflow("feature-001", [stage("requirements", first=iso(0), completed=iso(10))])
         self.run_log()
         t = self.text()
-        self.assertIn("| feature-001 | requirements | 1 | 0.50 | 1 | 1 |", t)
-        self.assertIn("| - | outside stages | 2 | 2.50 |", t)
+        self.assertIn("| feature-001 | requirements | 1 | 1 | 0.50 | 1 | 1 |", t)
+        self.assertIn("| - | outside stages | 1 | 2 | 2.50 |", t)
+        self.assertIn("Sessions read: 1 (range 2026-11-25 10:00:00 to 2026-11-25 10:00:10 UTC)", t)
 
     def test_state_json_is_not_changed(self):
         p = self.workflow("feature-001", [stage("requirements", first=iso(0), completed=iso(10))])
@@ -213,6 +214,174 @@ class PerStage(Case):
         self.session()
         self.run_log()
         self.assertEqual(p.read_bytes(), before)
+
+
+SID3 = "sess_bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee"
+NEW, OLD = 2000000000, 1000000000  # file mtimes: after and before the workflow range (2026-11-25)
+
+
+class MultiSession(Case):
+    """A5: all sessions in the workflow date range, the gap rule, the mtime filter and the hook cap."""
+    def two_stage_workflow(self):
+        self.workflow("feature-001", [stage("requirements", first=iso(0), completed=iso(10)),
+                                      stage("design", first=iso(30), completed=iso(40))])
+
+    def row(self, wf, stg):
+        for ln in self.text().splitlines():
+            cells = [c.strip() for c in ln.strip("|").split("|")]
+            if ln.startswith("|") and cells[:2] == [wf, stg]:
+                return cells
+        self.fail(f"no row for {wf} / {stg}")
+
+    def test_two_sessions_are_added_and_counted_per_stage(self):
+        self.two_stage_workflow()
+        self.session([usage(5, "a", 1.0, 1000), usage(21, "b", 0.5, 1000)], sid=SID, ws="ws-1", mtime=NEW)  # :04 in requirements, :20 in the gap
+        self.session([usage(9, "c", 2.0, 1000), usage(36, "d", 4.0, 1000)], sid=SID2, ws="ws-2", mtime=NEW - 100)  # :08 requirements, :35 design
+        self.run_log()
+        t = self.text()
+        self.assertIn("Sessions read: 2 (range 2026-11-25 10:00:00 to 2026-11-25 10:00:40 UTC)", t)
+        self.assertEqual(self.row("feature-001", "requirements")[2:5], ["2", "3", "3.50"])  # gap turn :20 joins the finished stage
+        self.assertEqual(self.row("feature-001", "design")[2:5], ["1", "1", "4.00"])
+        self.assertNotIn("outside stages", t.split("## Per turn")[0].split("| Workflow |")[1])
+
+    def test_turns_before_the_first_stage_and_after_the_last_completion_are_outside(self):
+        self.workflow("feature-001", [stage("requirements", first=iso(10), completed=iso(20))])
+        self.session([usage(5, "a", 1.0, 1000), usage(15, "b", 2.0, 1000), usage(30, "c", 4.0, 1000)], mtime=NEW)
+        self.run_log()
+        self.assertEqual(self.row("feature-001", "requirements")[3:5], ["1", "2.00"])
+        self.assertEqual(self.row("-", "outside stages")[3:5], ["2", "5.00"])
+
+    def test_gap_between_two_workflows_is_outside(self):
+        self.workflow("feature-001", [stage("requirements", first=iso(0), completed=iso(10))])
+        self.workflow("feature-002", [stage("requirements", first=iso(30), completed=iso(40))])
+        self.session([usage(21, "a", 1.0, 1000)], mtime=NEW)
+        self.run_log()
+        self.assertEqual(self.row("-", "outside stages")[3:5], ["1", "1.00"])
+
+    def test_gap_turn_goes_to_the_stage_that_completed_most_recently(self):
+        self.workflow("feature-001", [stage("requirements", first=iso(0), completed=iso(10)),
+                                      stage("design", first=iso(12), completed=iso(20)),
+                                      stage("build", first=iso(40), completed=iso(50))])
+        self.session([usage(31, "a", 1.0, 1000)], mtime=NEW)  # starts :30, after design completed at :20
+        self.run_log()
+        self.assertEqual(self.row("feature-001", "design")[3:5], ["1", "1.00"])
+
+    def test_a_session_last_written_before_the_range_is_not_read(self):
+        self.two_stage_workflow()
+        self.session([usage(5, "a", 1.0, 1000)], sid=SID, ws="ws-1", mtime=NEW)
+        self.session([usage(6, "b", 9.0, 1000)], sid=SID2, ws="ws-2", mtime=OLD)  # mtime before 2026-11-25
+        self.session([usage(7, "c", 2.0, 1000)], sid=SID3, ws="ws-3", mtime=NEW - 100)
+        read = []
+        real = usage_log.read_turns
+        with mock.patch.object(usage_log, "read_turns", side_effect=lambda f: (read.append(f.name), real(f))[1]):
+            self.run_log()
+        self.assertNotIn(SID2, read)
+        self.assertIn(SID3, read)
+        self.assertEqual(self.row("feature-001", "requirements")[2:5], ["2", "2", "3.00"])
+        self.assertIn("Sessions read: 2", self.text())
+
+    def test_old_session_is_skipped_in_hook_mode_too(self):
+        self.two_stage_workflow()
+        self.session([usage(5, "a", 1.0, 1000)], sid=SID, ws="ws-1", mtime=NEW)
+        self.session([usage(6, "b", 9.0, 1000)], sid=SID2, ws="ws-2", mtime=OLD)
+        self.run_log(hook=True, stdin_text=json.dumps({"session_id": SID}))
+        self.assertIn("Sessions read: 1", self.text())
+
+    def open_workflow(self):
+        self.workflow("feature-001", [stage("requirements", first=iso(0), completed=iso(10)), stage("design", first=iso(30))])
+
+    def test_hook_cap_counts_the_other_sessions_only_and_keeps_the_last_good_log(self):
+        self.open_workflow()
+        self.session([usage(5, "a", 1.0, 1000)], sid=SID, ws="ws-1", mtime=NEW)
+        self.session([usage(6, "b", 2.0, 1000)], sid=SID2, ws="ws-2", mtime=NEW - 100)
+        with mock.patch.object(usage_log, "MAX_HOOK_SESSIONS", 1):
+            self.run_log(hook=True, stdin_text="")  # one other session: at the cap, not over it
+            self.assertIn("Sessions read: 2", self.text())
+            self.session([usage(7, "c", 4.0, 1000)], sid=SID3, ws="ws-3", mtime=NEW - 200)  # two others: over
+            before = self.text()
+            code, msg = self.run_log(hook=True, stdin_text="")
+            self.assertEqual(code, 0)
+            self.assertIn("kept", msg)
+            self.assertEqual(self.text(), before)  # the good log is not replaced by a status page
+            self.run_log()  # by hand: no cap
+            self.assertIn("Sessions read: 3", self.text())
+
+    def test_hook_cap_without_a_log_writes_the_large_page(self):
+        self.open_workflow()
+        self.session([usage(5, "a", 1.0, 1000)], sid=SID, ws="ws-1", mtime=NEW)
+        self.session([usage(6, "b", 2.0, 1000)], sid=SID2, ws="ws-2", mtime=NEW - 100)
+        with mock.patch.object(usage_log, "MAX_HOOK_SESSIONS", 0):
+            self.run_log(hook=True, stdin_text="")
+        self.assertIn("too many sessions in range", self.text())
+
+    def test_hook_cap_on_total_bytes(self):
+        self.open_workflow()
+        self.session([usage(5, "a", 1.0, 1000)], sid=SID, ws="ws-1", mtime=NEW)
+        self.session([usage(6, "b", 2.0, 1000)], sid=SID2, ws="ws-2", mtime=NEW - 100)
+        with mock.patch.object(usage_log, "MAX_HOOK_TOTAL_BYTES", 10):
+            self.run_log(hook=True, stdin_text="")
+        self.assertIn("too many sessions in range", self.text())
+
+    def test_hook_mtime_filter_ignores_finished_workflows(self):
+        # feature-000 finished long before; feature-001 is open from :30. A session written between them is not read in hook mode.
+        self.workflow("feature-000", [stage("requirements", first=iso(0), completed=iso(10))])
+        self.workflow("feature-001", [stage("requirements", first=iso(30))])
+        t_mid = datetime(2026, 11, 25, 10, 0, 20, tzinfo=timezone.utc).timestamp()
+        self.session([usage(33, "a", 1.0, 1000)], sid=SID, ws="ws-1", mtime=NEW)
+        self.session([usage(15, "b", 9.0, 1000)], sid=SID2, ws="ws-2", mtime=t_mid)
+        read = []
+        real = usage_log.read_turns
+        with mock.patch.object(usage_log, "read_turns", side_effect=lambda f: (read.append(f.name), real(f))[1]):
+            self.run_log(hook=True, stdin_text=json.dumps({"session_id": SID}))
+        self.assertNotIn(SID2, read)
+        read.clear()
+        with mock.patch.object(usage_log, "read_turns", side_effect=lambda f: (read.append(f.name), real(f))[1]):
+            self.run_log()  # by hand: the earliest start of any workflow
+        self.assertIn(SID2, read)
+
+    def test_latest_session_without_usage_keeps_the_table_of_the_other_sessions(self):
+        self.two_stage_workflow()
+        self.session([ev(5, type="turn_start", turnId="x")], sid=SID, ws="ws-1", mtime=NEW)  # newest, no usage record yet
+        self.session([usage(9, "c", 2.0, 1000)], sid=SID2, ws="ws-2", mtime=NEW - 100)
+        self.run_log()
+        self.assertIn("the session has no usage records yet", self.text())
+        self.assertEqual(self.row("feature-001", "requirements")[2:5], ["1", "1", "2.00"])
+
+    def test_gap_turn_before_an_open_stage_goes_to_the_finished_stage(self):
+        self.open_workflow()
+        self.session([usage(21, "a", 1.0, 1000)], mtime=NEW)
+        self.run_log()
+        self.assertEqual(self.row("feature-001", "requirements")[3:5], ["1", "1.00"])
+
+    def test_a_broken_other_session_is_skipped_without_error(self):
+        self.two_stage_workflow()
+        self.session([usage(5, "a", 1.0, 1000)], sid=SID, ws="ws-1", mtime=NEW)
+        self.session([usage(6, "b", 2.0, 1000)], sid=SID2, ws="ws-2", mtime=NEW - 100, raw_after=("{not json", "[]", "null"))
+        folder = self.home / "sessions" / "ws-3" / SID3
+        folder.mkdir(parents=True)
+        (folder / "session.json").write_text(json.dumps({"workspacePaths": [str(self.root)]}), encoding="utf-8")
+        (folder / "messages.jsonl").write_bytes(b"\xff\xfe\x00garbage")
+        os.utime(folder / "messages.jsonl", (NEW - 200, NEW - 200))
+        self.assertEqual(self.run_log()[0], 0)
+        self.assertEqual(self.row("feature-001", "requirements")[3:5], ["2", "3.00"])
+
+    def test_the_limits_are_20_files_and_100_mb(self):
+        self.assertEqual((usage_log.MAX_HOOK_SESSIONS, usage_log.MAX_HOOK_TOTAL_BYTES), (20, 100 * 1024 * 1024))
+
+    def test_metrics_reader_reads_what_the_log_writes(self):
+        from aisdlc_lib import state as S
+        self.two_stage_workflow()
+        self.session([usage(5, "a", 1.0, 1000)], sid=SID, ws="ws-1", mtime=NEW)
+        self.session([usage(9, "c", 2.0, 1000)], sid=SID2, ws="ws-2", mtime=NEW - 100)
+        self.run_log()
+        self.assertEqual(S.credits_from_usage_log(self.root / "sdlc-docs" / "usage-log.md", "feature-001", "requirements"),
+                         "3.00 (from usage-log at 2026-11-25 10:01:00 UTC, 2 sessions)")
+
+    def test_text_says_the_gap_rule_is_approximate(self):
+        self.two_stage_workflow()
+        self.session([usage(5, "a", 1.0, 1000)], mtime=NEW)
+        self.run_log()
+        self.assertIn("This rule is approximate.", self.text())
 
 
 class Hook(Case):

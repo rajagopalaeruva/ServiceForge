@@ -4,10 +4,14 @@
   "prompt": "file://../../ai-sdlc/agents/architect-agent.md",
   "tools": [
     "read",
+    "grep_search",
+    "file_search",
     "write"
   ],
   "allowedTools": [
-    "read"
+    "read",
+    "grep_search",
+    "file_search"
   ],
   "resources": [],
   "permissions": {

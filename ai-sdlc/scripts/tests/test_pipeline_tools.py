@@ -255,6 +255,49 @@ class StatusTests(Repo):
         self.assertEqual(t["in_progress"], ["T-4"])
         self.assertEqual(t["by_status"], {"Built": 1, "Doing": 1, "Todo": 2})
 
+    def _state(self, text):
+        write(self.root / "pipeline" / "features" / "state.json", text)
+
+    def test_f2_14_phase_comes_from_state_json(self):
+        self.spec()
+        self.index("| 1 | none |\n")
+        self.plan(plan_text("Approved", task("T-1", st="Built")))
+        stages = [{"id": "build", "phase": "development", "status": "done"},
+                  {"id": "test", "phase": "testing", "status": "in_progress"},
+                  {"id": "review", "phase": "review", "status": "awaiting_approval"}]
+        self._state(json.dumps({"status": "in_progress", "current_stage": "test", "stages": stages}))
+        r = status.build_status(1, self.root)[0]
+        self.assertEqual(r["phase"], "test (in_progress; phase testing; from state.json)")
+        self.assertEqual(r["owner"], "Tester agent")
+        self.assertEqual(r["waiting_on"], "nobody")
+        self.assertEqual(r["tasks"]["total"], 1)
+        self._state(json.dumps({"status": "in_progress", "current_stage": "review", "stages": stages}))
+        r = status.build_status(1, self.root)[0]
+        self.assertEqual((r["owner"], r["waiting_on"]), ("Code review agent", "HUMAN: approve review"))
+        self._state(json.dumps({"status": "done", "current_stage": None, "stages": stages}))
+        self.assertEqual(status.build_status(1, self.root)[0]["phase"], "complete (workflow done)")
+
+    def test_f2_14_failed_and_blocked_stages_and_workflows_wait_on_the_human(self):
+        self.spec()
+        self.index("| 1 | none |\n")
+        self.plan(plan_text("Approved", task("T-1")))
+        for st, want in (("failed", "HUMAN: decide on failed test"), ("blocked", "HUMAN: unblock test")):
+            stages = [{"id": "test", "phase": "testing", "status": st}]
+            self._state(json.dumps({"status": "in_progress", "current_stage": "test", "stages": stages}))
+            self.assertEqual(status.build_status(1, self.root)[0]["waiting_on"], want)
+        stages = [{"id": "test", "phase": "testing", "status": "in_progress"}]
+        for wf, waiting in (("blocked", "HUMAN: unblock"), ("abandoned", "nobody"), ("deferred", "nobody")):
+            self._state(json.dumps({"status": wf, "current_stage": "test", "stages": stages}))
+            r = status.build_status(1, self.root)[0]
+            self.assertEqual((r["phase"], r["waiting_on"]), (f"workflow {wf} (from state.json)", waiting))
+    def test_f2_14_unreadable_or_unknown_state_falls_back(self):
+        self.spec()
+        self.index("| 1 | none |\n")
+        self.plan(plan_text("Approved", task("T-1")))
+        for text in ("{not json", "[]", json.dumps({"current_stage": "nope", "stages": []})):
+            self._state(text)
+            self.assertTrue(status.build_status(1, self.root)[0]["phase"].startswith("5 Build"), text)
+
     def test_text_output_shape(self):
         self.spec(spec_text("Draft"))
         text = status.format_text(status.build_status(1, self.root)[0])
@@ -296,6 +339,16 @@ class TraceabilityTests(Repo):
         self.assertEqual(r["waived"], ["AC-1", "AC-2"])
         self.assertEqual(r["missing_required"], ["EC-1"])
         self.assertFalse(r["passed"])
+
+    def test_f2_13_evidence_rows_do_not_count_twice(self):
+        evidence = ("\n## 14. Test evidence\n| ID | Result | Note |\n|---|---|---|\n"
+                    "| AC-1 | Pass, waived | Must |\n| AC-2 | Pass | x |\n| EC-1 | Pass | x |\n")
+        self.spec(spec_text(extra=evidence))
+        r = traceability.check_traceability(1, waive=["AC-1"], root=self.root)
+        self.assertEqual(r["ids"], 3)
+        self.assertEqual(r["waived"], ["AC-1"])
+        self.assertEqual(r["missing_optional"], ["AC-2 (Should)"])  # priority from the first row, not the evidence row
+        self.assertEqual(traceability.format_text(r).count("AC-1"), 1)
 
     def test_frontend_spec_ts_is_scanned(self):
         self.spec()

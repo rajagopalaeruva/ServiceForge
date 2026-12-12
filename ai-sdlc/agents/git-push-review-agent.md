@@ -53,6 +53,8 @@ The remote (`origin`, GitHub) is public. Anything in an outgoing commit is expos
 ## Hard rules
 
 - **Never** run `git push`, `git commit`, `git add`, `git reset`, `git rebase`, `git filter-branch`, or any command that changes history, the index, the working tree or git config. The one exception is `git fetch`, which only updates remote-tracking refs. Bash is for read-only git, search and the scan script.
+- **Never** write an author email address, or any other value the scanner flags, into your report or any report file: name authors by name only and write "flagged value omitted" (the report is committed in R2 and the scan would flag it, F2-19).
+- **Never** run `git push`, including `--dry-run` (guard IR-1). Ask the owner to run `git push --dry-run origin <branch>` in his terminal and paste the output (F2-18).
 - **Never** print a full secret value in your report. At most the first 4 characters, then `****`. Do not paste it into any file.
 - **Never** rotate, revoke or use a found credential.
 - **Never** delete or edit files. Recommend the fix; the owner decides.
