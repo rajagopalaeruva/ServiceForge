@@ -1,0 +1,163 @@
+## 1 git status --short
+ M sdlc-docs/knowledge/architecture/decisions/_index.md
+?? backend/src/main/java/com/serviceforge/controller/JobListController.java
+?? backend/src/main/java/com/serviceforge/controller/JobListParameters.java
+?? backend/src/main/java/com/serviceforge/dto/JobPage.java
+?? backend/src/main/java/com/serviceforge/dto/JobSortField.java
+?? backend/src/main/java/com/serviceforge/dto/SortDirection.java
+?? backend/src/main/java/com/serviceforge/service/JobListService.java
+?? backend/src/test/java/com/serviceforge/controller/Feature5HttpAccessTest.java
+?? backend/src/test/java/com/serviceforge/controller/Feature5HttpErrorsSortTest.java
+?? backend/src/test/java/com/serviceforge/controller/Feature5HttpErrorsSupport.java
+?? backend/src/test/java/com/serviceforge/controller/Feature5HttpErrorsTest.java
+?? backend/src/test/java/com/serviceforge/controller/Feature5HttpExistingRoutesTest.java
+?? backend/src/test/java/com/serviceforge/controller/Feature5HttpListTest.java
+?? backend/src/test/java/com/serviceforge/controller/Feature5HttpSortTest.java
+?? backend/src/test/java/com/serviceforge/controller/Feature5HttpSupport.java
+?? backend/src/test/java/com/serviceforge/controller/Feature5IsolatedStorePremiseTest.java
+?? backend/src/test/java/com/serviceforge/controller/Feature5ObservationsTest.java
+?? backend/src/test/java/com/serviceforge/controller/Feature5ParameterBindingPremiseTest.java
+?? backend/src/test/java/com/serviceforge/controller/JobListParametersUnitTest.java
+?? backend/src/test/java/com/serviceforge/service/JobListServiceNullElementAndStateTest.java
+?? backend/src/test/java/com/serviceforge/service/JobListServiceNullFieldIsolatedTest.java
+?? backend/src/test/java/com/serviceforge/service/JobListServiceUnitTest.java
+?? sdlc-docs/knowledge/architecture/decisions/ADR-018-read-list-parameters-as-raw-text-and-validate-strictly-by-hand.md
+?? sdlc-docs/knowledge/architecture/decisions/ADR-019-filter-and-page-one-unlocked-copy-of-the-job-list.md
+?? sdlc-docs/state/workflows/feature-005/
+## 2 git diff --name-only --diff-filter=MDRT 1e95da3 -- backend frontend (expected empty)
+## 3 git status --porcelain -- backend frontend
+?? backend/src/main/java/com/serviceforge/controller/JobListController.java
+?? backend/src/main/java/com/serviceforge/controller/JobListParameters.java
+?? backend/src/main/java/com/serviceforge/dto/JobPage.java
+?? backend/src/main/java/com/serviceforge/dto/JobSortField.java
+?? backend/src/main/java/com/serviceforge/dto/SortDirection.java
+?? backend/src/main/java/com/serviceforge/service/JobListService.java
+?? backend/src/test/java/com/serviceforge/controller/Feature5HttpAccessTest.java
+?? backend/src/test/java/com/serviceforge/controller/Feature5HttpErrorsSortTest.java
+?? backend/src/test/java/com/serviceforge/controller/Feature5HttpErrorsSupport.java
+?? backend/src/test/java/com/serviceforge/controller/Feature5HttpErrorsTest.java
+?? backend/src/test/java/com/serviceforge/controller/Feature5HttpExistingRoutesTest.java
+?? backend/src/test/java/com/serviceforge/controller/Feature5HttpListTest.java
+?? backend/src/test/java/com/serviceforge/controller/Feature5HttpSortTest.java
+?? backend/src/test/java/com/serviceforge/controller/Feature5HttpSupport.java
+?? backend/src/test/java/com/serviceforge/controller/Feature5IsolatedStorePremiseTest.java
+?? backend/src/test/java/com/serviceforge/controller/Feature5ObservationsTest.java
+?? backend/src/test/java/com/serviceforge/controller/Feature5ParameterBindingPremiseTest.java
+?? backend/src/test/java/com/serviceforge/controller/JobListParametersUnitTest.java
+?? backend/src/test/java/com/serviceforge/service/JobListServiceNullElementAndStateTest.java
+?? backend/src/test/java/com/serviceforge/service/JobListServiceNullFieldIsolatedTest.java
+?? backend/src/test/java/com/serviceforge/service/JobListServiceUnitTest.java
+## 4 grep Autowired / constructors / state-changing calls in new main files
+JobListController.java:23: public JobListController(JobListService jobListService) {
+JobListParameters.java:31: private JobListParameters(JobStatus status, Long technicianId, int page, int size,
+JobListService.java:25: public JobListService(MockDataStore store) {
+JobListService.java:58: entries.add(new Entry(job, s));
+JobListService.java:71: items.add(entries.get(i).job);
+## 5 grep new test text for implementation class names (JobListController|JobListService|JobListParameters|JobPage|JobSortField|SortDirection) in the 11 writer files
+JobListParametersUnitTest.java:9: import com.serviceforge.dto.JobSortField;
+JobListParametersUnitTest.java:10: import com.serviceforge.dto.SortDirection;
+JobListParametersUnitTest.java:17: /** T-3 Developer unit tests for JobListParameters (ADR-018, recheck 4.1). */
+JobListParametersUnitTest.java:18: class JobListParametersUnitTest {
+JobListParametersUnitTest.java:30: () -> JobListParameters.from(map(name, value)));
+JobListParametersUnitTest.java:40: JobListParameters p = JobListParameters.from(map());
+JobListParametersUnitTest.java:51: JobListParameters p = JobListParameters.from(map("status", "COMPLETED", "technicianId", "-5",
+JobListParametersUnitTest.java:57: assertEquals(JobSortField.CUSTOMER_NAME, p.getSortBy());
+JobListParametersUnitTest.java:58: assertEquals(SortDirection.DESC, p.getSortDir());
+JobListParametersUnitTest.java:64: JobSortField[] fields = JobSortField.values();
+JobListParametersUnitTest.java:66: assertEquals(fields[i], JobListParameters.from(map("sortBy", names[i])).getSortBy());
+JobListParametersUnitTest.java:68: assertEquals(SortDirection.ASC, JobListParameters.from(map("sortDir", "asc")).getSortDir());
+JobListParametersUnitTest.java:87: assertEquals(2147483647, JobListParameters.from(map("page", "2147483647")).getPage());
+JobListParametersUnitTest.java:89: JobListParameters.from(map("technicianId", "9223372036854775807")).getTechnicianId());
+JobListParametersUnitTest.java:98: assertThrows(InvalidRequestException.class, () -> JobListParameters.from(bare));
+JobListParametersUnitTest.java:107: () -> JobListParameters.from(m));
+JobListParametersUnitTest.java:137: () -> JobListParameters.from(m));
+JobListParametersUnitTest.java:145: JobListParameters p = JobListParameters.from(map("foo", "bar", "Page", "x", "SIZE", "", "sortby", "zz"));
+JobListServiceNullElementAndStateTest.java:4: import com.serviceforge.dto.JobPage;
+JobListServiceNullElementAndStateTest.java:5: import com.serviceforge.dto.JobSortField;
+JobListServiceNullElementAndStateTest.java:6: import com.serviceforge.dto.SortDirection;
+JobListServiceNullElementAndStateTest.java:28: class JobListServiceNullElementAndStateTest {
+JobListServiceNullElementAndStateTest.java:43: JobListService service = new JobListService(store);
+JobListServiceNullElementAndStateTest.java:45: JobPage[] holder = new JobPage[1];
+JobListServiceNullElementAndStateTest.java:47: JobPage page = holder[0];
+JobListServiceNullElementAndStateTest.java:60: JobSortField.CUSTOMER_NAME, SortDirection.DESC, 0, 100));
+JobListServiceNullElementAndStateTest.java:71: JobListService service = new JobListService(store);
+JobListServiceNullElementAndStateTest.java:77: service.list(null, null, JobSortField.CUSTOMER_NAME, SortDirection.DESC, 0, 100);
+JobListServiceNullElementAndStateTest.java:78: service.list(JobStatus.SCHEDULED, 1L, JobSortField.START_TIME, SortDirection.DESC, 0, 2);
+JobListServiceNullElementAndStateTest.java:79: service.list(JobStatus.COMPLETED, null, JobSortField.STATUS, null, 0, 100);
+JobListServiceNullFieldIsolatedTest.java:4: import com.serviceforge.dto.JobPage;
+JobListServiceNullFieldIsolatedTest.java:5: import com.serviceforge.dto.JobSortField;
+JobListServiceNullFieldIsolatedTest.java:6: import com.serviceforge.dto.SortDirection;
+JobListServiceNullFieldIsolatedTest.java:25: class JobListServiceNullFieldIsolatedTest {
+JobListServiceNullFieldIsolatedTest.java:30: private JobListService service;
+JobListServiceNullFieldIsolatedTest.java:47: service = new JobListService(store);
+JobListServiceNullFieldIsolatedTest.java:50: private List<Long> ids(JobPage p) {
+JobListServiceNullFieldIsolatedTest.java:58: private void assertNullsLast(JobSortField field, SortDirection dir) {
+JobListServiceNullFieldIsolatedTest.java:59: JobPage[] holder = new JobPage[1];
+JobListServiceNullFieldIsolatedTest.java:72: assertNullsLast(JobSortField.CUSTOMER_NAME, SortDirection.ASC);
+JobListServiceNullFieldIsolatedTest.java:73: assertNullsLast(JobSortField.CUSTOMER_NAME, SortDirection.DESC);
+JobListServiceNullFieldIsolatedTest.java:78: assertNullsLast(JobSortField.TECHNICIAN_ID, SortDirection.ASC);
+JobListServiceNullFieldIsolatedTest.java:79: assertNullsLast(JobSortField.TECHNICIAN_ID, SortDirection.DESC);
+JobListServiceNullFieldIsolatedTest.java:84: assertNullsLast(JobSortField.START_TIME, SortDirection.ASC);
+JobListServiceNullFieldIsolatedTest.java:85: assertNullsLast(JobSortField.START_TIME, SortDirection.DESC);
+JobListServiceNullFieldIsolatedTest.java:90: assertNullsLast(JobSortField.END_TIME, SortDirection.ASC);
+JobListServiceNullFieldIsolatedTest.java:91: assertNullsLast(JobSortField.END_TIME, SortDirection.DESC);
+JobListServiceNullFieldIsolatedTest.java:96: assertNullsLast(JobSortField.STATUS, SortDirection.ASC);
+JobListServiceNullFieldIsolatedTest.java:97: assertNullsLast(JobSortField.STATUS, SortDirection.DESC);
+JobListServiceNullFieldIsolatedTest.java:107: for (SortDirection dir : SortDirection.values()) {
+JobListServiceNullFieldIsolatedTest.java:108: JobPage p = service.list(null, null, JobSortField.CUSTOMER_NAME, dir, 0, 100);
+JobListServiceNullFieldIsolatedTest.java:122: JobPage[] holder = new JobPage[1];
+JobListServiceNullFieldIsolatedTest.java:138: JobPage[] holder = new JobPage[1];
+JobListServiceNullFieldIsolatedTest.java:153: JobPage p = service.list(null, null, null, null, 0, 100);
+JobListServiceNullFieldIsolatedTest.java:167: for (SortDirection dir : SortDirection.values()) {
+JobListServiceNullFieldIsolatedTest.java:168: JobPage[] holder = new JobPage[1];
+JobListServiceNullFieldIsolatedTest.java:170: service.list(s, 1L, JobSortField.STATUS, dir, 0, 100));
+JobListServiceUnitTest.java:8: import com.serviceforge.dto.JobPage;
+JobListServiceUnitTest.java:9: import com.serviceforge.dto.JobSortField;
+JobListServiceUnitTest.java:10: import com.serviceforge.dto.SortDirection;
+JobListServiceUnitTest.java:20: /** T-4 Developer unit tests for JobListService base behaviour, on a private store. */
+JobListServiceUnitTest.java:21: class JobListServiceUnitTest {
+JobListServiceUnitTest.java:24: private JobListService service;
+JobListServiceUnitTest.java:36: service = new JobListService(store);
+JobListServiceUnitTest.java:39: private static List<Long> ids(JobPage p) {
+JobListServiceUnitTest.java:45: JobPage p = service.list(null, null, null, null, 0, 100);
+JobListServiceUnitTest.java:61: JobPage p = service.list(null, null, null, null, 1, 4);
+JobListServiceUnitTest.java:72: JobPage p = service.list(null, null, null, null, 3, 4);
+JobListServiceUnitTest.java:76: JobPage far = service.list(null, null, null, null, Integer.MAX_VALUE, 100);
+JobListServiceUnitTest.java:83: JobPage p = service.list(JobStatus.COMPLETED, 1L, null, null, 0, 20);
+JobListServiceUnitTest.java:98: private JobListService sortService() {
+JobListServiceUnitTest.java:113: return new JobListService(s);
+JobListServiceUnitTest.java:116: private List<Long> sorted(JobSortField f, SortDirection d) {
+JobListServiceUnitTest.java:123: assertEquals(List.of(1L, 2L, 3L, 4L, 10L), sorted(JobSortField.ID, SortDirection.ASC));
+JobListServiceUnitTest.java:128: assertEquals(List.of(10L, 4L, 3L, 2L, 1L), sorted(JobSortField.ID, SortDirection.DESC));
+JobListServiceUnitTest.java:133: assertEquals(List.of(10L, 4L, 3L, 2L, 1L), ids(sortService().list(null, null, null, SortDirection.DESC, 0, 100)));
+JobListServiceUnitTest.java:138: assertEquals(List.of(4L, 10L, 1L, 3L, 2L), ids(sortService().list(null, null, JobSortField.TECHNICIAN_ID, null, 0, 100)));
+JobListServiceUnitTest.java:143: assertEquals(List.of(4L, 10L, 1L, 3L, 2L), sorted(JobSortField.TECHNICIAN_ID, SortDirection.ASC));
+JobListServiceUnitTest.java:144: assertEquals(List.of(2L, 1L, 3L, 4L, 10L), sorted(JobSortField.TECHNICIAN_ID, SortDirection.DESC));
+JobListServiceUnitTest.java:150: assertEquals(List.of(10L, 2L, 3L, 1L, 4L), sorted(JobSortField.CUSTOMER_NAME, SortDirection.ASC));
+JobListServiceUnitTest.java:151: assertEquals(List.of(4L, 1L, 2L, 3L, 10L), sorted(JobSortField.CUSTOMER_NAME, SortDirection.DESC));
+JobListServiceUnitTest.java:157: assertEquals(List.of(3L, 2L, 4L, 10L, 1L), sorted(JobSortField.START_TIME, SortDirection.ASC));
+JobListServiceUnitTest.java:158: assertEquals(List.of(1L, 10L, 2L, 4L, 3L), sorted(JobSortField.START_TIME, SortDirection.DESC));
+JobListServiceUnitTest.java:163: assertEquals(List.of(3L, 2L, 4L, 10L, 1L), sorted(JobSortField.END_TIME, SortDirection.ASC));
+JobListServiceUnitTest.java:164: assertEquals(List.of(1L, 10L, 2L, 4L, 3L), sorted(JobSortField.END_TIME, SortDirection.DESC));
+JobListServiceUnitTest.java:170: for (Job j : sortService().list(null, null, JobSortField.STATUS, SortDirection.ASC, 0, 100).getItems()) {
+JobListServiceUnitTest.java:177: for (Job j : sortService().list(null, null, JobSortField.STATUS, SortDirection.DESC, 0, 100).getItems()) {
+JobListServiceUnitTest.java:183: assertEquals(List.of(2L, 4L), sorted(JobSortField.STATUS, SortDirection.ASC).stream()
+JobListServiceUnitTest.java:185: assertEquals(List.of(2L, 4L), sorted(JobSortField.STATUS, SortDirection.DESC).stream()
+JobListServiceUnitTest.java:191: JobPage p = sortService().list(null, null, JobSortField.ID, SortDirection.DESC, 1, 2);
+## 6 new test files
+backend/src/test/java/com/serviceforge/controller/Feature5HttpAccessTest.java
+backend/src/test/java/com/serviceforge/controller/Feature5HttpErrorsSortTest.java
+backend/src/test/java/com/serviceforge/controller/Feature5HttpErrorsSupport.java
+backend/src/test/java/com/serviceforge/controller/Feature5HttpErrorsTest.java
+backend/src/test/java/com/serviceforge/controller/Feature5HttpExistingRoutesTest.java
+backend/src/test/java/com/serviceforge/controller/Feature5HttpListTest.java
+backend/src/test/java/com/serviceforge/controller/Feature5HttpSortTest.java
+backend/src/test/java/com/serviceforge/controller/Feature5HttpSupport.java
+backend/src/test/java/com/serviceforge/controller/Feature5IsolatedStorePremiseTest.java
+backend/src/test/java/com/serviceforge/controller/Feature5ObservationsTest.java
+backend/src/test/java/com/serviceforge/controller/Feature5ParameterBindingPremiseTest.java
+backend/src/test/java/com/serviceforge/controller/JobListParametersUnitTest.java
+backend/src/test/java/com/serviceforge/service/JobListServiceNullElementAndStateTest.java
+backend/src/test/java/com/serviceforge/service/JobListServiceNullFieldIsolatedTest.java
+backend/src/test/java/com/serviceforge/service/JobListServiceUnitTest.java
+## 5b same grep restricted to the 8 independent HTTP-level writer files (T-7, T-8, T-9, T-18): hits = 0. Section 5 lists Developer (T-3, T-4) and Tester (T-14, T-17) unit tests, which are expected to name classes.

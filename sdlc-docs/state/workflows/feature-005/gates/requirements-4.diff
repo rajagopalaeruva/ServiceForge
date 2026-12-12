@@ -1,0 +1,144 @@
+--- v3/spec.md
++++ now/spec.md
+@@ -5,7 +5,7 @@
+ | **Status** | In Review |
+-| **Version** | 0.3 |
+-| **One-line intent** | Let dispatchers list work orders (jobs) across all technicians, filtered by status and technician and returned one page at a time. |
++| **Version** | 2.0 |
++| **One-line intent** | Let dispatchers list work orders (jobs) across all technicians, filtered by status and technician, sorted by a chosen field, and returned one page at a time. |
+ | **Depends on** | Feature 3 job status model (`JobStatus` on `Job`); `sdlc-docs/knowledge/development/api-error-contract.md` (`ApiError`, central 400 mapping, ADR-004); `sdlc-docs/knowledge/development/stack-conventions.md` (in-memory data only). Upstream Feature 3 decision headings are cited in DEP-1 and DEP-2. |
+-| **In scope** | New `GET /api/jobs` with `status`, `technicianId`, `page`, `size` and a paged response. Explicit non-regression of `GET /api/technicians/{id}/jobs` (bare list) and of every consumer of it. |
+-| **Out of scope** | Changing the per-technician route or its response shape. Sorting options and a configurable or different size cap (deferred, D-1 and D-2). Free-text search, date-range filters, multi-value filters, editing or deleting jobs, authentication or access control, a frontend work-order list screen. |
++| **In scope** | New `GET /api/jobs` with `status`, `technicianId`, `sortBy`, `sortDir`, `page`, `size` and a paged response. Explicit non-regression of `GET /api/technicians/{id}/jobs` (bare list) and of every consumer of it. |
++| **Out of scope** | Changing the per-technician route or its response shape. Sorting by more than one field, sorting the per-technician route, and a configurable or different size cap (deferred, D-2). Free-text search, date-range filters, multi-value filters, editing or deleting jobs, authentication or access control, a frontend work-order list screen. |
+ | **Definition of Done** | Every Must AC passes, and every test that was green in the recorded baseline run (A-6) is still green with unchanged assertions, run as in A-3. |
+@@ -31,3 +31,6 @@
+ | A-3 | Backend test runs use `-Dserver.port=0` (random free port), use the full Spring context, and exclude `Feature2RestartHttpTest`. Port 8080 is never used. (Process rule, formerly NFR-3.) | Confirmed (owner instruction) |
+-| A-4 | Order is by job `id` ascending (Q-4, answered A). | Confirmed |
++| A-4 | Order is by job `id` ascending (Q-4, answered A). From v2.0 this is the default order when neither `sortBy` nor `sortDir` is supplied (FR-2) and the tie-break for every `sortBy` (FR-22). | Confirmed |
++| A-7 | v2.0 change request (D-1 and D-2 of the owner's change, recorded in chat by Rajagopal Aeruva): add `sortBy` and `sortDir`; keep `size` default 20 and maximum 100 with no clamping. Recorded by the assistant on the owner's instruction. | Confirmed (owner instruction) |
++| A-8 | The `sortBy` allowed values are exactly the fields of the `Job` model read from `backend/.../model/Job.java`: `id`, `technicianId`, `customerName`, `startTime`, `endTime`, `status`. If a field is added to `Job` later, it is not sortable until the spec is changed. | Confirmed (read from the model) |
++| A-9 | Meaning of each sort, pending Q-13: `id` and `technicianId` numeric; `startTime` and `endTime` chronological; `customerName` by Java `String` natural order (case-sensitive, by UTF-16 code unit); `status` by `JobStatus` declaration order (`SCHEDULED`, `COMPLETED`, `CANCELLED`); a null value sorts last in both directions. | Proposed (Q-13) |
+ | A-5 | Access: no authentication or access control exists in the application. `GET /api/jobs` has the same open access as every existing endpoint: any caller can read all jobs, including customer names. This follows `ai-sdlc/config/security-baseline.md` item 5, which asks a new endpoint that returns other users' data to say who may call it. Access control is out of scope until an authentication feature exists. Owner: Rajagopal Aeruva. | Confirmed (stated on the owner's instruction; owner may correct) |
+@@ -76,2 +79,3 @@
+ | US-5 | As a maintainer I want the per-technician list and its consumers unchanged so that nothing existing breaks. | Must |
++| US-6 | As a dispatcher I want to sort work orders by a field in ascending or descending order so that I can find the earliest, latest or grouped work orders without reading every page. | Must |
+ 
+@@ -82,3 +86,3 @@
+ | FR-1 | The system shall provide `GET /api/jobs` that returns work orders as a paged object with fields `items`, `page`, `size`, `totalItems`, `totalPages`. | US-1, US-3 | Must | Confirmed |
+-| FR-2 | The system shall return the items of `GET /api/jobs` ordered by `id` ascending. | US-3 | Must | Confirmed |
++| FR-2 | The system shall return the items of `GET /api/jobs` ordered by `id` ascending when neither `sortBy` nor `sortDir` is supplied. (v2.0: condition added; it was unconditional in v0.3.) | US-3 | Must | Confirmed |
+ | FR-3 | The system shall accept an optional `status` parameter holding one exact upper-case `JobStatus` name and return only jobs with that status. | US-2 | Must | Confirmed |
+@@ -89,5 +93,5 @@
+ | FR-8 | The system shall return 200 with empty `items` and the real totals when `page` is beyond the last page. | US-3 | Must | Confirmed |
+-| FR-9 | The system shall return 400 with an `ApiError` whose message names the parameter when `status` is not a `JobStatus` name, `technicianId` is not a number, `page` is not an integer or is below 0, or `size` is not an integer, below 1 or above 100. | US-4 | Must | Confirmed |
++| FR-9 | The system shall return 400 with an `ApiError` whose message names the parameter when `status` is not a `JobStatus` name, `technicianId` is not a number, `page` is not an integer or is below 0, or `size` is not an integer, below 1 or above 100 (see FR-25: no clamping). | US-4 | Must | Confirmed |
+ | FR-10 | The system shall return 404 with an `ApiError` with message "No technician with id N" when `technicianId` is a number and no technician has that id. | US-4 | Must | Confirmed |
+-| FR-11 | The system shall report the first failing check in this order: `status`, `technicianId`, `page`, `size` (all 400), then unknown technician (404). | US-4 | Must | Confirmed |
++| FR-11 | The system shall report the first failing check in this order: `status`, `technicianId`, `page`, `size`, `sortBy`, `sortDir` (all 400), then unknown technician (404). (v2.0: `sortBy` and `sortDir` appended after `size`.) | US-4 | Must | Confirmed |
+ | FR-12 | The system shall change no state on any request to `GET /api/jobs`, accepted or rejected. | US-4 | Must | Confirmed |
+@@ -98,2 +102,9 @@
+ | FR-18 | The system shall accept for `technicianId`, `page` and `size` only a value written as optional leading `-` followed by decimal digits only (no `+`, no spaces, no decimal point, no exponent, no hex), and shall return 400 naming the parameter for any other text. `technicianId` shall also be within the 64-bit signed integer range, and `page` and `size` within the 32-bit signed integer range, else 400 naming the parameter. A `page` inside that range but past the last page, including 2147483647, shall return 200 with empty `items` (FR-8). The text `-` alone, `-0` and numbers with leading zeros such as `007` shall return 400 naming the parameter. | US-4 | Must | Confirmed (Q-10, owner decision) |
++| FR-19 | The system shall accept an optional `sortBy` parameter holding exactly one of `id`, `technicianId`, `customerName`, `startTime`, `endTime`, `status` (the fields of `Job`, A-8; case-sensitive, so `ID` and `Status` are not accepted) and order the filtered items by that field before paging, in the direction given by `sortDir` (FR-20). The meaning of each sort is A-9. | US-6 | Must | Confirmed (field list); ordering rules for `customerName`, `status` and null values Proposed (Q-13) |
++| FR-20 | The system shall accept an optional `sortDir` parameter holding exactly `asc` or `desc` (case-sensitive), default `asc`. | US-6 | Must | Confirmed |
++| FR-21 | The system shall, when `sortDir` is supplied without `sortBy`, order the items by `id` in the `sortDir` direction. | US-6 | Must | Proposed (Q-12) |
++| FR-22 | The system shall break ties between items with equal `sortBy` values by `id` ascending, whatever the value of `sortDir`, so that the order is total and paging through the pages shows each matching job exactly once. | US-6, US-3 | Must | Confirmed |
++| FR-23 | The system shall return 400 with an `ApiError` whose message names the parameter when `sortBy` is not one of the values in FR-19 or `sortDir` is not `asc` or `desc`, including an empty value and a value with leading or trailing space. | US-4, US-6 | Must | Confirmed |
++| FR-24 | The system shall return 400 with an `ApiError` whose message names the parameter when `sortBy` or `sortDir` is supplied more than once. The check sits at that parameter's position in the FR-11 order. | US-4, US-6 | Must | Confirmed |
++| FR-25 | The system shall return 400 naming `size` when `size` is above 100, and shall not clamp it to 100. `size` default stays 20 and its maximum stays 100 (FR-6). | US-3, US-4 | Must | Confirmed |
+ 
+@@ -126,2 +137,11 @@
+ | AC-23 | Given a valid request, when `GET /api/jobs` is sent once with no `Authorization` header and once with an `Authorization` header, then both responses have status 200 and the same body. | FR-1, NFR-5 | Must |
++| AC-24 | Given jobs that differ in every field, when `sortBy` is each of `id`, `technicianId`, `customerName`, `startTime`, `endTime` and `status` in turn with `sortDir=asc` and again with no `sortDir`, then each response is 200 and the items are in ascending order of that field per A-9, and both requests return identical bodies. | FR-19, FR-20 | Must |
++| AC-25 | Given the same jobs, when each `sortBy` value is requested with `sortDir=desc`, then the items are in descending order of that field per A-9 (ties still by `id` ascending, AC-27). | FR-19, FR-20 | Must |
++| AC-26 | Given jobs exist, when `GET /api/jobs` is requested with neither `sortBy` nor `sortDir`, then the items are in `id` ascending order, the same as in v0.3 (AC-2 still passes unchanged). | FR-2 | Must |
++| AC-27 | Given at least 3 jobs with the same `status` and 1 job with another status, when `sortBy=status` is requested with `sortDir=asc` and with `sortDir=desc`, then within each group of equal status the ids are ascending in both responses. And when the test walks every page with `size=2` for `sortBy=status&sortDir=desc`, then the concatenated ids contain each matching job exactly once, in the same order as one request with `size=100`. | FR-22 | Must |
++| AC-28 | Given jobs exist, when `sortDir=desc` is requested with no `sortBy`, then the items are in `id` descending order and `sortDir=asc` with no `sortBy` gives `id` ascending. (Applies once Q-12 is answered; the default is as written here.) | FR-21 | Must |
++| AC-29 | Given invalid sort values, when `sortBy=bogus`, `sortBy=ID`, `sortBy=Status`, `sortBy=` (empty), `sortBy=%20id`, `sortBy=id%20`, `sortDir=ASC`, `sortDir=Desc`, `sortDir=up`, `sortDir=` (empty) and `sortDir=%20asc` are each requested, then each returns 400 with an `ApiError` whose message names `sortBy` or `sortDir` respectively, and the store is unchanged. | FR-23 | Must |
++| AC-30 | Given a repeated sort parameter, when `sortBy=id&sortBy=status` and `sortDir=asc&sortDir=desc` are each requested, then each returns 400 naming the repeated parameter, and the store is unchanged. | FR-24 | Must |
++| AC-31 | Given jobs exist, when `size=101` and `size=1000` are each requested, then each returns 400 naming `size`, not 200 with `size` 100; and `size=100` returns 200 with `size` 100 and `size` omitted returns 200 with `size` 20. | FR-25, FR-6 | Must |
++| AC-32 | Given several bad parameters including sort parameters, when `size=0&sortBy=bogus&sortDir=up` is requested then the 400 message names `size`; when `sortBy=bogus&sortDir=up` is requested then it names `sortBy`; when `sortDir=up&technicianId=999` is requested then the response is 400 naming `sortDir`, not 404. | FR-11, FR-23 | Must |
+ 
+@@ -154,2 +174,12 @@
+ | EC-23 | `technicianId`, `page` or `size` written `-`, `-0` or with leading zeros (`007`) | 400 naming the parameter | AC-22 |
++| EC-24 | `sortBy` not in the allowed list, or in a different letter case (`ID`, `Status`) | 400 naming `sortBy` | AC-29 |
++| EC-25 | `sortDir` not exactly `asc` or `desc` (`ASC`, `Desc`, `up`) | 400 naming `sortDir` | AC-29 |
++| EC-26 | `sortBy=` or `sortDir=` with an empty value, or a value with leading or trailing space | 400 naming the parameter | AC-29 |
++| EC-27 | `sortBy` or `sortDir` repeated | 400 naming the parameter | AC-30 |
++| EC-28 | `sortDir` without `sortBy` | Sorted by `id` in that direction (Proposed, Q-12) | AC-28 |
++| EC-29 | Several jobs with equal `sortBy` value (for example the same `status`) | Tie broken by `id` ascending in both directions; paging shows each job once | AC-27 |
++| EC-30 | `size=101` or `size=1000` | 400 naming `size`; no clamping to 100 | AC-31 |
++| EC-31 | Bad sort parameter plus unknown technician, or plus another bad parameter earlier in the FR-11 order | The first failing check in the FR-11 order is reported; 400 wins over 404 | AC-32 |
++| EC-32 | `sortBy` on a field where a job has a null value | Null sorts last in both directions (Proposed, Q-13) | none (depends on Q-13; add an AC when answered) |
++| EC-33 | `sortBy` with a filter and paging together (for example `status=COMPLETED&sortBy=startTime&sortDir=desc&size=2&page=1`) | Filter first, then sort, then page; `totalItems` counts the filtered jobs | AC-5, AC-7, AC-27 |
+ 
+@@ -171,3 +201,3 @@
+ |---|---|---|---|---|
+-| M-1 | Must AC pass rate | Must AC passing / Must AC total | 100% (23 of 23) | Test report |
++| M-1 | Must AC pass rate | Must AC passing / Must AC total | 100% (32 of 32) | Test report |
+ | M-2 | Regression | Tests green in the baseline run (A-6) that fail afterwards | 0 | Full suite run per A-3 vs. baseline |
+@@ -184,3 +214,4 @@
+ | R-3 | `Feature2RestartHttpTest` is excluded from runs (A-3), so it is not checked for regression | A break in it goes unseen | Owner accepts the exclusion; run it separately when the environment allows |
+-| R-4 | Later addition of `sort` and a size cap changes the order and the limit | Spec churn | IDs are stable; see D-1, D-2 |
++| R-4 | Later addition of `sort` and a size cap changes the order and the limit | Spec churn | IDs are stable; see D-1, D-2. v2.0 adds `sortBy`/`sortDir` (FR-19 to FR-24) and keeps the size cap; only a change to the cap remains (D-2) |
++| R-6 | Sorting by `customerName` or `status` has an unconfirmed meaning (A-9), and a wrong guess changes visible order | Dispatchers see an unexpected order | Q-13 asks the owner; AC-24 and AC-25 assert the A-9 meaning once confirmed |
+ | R-5 | `GET /api/jobs` exposes all customer names with no access control | Data readable by any caller | A-5 states it; closes when an authentication feature exists |
+@@ -195,2 +226,4 @@
+ | Q-11 | Keep NFR-4 (under 1 second, non-gating) as written? | Keep | Rajagopal Aeruva | Closed. NFR-4 stays a non-gating observation. Recorded by the assistant on the owner's instruction. |
++| Q-12 | What does `sortDir` do when `sortBy` is absent? Options: (A) sorts by `id` in that direction; (B) 400 naming `sortBy`; (C) ignored. | A (FR-21, AC-28, EC-28) | Rajagopal Aeruva | Open. FR-21 is Proposed until answered. |
++| Q-13 | Sort meaning for `customerName` (case-sensitive Java natural order, so upper-case names sort before lower-case), `status` (declaration order SCHEDULED, COMPLETED, CANCELLED, not alphabetical) and null values (last in both directions)? | As written in A-9 | Rajagopal Aeruva | Open. A-9 and EC-32 are Proposed until answered. |
+ 
+@@ -200,4 +233,4 @@
+ |---|---|---|---|---|
+-| D-1 | `sort` parameter | Owner will add it later | Next spec change | Add new FR/AC IDs; FR-2 becomes the default order |
+-| D-2 | Size cap change or configuration | Owner will add it later | Next spec change | Change FR-6, AC-10, EC-1, EC-2 under change control; keep their IDs |
++| D-1 | `sort` parameter | Owner will add it later | Next spec change | Resolved in v2.0: added as `sortBy` and `sortDir` (FR-19 to FR-24, AC-24 to AC-32); FR-2 is now the default order. (The owner's change message also labels the sort change "D-1"; that is this row.) |
++| D-2 | Size cap change or configuration | Owner will add it later | Next spec change | Still deferred. v2.0 confirmed the cap stays at default 20 and maximum 100, with 400 above 100 and no clamping (FR-25, AC-31). Any other cap or a configurable one: change FR-6, AC-10, EC-1, EC-2, FR-25 under change control; keep their IDs |
+ 
+@@ -208,3 +241,3 @@
+ | US-1 | FR-1 | AC-1, AC-6, AC-23 | pending | pending |
+-| US-1, US-3 | FR-2 | AC-2 | pending | pending |
++| US-1, US-3 | FR-2 | AC-2, AC-26 | pending | pending |
+ | US-2 | FR-3 | AC-3, EC-6 | pending | pending |
+@@ -217,3 +250,3 @@
+ | US-4 | FR-10 | AC-13, EC-7, EC-16 | pending | pending |
+-| US-4 | FR-11 | AC-14, EC-10, EC-11 | pending | pending |
++| US-4 | FR-11 | AC-14, AC-32, EC-10, EC-11, EC-31 | pending | pending |
+ | US-4 | FR-12 | AC-15, EC-13 | pending | pending |
+@@ -225,2 +258,9 @@
+ | US-4 | NFR-1 | AC-11, AC-13 | pending | pending |
++| US-6 | FR-19 | AC-24, AC-25, AC-29, EC-24, EC-33 | pending | pending |
++| US-6 | FR-20 | AC-24, AC-25, AC-29, EC-25 | pending | pending |
++| US-6 | FR-21 | AC-28, EC-28 | pending | pending |
++| US-6, US-3 | FR-22 | AC-27, EC-29 | pending | pending |
++| US-4, US-6 | FR-23 | AC-29, AC-32, EC-24 to EC-26, EC-31 | pending | pending |
++| US-4, US-6 | FR-24 | AC-30, EC-27 | pending | pending |
++| US-3, US-4 | FR-25 | AC-31, EC-30 | pending | pending |
+ | US-5 | NFR-2 | Code review of the diff (no AC) | pending | pending |
+@@ -253,2 +293,16 @@
+ | RV-19 | AC-23 | Minor | "answered exactly as with any header" is not specific. State the comparison, for example the same status and body as the same request sent with an `Authorization` header. The Verifies cell "FR-1 (A-5, NFR-5)" mixes IDs and text; use "FR-1, NFR-5". Re-check v0.3: agree. AC-23 compares status and body with and without an `Authorization` header; Verifies reads "FR-1, NFR-5". | reviewer-agent (requirements) | AC-23 now compares status and body with and without an `Authorization` header; Verifies cell is "FR-1, NFR-5". | Resolved |
++| RV-20 | v2.0 change request: sorting (FR-19 to FR-24) and size above 100 (FR-25) | Question | The owner approved the sort and size changes in chat. Review the new requirements and the changed FR-2, FR-11, A-4 and section 11 against the owner's wording. | BA-agent | Revised under change control (v0.3 to v2.0). Re-approval by a human is required. | Open |
++| RV-21 | Q-12, FR-21, AC-28, EC-28 | Question | `sortDir` without `sortBy`: owner to choose (A) sort by `id` in that direction, (B) 400 naming `sortBy`, (C) ignore. | BA-agent | Proposed default A written into the spec. | Open |
++| RV-22 | Q-13, A-9, FR-19, EC-32 | Question | Owner to confirm sort meaning for `customerName`, `status` and null values. | BA-agent | Proposed default A-9 written into the spec. | Open |
++| RV-23 | Q-12, FR-21, FR-2, FR-11, AC-28, EC-28 | Question | Q-12 lists options A, B and C with no effect and no recommendation, so the owner cannot judge them. State the effect of each: A keeps FR-2 and FR-11 as written. B needs a 400 naming `sortBy` and a position in the FR-11 order (before or after `sortDir`), and FR-2 stays valid. C leaves FR-2 ("neither supplied") silent on a request with only `sortDir`, so FR-2 must be reworded. Also AC-28 says "Applies once Q-12 is answered", which is a conditional criterion. Once the owner answers, AC-28, EC-28 and the section 11 row must state the answer without that sentence. Checked against the v0.3 FR-2 and the section 13 entry (2) and (3). | reviewer-agent (requirements) | | Open |
++| RV-24 | Q-13, A-9, FR-19, AC-24, AC-25 | Question | Q-13 bundles three decisions (`customerName` order, `status` order, null placement) behind one default, so the owner can only accept or reject all. Split into three sub-questions with the alternatives and the effect of each (for example case-insensitive `customerName`; `status` alphabetical against declaration order; null first or last). I checked A-8 and A-9 against `Job.java` and `JobStatus.java`: the six fields and the order SCHEDULED, COMPLETED, CANCELLED are correct. AC-24 and AC-25 cannot be finalised until the owner answers. | reviewer-agent (requirements) | | Open |
++| RV-25 | FR-19, A-9, AC-24, AC-25 | Major | FR-19 holds three obligations (allowed `sortBy` values, ordering by the field, direction from `sortDir`), and its ordering rule sits in an assumption (A-9, Proposed). A requirement that is only defined by an unconfirmed assumption is not testable as a requirement. After Q-13, move the ordering meaning into FR-19 (or split FR-19 into list, ordering and direction), and keep A-9 for the reasoning only. | reviewer-agent (requirements) | | Open |
++| RV-26 | A-9, EC-32, FR-19, DEP-1 | Major | `Job` fields are not null-checked in the model (all constructor arguments are accepted as given) and the spec does not say whether a null `customerName`, `startTime` or `endTime` can occur in the store (POST validation is not cited). EC-32 has "none" under Verifies, so a Must requirement (FR-19 null rule) has no test. Either state which fields can be null and add an AC that creates such a job, or state that none can be null and drop the null rule and EC-32. Also add to DEP-1 that sorting relies on the field types (`Long`, `String`, `LocalDateTime`, `JobStatus`). | reviewer-agent (requirements) | | Open |
++| RV-27 | AC-24, AC-25, AC-27, A-1 | Major | The store can hold more than 100 jobs (A-1). AC-27 compares a page walk with "one request with `size=100`", which then does not hold all jobs and the comparison can fail. AC-24 and AC-25 say "jobs that differ in every field", which cannot be true for `status` (3 values) with more than 3 jobs, and they do not say how the test ignores the other jobs in the store. Restate them as AC-2 does: walk all pages, then check the relative order of the jobs the test created, and name the expected result for equal `status` values. | reviewer-agent (requirements) | | Open |
++| RV-28 | FR-25, FR-9, FR-6, AC-31, AC-11, EC-2, EC-30, section 13 | Major | Compared with v0.3, `size=101` already returned 400 (FR-6 maximum 100, FR-9, AC-11, EC-2, all unchanged in section 13). FR-25 and AC-31 therefore repeat FR-9, AC-11 and EC-2, and AC-31 repeats AC-1 (default 20) and AC-10 (size 100). Section 13 lists FR-25 as a new change, which can mislead the owner about what changed. Either state in FR-25 and section 13 that this is a clarification (no behaviour change, no clamping) or merge it into FR-9. Section 11 rows for FR-6 and FR-9 do not list AC-31 or EC-30. | reviewer-agent (requirements) | | Open |
++| RV-29 | FR-19, FR-20, FR-17, FR-24, section 7 | Question | The spec does not say what happens to a query parameter it does not define. A caller who writes `sort=startTime`, `sortby=status` or `order=desc` gets 200 in the default `id` order with no sign that the sort was ignored. This conflicts in spirit with the strict-parameter rules (FR-17, FR-18, FR-23, FR-24). Owner to choose: (A) ignore unknown parameters, the current silent behaviour, matches the rest of the API; (B) 400 naming the parameter, safer for the new sort names. If B, add an FR, an AC and an EC and place the check in the FR-11 order. If A, record it as an assumption so it is not silent. | reviewer-agent (requirements) | | Open |
++| RV-30 | FR-12, AC-15, FR-13, AC-16, FR-19 | Major | AC-15 checks that the store "contents" are identical after a `GET /api/jobs`. A sort that reorders the shared job list in place would leave the contents equal but change the order of `GET /api/technicians/{id}/jobs` (FR-13 "same ordering", AC-16). Add a check that after requests with `sortBy` and `sortDir=desc`, the store order and the per-technician response order are unchanged. | reviewer-agent (requirements) | | Open |
++| RV-31 | FR-11, FR-17, FR-24, AC-32 | Minor | AC-32 covers invalid sort values only. The v2.0 order also puts the repeat checks for `sortBy` and `sortDir` at their positions (FR-24). Add cases: `size=5&size=6&sortBy=bogus` names `size`; `sortBy=id&sortBy=status&sortDir=up` names `sortBy`; `sortBy=id&sortDir=up&sortDir=asc&technicianId=999` is 400 naming `sortDir`, not 404. | reviewer-agent (requirements) | | Open |
++| RV-32 | EC-33, AC-5, AC-7, AC-27 | Minor | EC-33 (filter, sort and paging together, with `totalItems` counting filtered jobs) lists AC-5, AC-7 and AC-27 as verifiers, but none of them combines a filter with `sortBy` and `page`. Add an AC for that request, or change the Verifies cell to say it is not covered. | reviewer-agent (requirements) | | Open |
++| RV-33 | Section 11, FR-2, FR-21, M-1, A-7 | Minor | (a) FR-2 lists story US-3 in section 5 but US-1, US-3 in section 11. (b) FR-21 is Proposed while its AC-28 is counted Must in M-1 (32 of 32). Say in M-1 that AC-28 and AC-24/AC-25 depend on Q-12 and Q-13. (c) A-7 refers to "D-1 and D-2 of the owner's change", which collides with D-1 and D-2 in section 10; D-1's row explains it, so use "the owner's items 1 and 2" in A-7 instead. (d) Assumptions are listed A-1 to A-4, A-7 to A-9, then A-5, A-6; reorder for readability. | reviewer-agent (requirements) | | Open |
+ 
+@@ -256,3 +310,4 @@
+ |---|---|---|---|
+-| Product owner | | | |
++| Product owner | Rajagopal Aeruva | Approved v0.3 (recorded by the assistant on the owner's instruction). Superseded by v2.0; v2.0 not yet approved. | 2026-12-12 |
++| Product owner | | v2.0 decision pending | |
+ | Reviewer | | | |
+@@ -266,2 +321,3 @@
+ | 0.3 | | BA-agent | Owner answers recorded: Q-10 accepted (FR-18 Confirmed; `-`, `-0` and leading zeros give 400; AC-22, EC-23 added), Q-11 closed, RV-4 closed. RV-9 and RV-15 to RV-19 resolved: FR-15 and AC-19 limited to section 3 items 3 to 11, "baseline commit" defined (A-6, AC-19), A-1 no-other-writer assumption, AC-23 reworded. Date left blank: no date source. |
++| 2.0 | | BA-agent | Change request after approval of v0.3 (rework cycle 1 of 2), owner-approved in chat by Rajagopal Aeruva and recorded by the assistant. Changed: (1) added US-6; FR-19 to FR-25; AC-24 to AC-32; EC-24 to EC-33; A-7 to A-9; R-6; Q-12, Q-13; RV-20 to RV-22. (2) FR-2 now applies only when neither `sortBy` nor `sortDir` is supplied. (3) FR-11 order extended to `status`, `technicianId`, `page`, `size`, `sortBy`, `sortDir`, then 404. (4) FR-9 notes no clamping (FR-25). (5) A-4 notes id order is the default and the tie-break. (6) Header: status back to In Review, version 2.0, intent, in scope and out of scope updated. (7) Deferred D-1 resolved, D-2 kept (cap unchanged). (8) R-4 updated; M-1 target 32 of 32; section 11 rows added; sign-off table keeps the v0.3 row and adds a pending v2.0 row. Unchanged: FR-1, FR-3 to FR-8, FR-10, FR-12 to FR-18, AC-1 to AC-23, EC-1 to EC-23, all RV-1 to RV-19, Q-1 to Q-11. Date left blank: no date source. |
+ 
