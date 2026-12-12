@@ -1,0 +1,398 @@
+"""Gate card tests (GATE-CARD-DESIGN.md): findings by severity, versions, snapshots and diff, review count,
+script checks, waivers, untracked stages, state.json untouched."""
+import io
+import os
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))  # ai-sdlc/scripts
+import aisdlc  # noqa: E402
+from aisdlc_lib import card as C  # noqa: E402
+from aisdlc_lib.miniyaml import loads  # noqa: E402
+
+KIT = HERE.parents[1]  # ai-sdlc/
+T0 = "2026-12-12T10:00:00Z"
+HEAD = "| ID | Item | Severity | Comment | Raised by | Resolution | Status |\n|---|---|---|---|---|---|---|\n"
+
+
+def cli(*argv):
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        try:
+            code = aisdlc.main(list(argv))
+        except SystemExit as e:
+            code = 2
+            buf.write(str(e.code))
+    return code, buf.getvalue()
+
+
+def row(i, sev, status, item="Scope", comment="Say more."):
+    return f"| {i} | {item} | {sev} | {comment} | reviewer-agent | | {status} |\n"
+
+
+def ok(ok_pass=True, **extra):
+    return {"passed": ok_pass, "skipped": False, "waived": [], **extra}
+
+
+class CardBase(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, True)
+        code, out = cli("state", "init", "feature", "1", "--slug", "demo", "--root", str(self.root), "--at", T0)
+        self.assertEqual(code, 0, out)
+        self.folder = self.root / "sdlc-docs" / "state" / "workflows" / "feature-001"
+        self.adr_dir = self.root / "sdlc-docs" / "knowledge" / "architecture" / "decisions"
+
+    def spec(self, text, newline="\n"):
+        (self.folder / "spec.md").write_bytes(text.replace("\n", newline).encode("utf-8"))
+
+    def card(self, stage=None, *more):
+        a = ["state", "card", "feature-001", "--root", str(self.root), "--at", T0]
+        if stage:
+            a += ["--stage", stage]
+        return cli(*a, *more)
+
+    def review(self, stage=None):
+        a = ["state", "card-review", "feature-001", "--root", str(self.root), "--at", T0]
+        if stage:
+            a += ["--stage", stage]
+        return cli(*a)
+
+    def ledger(self):
+        import json
+        return json.loads((self.folder / "gates" / "ledger.json").read_text(encoding="utf-8"))
+
+
+class FindingsAndVersions(CardBase):
+    def test_counts_by_severity_open_only_and_minors_as_a_count(self):
+        self.spec("# Spec\n" + HEAD + row("RV-1", "Blocker", "Open", "Missing AC") + row("RV-2", "Major", "Resolved")
+                  + row("RV-3", "Minor", "Open") + row("RV-4", "Minor", "Resolved") + row("RV-5", "Question", "Open", "Who owns it?")
+                  + row("RV-6", "Major", "Rejected") + row("RV-7", "Major", "Open", "Vague driver"))
+        code, out = self.card("requirements")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Open Blockers (1):", out)
+        self.assertIn("RV-1", out)
+        self.assertIn("Open Majors (1):", out)
+        self.assertIn("RV-7", out)
+        self.assertNotIn("RV-2", out)
+        self.assertNotIn("RV-6", out)
+        self.assertIn("Open Questions (1):", out)
+        self.assertIn("Minors: 1 open, 1 resolved (not listed)", out)
+        self.assertNotIn("RV-3", out)
+        self.assertIn("NOT READY FOR APPROVAL (1 open Blocker(s))", out)
+
+    def test_closed_is_closed_and_resolved_to_verify_stays_open(self):
+        self.spec(HEAD + row("RV-1", "Blocker", "Closed") + row("RV-2", "Major", "Resolved, to verify")
+                  + row("RV-3", "Major", "Resolved"))
+        _, out = self.card("requirements")
+        self.assertIn("Open Blockers (0):", out)
+        self.assertIn("Open Majors (1):", out)
+        self.assertIn("RV-2", out)
+        self.assertNotIn("RV-3", out)
+
+    def test_no_review_table_is_not_checked_and_never_zero_findings(self):
+        self.spec("# Spec\nNo table here.\n")
+        _, out = self.card("requirements")
+        self.assertIn("Findings: not checked", out)
+        self.assertIn("findings NOT CHECKED", out)
+
+    def test_missing_artifact_is_reported_not_crashed(self):
+        code, out = self.card("requirements")
+        self.assertEqual(code, 0, out)
+        self.assertIn("spec.md: file missing", out)
+
+    def test_unknown_severity_is_a_parse_problem(self):
+        self.spec(HEAD + row("RV-1", "Huge", "Open"))
+        _, out = self.card("requirements")
+        self.assertIn("Parse problem", out)
+
+    def test_pipe_inside_comment_does_not_shift_the_columns(self):
+        self.spec(HEAD + row("RV-1", "Blocker", "Open", comment="use a \\| b here"))
+        _, out = self.card("requirements")
+        self.assertIn("Open Blockers (1):", out)
+        self.assertIn("a | b", out)
+
+    def test_version_rises_on_change_and_stays_on_no_change(self):
+        self.spec(HEAD + row("RV-1", "Major", "Open"))
+        self.card("requirements")
+        self.card("requirements")
+        self.assertEqual([e["k"] for e in self.ledger()["entries"]], [1])
+        self.spec(HEAD + row("RV-1", "Major", "Resolved"))
+        _, out = self.card("requirements")
+        self.assertEqual([e["k"] for e in self.ledger()["entries"]], [1, 2])
+        self.assertIn("version v2", out)
+        self.assertTrue((self.folder / "gates" / "requirements-1.snapshot" / "spec.md").is_file())
+        self.assertTrue((self.folder / "gates" / "requirements-2.card.md").is_file())
+
+    def test_line_ending_change_alone_keeps_the_version(self):
+        text = HEAD + row("RV-1", "Major", "Open")
+        self.spec(text, "\n")
+        self.card("requirements")
+        self.spec(text, "\r\n")
+        self.card("requirements")
+        self.assertEqual(len(self.ledger()["entries"]), 1)
+
+    def test_diff_since_last_card_with_cap_and_full_diff_file(self):
+        self.spec("line\n" * 5)
+        self.card("requirements")
+        self.spec("line\n" * 5 + "".join(f"new {i}\n" for i in range(60)))
+        _, out = self.card("requirements")
+        self.assertIn("Changed since last gate (v1): spec.md +60 -0", out)
+        self.assertIn("full diff: gates/requirements-2.diff", out)
+        self.assertLess(len([x for x in out.splitlines() if x.startswith("    ")]), 40)
+        self.assertIn("+new 59", (self.folder / "gates" / "requirements-2.diff").read_text(encoding="utf-8"))
+
+    def test_first_card_says_no_earlier_version(self):
+        self.spec("x\n")
+        _, out = self.card("requirements")
+        self.assertIn("first card for this stage", out)
+
+
+class ReviewCount(CardBase):
+    def test_review_done_counts_and_warns_over_the_limit(self):
+        self.spec("x\n")
+        self.card("requirements")
+        code, out = self.review("requirements")
+        self.assertEqual(code, 0, out)
+        self.assertIn("1 review run(s), limit 1", out)
+        code, out = self.review("requirements")
+        self.assertIn("2 review run(s)", out)
+        self.assertIn("over the limit", out)
+        _, card = self.card("requirements")
+        self.assertIn("2 run(s), limit 1 (advisory): over the limit", card)
+
+    def test_review_done_refused_without_a_card(self):
+        self.spec("x\n")
+        code, out = self.review("requirements")
+        self.assertEqual(code, 1)
+        self.assertIn("run 'state card' first", out)
+
+    def test_review_done_refused_after_the_artifact_changed(self):
+        self.spec("x\n")
+        self.card("requirements")
+        self.spec("y\n")
+        code, out = self.review("requirements")
+        self.assertEqual(code, 1)
+        self.assertIn("changed since card v1", out)
+
+    def test_new_version_after_a_review_is_marked_stale(self):
+        self.spec("x\n")
+        self.card("requirements")
+        self.review("requirements")
+        self.spec("y\n")
+        _, out = self.card("requirements")
+        self.assertIn("STALE", out)
+        self.assertIn("after v1 was reviewed", out)
+        self.review("requirements")
+        _, again = self.card("requirements")
+        self.assertNotIn("STALE", again)
+        self.assertIn("1 run(s)", again)
+
+    def test_untracked_stage_has_nothing_to_count(self):
+        code, out = self.review("build")
+        self.assertEqual(code, 1)
+        self.assertIn("no tracked artifact", out)
+
+
+class Sources(CardBase):
+    def adr(self, name, feature, rows):
+        self.adr_dir.mkdir(parents=True, exist_ok=True)
+        (self.adr_dir / name).write_text(f"---\nstatus: proposed\nfeature: {feature}\n---\n# ADR\n## Design review\n" + HEAD + rows,
+                                         encoding="utf-8")
+
+    def test_design_review_reads_every_adr_of_the_feature_with_prefixed_ids(self):
+        self.adr("ADR-010-a.md", 1, row("DR-1", "Blocker", "Open", "No options"))
+        self.adr("ADR-011-b.md", 1, row("DR-1", "Major", "Open", "Vague"))
+        self.adr("ADR-012-c.md", 2, row("DR-1", "Blocker", "Open", "Other feature"))
+        _, out = self.card("design-review")
+        self.assertIn("ADR-010/DR-1", out)
+        self.assertIn("ADR-011/DR-1", out)
+        self.assertNotIn("ADR-012", out)
+        self.assertIn("Open Blockers (1):", out)
+        self.assertEqual(sorted(self.ledger()["entries"][0]["files"]), ["adr/ADR-010-a.md", "adr/ADR-011-b.md"])
+
+    def test_section_in_a_file_reads_findings_but_has_no_snapshot(self):
+        self.spec(HEAD + row("RV-1", "Major", "Open"))
+        with mock.patch.object(C, "_call", return_value=ok()):
+            _, out = self.card("test")
+        self.assertIn("not tracked", out)
+        self.assertIn("Open Majors (1):", out)
+        self.assertIn("no snapshot", out)
+        self.assertFalse((self.folder / "gates" / "ledger.json").exists())
+
+    def test_product_stage_is_not_tracked(self):
+        with mock.patch.object(C, "_call", return_value=ok()):
+            _, out = self.card("build")
+        self.assertIn("not tracked (files outside the workflow folder)", out)
+
+    def test_stage_without_a_human_gate_says_so(self):
+        self.adr("ADR-010-a.md", 1, "")
+        _, out = self.card("adr")
+        self.assertIn("no human gate", out)
+
+    def test_default_stage_is_the_current_stage(self):
+        self.spec("x\n")
+        _, out = self.card()
+        self.assertIn("stage requirements", out)
+
+
+class ScriptChecks(CardBase):
+    def test_check_table_matches_the_workflow_gate_text(self):
+        wf = loads((KIT / "workflows" / "feature.yaml").read_text(encoding="utf-8"))
+        asked = {}
+
+        def fake(mod, func, *a, **kw):
+            asked.setdefault(self.stage, []).append((func, a[0] if func == "check_gate" else None))
+            return ok()
+        for sd in wf["stages"]:
+            self.stage = sd["id"]
+            with mock.patch.object(C, "_call", side_effect=fake):
+                self.card(sd["id"])
+            roles = re.findall(r"--role\s+(\w+)", str(sd.get("gate") or ""))
+            self.assertEqual([r for f, r in asked.get(sd["id"], []) if f == "check_gate"], roles, sd["id"])
+        self.assertTrue(any(f == "check_plan" for f, _ in asked["plan"]))
+        self.assertTrue(any(f == "check_traceability" for f, _ in asked["test"]))
+        self.assertNotIn("check_plan", [f for f, _ in asked.get("workflow-planning", [])])
+
+    def test_fail_skipped_and_error_are_shown_and_never_pass(self):
+        def fake(mod, func, *a, **kw):
+            if func == "check_gate":
+                return {"passed": False, "failures": ["ADR is not accepted"], "skipped": False}
+            if func == "check_plan":
+                raise RuntimeError("boom")
+            return {"passed": True, "skipped": True, "message": "no AC ids"}
+        self.spec("x\n")
+        with mock.patch.object(C, "_call", side_effect=fake):
+            _, plan = self.card("plan")
+            _, test = self.card("test")
+        self.assertIn("entry gate Planner: FAIL (ADR is not accepted)", plan)
+        self.assertIn("plan coverage: NOT CHECKED (RuntimeError: boom)", plan)
+        self.assertIn("NOT READY FOR APPROVAL", plan)
+        self.assertIn("traceability: SKIPPED (no AC ids)", test)
+
+    def test_import_failure_is_not_checked(self):
+        with mock.patch.object(C.importlib, "import_module", side_effect=ImportError("nope")):
+            _, out = self.card("plan")
+        self.assertIn("plan coverage: NOT CHECKED (ImportError: nope)", out)
+
+    def test_real_traceability_splits_the_waive_list_and_lists_the_ids(self):
+        legacy = self.root / "pipeline" / "features"  # a temp root has no config, so the resolver uses its legacy layout
+        legacy.mkdir(parents=True)
+        (legacy / "feature-1-demo.md").write_text("| ID | Text | Priority |\n|---|---|---|\n| AC-1 | one | Must |\n| AC-2 | two | Must |\n",
+                                                  encoding="utf-8")
+        _, bare = self.card("test")
+        self.assertIn("traceability: FAIL", bare)
+        _, out = self.card("test", "--waive", "AC-1", "--waive", "ac-2")
+        self.assertIn("traceability: PASS", out)
+        self.assertIn("Waivers needing owner sign-off: AC-1, AC-2", out)
+
+    def test_non_feature_workflow_says_the_other_checks_did_not_run(self):
+        code, _ = cli("state", "init", "bug", "1", "--slug", "demo", "--root", str(self.root), "--at", T0)
+        self.assertEqual(code, 0)
+        code, out = cli("state", "card", "bug-001", "--root", str(self.root), "--at", T0)
+        self.assertEqual(code, 0, out)
+        self.assertIn("feature workflow only", out)
+
+    def test_waived_ids_are_listed_for_sign_off_and_passed_to_traceability(self):
+        seen = {}
+
+        def fake(mod, func, *a, **kw):
+            if func == "check_traceability":
+                seen["waive"] = kw.get("waive")
+                return ok(waived=["AC-12", "EC-10"])
+            return ok()
+        with mock.patch.object(C, "_call", side_effect=fake):
+            _, out = self.card("test", "--waive", "AC-12,EC-10")
+        self.assertEqual(seen["waive"], ["AC-12,EC-10"])
+        self.assertIn("Waivers needing owner sign-off: AC-12, EC-10 (sign-off is recorded in audit.md", out)
+
+    def test_no_waivers_says_none(self):
+        self.spec("x\n")
+        _, out = self.card("requirements")
+        self.assertIn("Waivers needing owner sign-off: none", out)
+
+    def test_state_check_failure_blocks_readiness(self):
+        self.spec("x\n")
+        import json
+        p = self.folder / "state.json"
+        s = json.loads(p.read_text(encoding="utf-8"))
+        s["stages"][0]["status"] = "bogus"
+        p.write_text(json.dumps(s), encoding="utf-8")
+        _, out = self.card("requirements")
+        self.assertIn("state check: FAIL", out)
+        self.assertIn("NOT READY FOR APPROVAL", out)
+
+
+class Safety(CardBase):
+    def tree(self):
+        return {str(p.relative_to(self.folder)): p.read_bytes() for p in self.folder.rglob("*") if p.is_file()}
+
+    def test_state_json_is_untouched_and_only_gates_is_written(self):
+        self.spec(HEAD + row("RV-1", "Major", "Open"))
+        before = self.tree()
+        self.card("requirements")
+        self.review("requirements")
+        self.spec(HEAD + row("RV-1", "Major", "Resolved"))
+        self.card("requirements")
+        after = self.tree()
+        self.assertEqual(before["state.json"], after["state.json"])
+        new = set(after) - set(before)
+        self.assertTrue(new and all(n.replace("\\", "/").startswith("gates/") for n in new), new)
+
+    def test_dry_run_writes_nothing(self):
+        self.spec("x\n")
+        before = self.tree()
+        code, out = self.card("requirements", "--dry-run")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(before, self.tree())
+
+    def test_a_held_lock_refuses_the_write(self):
+        self.spec("x\n")
+        (self.folder / "state.json.lock").write_text(f"{os.getpid()} {int(__import__('time').time())}")
+        code, out = self.card("requirements")
+        self.assertEqual(code, 1)
+        self.assertIn("held by another writer", out)
+
+    def test_corrupt_ledger_is_reported(self):
+        self.spec("x\n")
+        (self.folder / "gates").mkdir()
+        (self.folder / "gates" / "ledger.json").write_text("{not json", encoding="utf-8")
+        code, out = self.card("requirements")
+        self.assertEqual(code, 1)
+        self.assertIn("unreadable", out)
+
+    def test_unknown_stage_is_refused(self):
+        code, out = self.card("nope")
+        self.assertEqual(code, 1)
+        self.assertIn("no stage 'nope'", out)
+
+    def test_unsafe_labels_from_a_workflow_definition_are_refused(self):
+        for bad in ("../x.md", "a/../b.md", "/x.md", "\\x.md", "C:x.md", "C:/x.md"):
+            wf = {"stages": [{"id": "s", "outputs": [{"id": "o", "kind": "file", "file": bad}]}]}
+            with self.assertRaises(C.st.StateError, msg=bad):
+                C.resolve(wf, "s", self.folder, self.adr_dir, 1)
+
+    def test_card_review_dry_run_counts_nothing(self):
+        self.spec("x\n")
+        self.card("requirements")
+        code, out = cli("state", "card-review", "feature-001", "--root", str(self.root), "--stage", "requirements", "--dry-run")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.ledger()["entries"][0]["reviews"], 0)
+
+    def test_dry_run_card_leaves_no_diff_file(self):
+        self.spec("a\n")
+        self.card("requirements")
+        self.spec("a\nb\n")
+        self.card("requirements", "--dry-run")
+        self.assertFalse((self.folder / "gates" / "requirements-2.diff").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

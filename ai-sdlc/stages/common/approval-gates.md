@@ -25,7 +25,7 @@ End the stage with this block (substitute the artifact path and the next stage):
 * **Request Changes** loops back into the current stage (`aisdlc.py state reject --note "<what to change>"`, which counts one rework cycle).
 * **Approve & Continue** advances (`aisdlc.py state approve --by <name>`). Only the human's words approve; an agent never runs `approve` on its own judgment.
 * The only third option allowed: when a conditional stage was skipped and the human may want it back, add one line `📎 Add <Stage>`. Never a free-form menu.
-* Checker output (review or test findings) is shown to the human before the gate, as a short table. The checker never approves.
+* Before the gate, show the gate card (`aisdlc.py state card <workflow-id>`): script check results, open Blockers, Majors and Questions, the Minor count, the change since the last card and any waivers that need sign-off. It replaces the short checker table; the full review table stays in the artifact. The checker never approves, and neither does the card.
 
 ## Completion announcement
 

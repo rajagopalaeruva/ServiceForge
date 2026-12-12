@@ -55,4 +55,4 @@ Each file lists what the mode is checked against, the checklist and an example l
 
 ## After the review
 
-Report counts by severity, list the Blockers and Questions, and state what you checked. The maker resolves; you re-review. The human accepts or approves only when no Blocker is open.
+Report counts by severity, list the Blockers and Questions, and state what you checked. The maker resolves; you re-review once per revised version. The human accepts or approves only when no Blocker is open. The gate card (`aisdlc.py state card`) already runs the script checks (state check, entry gate, plan coverage, traceability): do not repeat them; review the judgment items only.

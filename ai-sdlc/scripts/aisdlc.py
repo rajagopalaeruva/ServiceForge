@@ -24,6 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from aisdlc_lib import state as st  # noqa: E402
 from aisdlc_lib import discovery as dc  # noqa: E402
+from aisdlc_lib import card as cd  # noqa: E402
 from aisdlc_lib.miniyaml import YamlError, loads  # noqa: E402
 
 KIT = Path(__file__).resolve().parents[1]  # ai-sdlc/
@@ -496,6 +497,12 @@ def cmd_state(args, kit):
         folder = wdir / wid
         s = st.load(folder)
         defn = st.definition(kit, s["workflow"]["id"], s["workflow"]["version"])
+        if c == "card":  # gate card (GATE-CARD-DESIGN.md): reads state, writes only under gates/
+            print(cd.card(args, kit, root, adr_dir, folder, s), end="")
+            return 0
+        if c == "card-review":
+            print(cd.review_done(args, kit, root, adr_dir, folder, s))
+            return 0
         if c == "check":
             errs = st.validate(s, defn, folder.name) + st.consistency(s, folder, adr_dir) + st.hash_findings(s, root)
             print("\n".join(errs) if errs else f"STATE OK ({wid})")
@@ -705,7 +712,8 @@ def main(argv=None):
     z = sub.add_parser("state")
     z.add_argument("command", choices=["init", "stage-start", "stage-done", "approve", "reject", "skip", "fail",
                                        "block", "unblock", "rework", "defer", "undefer", "abandon", "checkpoint",
-                                       "migrate-workflow", "import", "check", "render", "resume", "schema", "set-plan", "audit", "delivery", "spec-change", "metrics"])
+                                       "migrate-workflow", "import", "check", "render", "resume", "schema", "set-plan", "audit", "delivery", "spec-change", "metrics",
+                                       "card", "card-review"])
     z.add_argument("items", nargs="*")
     z.add_argument("--root", default=".")
     for o in ("slug", "title", "stage", "by", "note", "step", "commit", "to", "at", "file"):
@@ -717,6 +725,7 @@ def main(argv=None):
     for o in ("tokens-in", "tokens-out", "files-searched", "files-opened", "files-changed", "index-status"):  # metrics (ST-6)
         z.add_argument(f"--{o}")
     z.add_argument("--verify", action="append")  # metrics: "command = result", repeatable
+    z.add_argument("--waive", action="append")  # card: ids the owner waives (traceability), comma list, repeatable
     z.add_argument("--override", action="store_true")  # rework and spec-change at the cap (KADR-007)
     for o in ("project-type", "depth", "units", "user-input", "user-input-file", "response", "context"):  # set-plan and audit (KADR-001)
         z.add_argument(f"--{o}")
