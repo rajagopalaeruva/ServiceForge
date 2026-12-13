@@ -3,24 +3,18 @@
 tester_write_paths:
   - "backend/src/test"
   - "frontend/src"
-  - "frontend-react/src"
   - "e2e"
 
 # Discovery (KADR-002): folders discovery reads, and the commands the orchestrator may run for validation (list form, no shell).
 discovery_roots:
   - backend
   - frontend
-  - frontend-react
   - e2e
   - README.md
 discovery_exclude:
   - backend/target
   - frontend/dist
   - frontend/node_modules
-  - frontend/.angular
-  - frontend-react/node_modules
-  - frontend-react/dist
-  - frontend-react/coverage
   - e2e/node_modules
   - e2e/test-results
   - e2e/playwright-report  
@@ -33,13 +27,9 @@ validation_commands:
     cwd: frontend
     run: ["npm", "run", "build"]
     timeout: 1200
-  - name: frontend-react-unit-tests
-    cwd: frontend-react
+  - name: frontend-unit-tests
+    cwd: frontend
     run: ["npx", "vitest", "run"]
-    timeout: 1200
-  - name: frontend-react-build
-    cwd: frontend-react
-    run: ["npm", "run", "build"]
     timeout: 1200
   - name: e2e-playwright
     cwd: e2e

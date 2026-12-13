@@ -16,13 +16,13 @@ Runs on `http://localhost:8080`. Key endpoints:
 - `GET /api/technicians/{id}/jobs` — a technician's scheduled jobs
 - `POST /api/jobs` — book a new job (`{ "technicianId": 1, "customerName": "...", "startTime": "2026-07-10T09:00:00", "endTime": "2026-07-10T11:00:00" }`)
 
-### Frontend (Angular)
+### Frontend (React)
 ```bash
 cd frontend
 npm install
-npm start
+npm run dev
 ```
-Runs on `http://localhost:4200` and calls the backend above.
+Runs on `http://localhost:4200` and calls the backend above. The API base URL defaults to `http://localhost:8080/api` (same as the former Angular app). Set `VITE_API_BASE_URL` to use another backend, for example `VITE_API_BASE_URL=http://localhost:18080/api`. The end-to-end runs use port 18080.
 
 ## For anyone directing an AI coding agent in this repo
 

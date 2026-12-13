@@ -6,6 +6,7 @@ backend/target/
 frontend/node_modules/
 frontend/dist/
 frontend/.angular/
+frontend/coverage/
 
 # OS/editor
 .DS_Store
@@ -27,7 +28,5 @@ __pycache__/
 e2e/node_modules/
 e2e/test-results/
 e2e/playwright-report/
-frontend-react/node_modules/
-frontend-react/dist/
-frontend-react/coverage/
+
 
