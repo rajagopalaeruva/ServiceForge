@@ -1,9 +1,9 @@
 package com.serviceforge.controller;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.serviceforge.model.JobStatus;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
@@ -38,15 +38,15 @@ class Feature3StatusChangeValidationHttpTest extends Feature3HttpSupport {
 
         assertEquals(200, code(r), "status; body: " + r.getResponse().getContentAsString());
         JsonNode updated = body(r);
-        assertEquals(expectedStatus, updated.path("status").asText());
+        assertEquals(expectedStatus, updated.path("status").asString());
         for (String field : new String[]{"id", "technicianId", "customerName", "startTime", "endTime"}) {
-            assertEquals(before.path(field).asText(), updated.path(field).asText(), "response field " + field);
+            assertEquals(before.path(field).asString(), updated.path(field).asString(), "response field " + field);
         }
         assertFalse(updated.has("note"), "extra request field must not be returned");
         JsonNode after = jobFromListing(TECH, id);
-        assertEquals(expectedStatus, after.path("status").asText(), "listing shows the new status");
+        assertEquals(expectedStatus, after.path("status").asString(), "listing shows the new status");
         for (String field : new String[]{"id", "technicianId", "customerName", "startTime", "endTime"}) {
-            assertEquals(before.path(field).asText(), after.path(field).asText(), "listing field " + field);
+            assertEquals(before.path(field).asString(), after.path(field).asString(), "listing field " + field);
         }
         assertFalse(after.has("note"), "extra request field must not be stored");
         assertEquals(jobsBefore, totalJobs(), "number of jobs");
@@ -136,7 +136,7 @@ class Feature3StatusChangeValidationHttpTest extends Feature3HttpSupport {
                 JobStatus.SCHEDULED);
         MvcResult r = patchStatus(id, "COMPLETED");
         assertEquals(200, code(r), "status; body: " + r.getResponse().getContentAsString());
-        assertEquals("COMPLETED", body(r).path("status").asText());
+        assertEquals("COMPLETED", body(r).path("status").asString());
         assertEquals("COMPLETED", statusOf(TECH, id));
     }
 
@@ -324,7 +324,7 @@ class Feature3StatusChangeValidationHttpTest extends Feature3HttpSupport {
                 JobStatus.SCHEDULED);
         MvcResult r = patchStatus(id, "CANCELLED");
         assertEquals(200, code(r), "status; body: " + r.getResponse().getContentAsString());
-        assertEquals("CANCELLED", body(r).path("status").asText());
+        assertEquals("CANCELLED", body(r).path("status").asString());
         assertEquals("CANCELLED", statusOf(TECH, id));
     }
 

@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "stage": "assessment",
+      "k": 1,
+      "at": "2026-12-13T19:29:06Z",
+      "files": {
+        "assessment.md": "7d483f3ccf1ea35233fbc91853168fad6c10a4acf9d88b95e63345e67e62b2d9",
+        "compatibility-report.md": "05c1ef86e3f615efcd31ad38710031ad06aa40d7d77271a4bb5db1d1c43022c5"
+      },
+      "reviews": 1,
+      "reviewed_at": "2026-12-13T19:29:30Z"
+    },
+    {
+      "stage": "poc",
+      "k": 1,
+      "at": "2026-12-13T19:39:05Z",
+      "files": {
+        "poc-result.md": "6c213b86c3d7eb5d574e83fd815925a21cd0f96147f6c17a9cb995cf6bba9f9a",
+        "rollback.md": "c810835fa93da2909dd60239baeeff719eac16ec3368b19a5ad958a3ce56d7ff"
+      },
+      "reviews": 1,
+      "reviewed_at": "2026-12-13T19:39:05Z"
+    }
+  ]
+}

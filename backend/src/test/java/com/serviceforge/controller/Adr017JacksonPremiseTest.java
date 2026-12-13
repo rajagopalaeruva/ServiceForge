@@ -8,15 +8,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.DatabindException;
+import tools.jackson.databind.json.JsonMapper;
 import com.serviceforge.model.JobStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.json.JsonTest;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -55,12 +55,12 @@ class Adr017JacksonPremiseTest {
     }
 
     @Autowired
-    private ObjectMapper objectMapper;
+    private JsonMapper objectMapper;
 
     private MockMvc mvc() {
         return MockMvcBuilders.standaloneSetup(new Probe())
                 .setControllerAdvice(new ApiExceptionHandler())
-                .setMessageConverters(new MappingJackson2HttpMessageConverter(objectMapper))
+                .setMessageConverters(new JacksonJsonHttpMessageConverter(objectMapper))
                 .build();
     }
 
@@ -78,9 +78,9 @@ class Adr017JacksonPremiseTest {
     void ADR017_numberAndBooleanCoerceToStringField() throws Exception {
         assertEquals("5", objectMapper.readValue("{\"status\": 5}", StringBody.class).status);
         assertEquals("true", objectMapper.readValue("{\"status\": true}", StringBody.class).status);
-        assertThrows(JsonMappingException.class,
+        assertThrows(DatabindException.class,
                 () -> objectMapper.readValue("{\"status\": []}", StringBody.class));
-        assertThrows(JsonMappingException.class,
+        assertThrows(DatabindException.class,
                 () -> objectMapper.readValue("{\"status\": {}}", StringBody.class));
     }
 

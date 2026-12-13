@@ -6,7 +6,7 @@ A Field Service Management platform boilerplate: work orders, technician schedul
 
 ## Quick start
 
-### Backend (Java 21 + Spring Boot 3)
+### Backend (Java 21 + Spring Boot 4)
 ```bash
 cd backend
 mvn spring-boot:run

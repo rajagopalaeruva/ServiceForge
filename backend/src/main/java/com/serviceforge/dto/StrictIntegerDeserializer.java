@@ -1,11 +1,10 @@
 package com.serviceforge.dto;
 
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.JsonToken;
-import com.fasterxml.jackson.databind.DeserializationContext;
-import com.fasterxml.jackson.databind.JsonDeserializer;
+import tools.jackson.core.JsonParser;
+import tools.jackson.core.JsonToken;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.ValueDeserializer;
 
-import java.io.IOException;
 import java.math.BigInteger;
 
 /**
@@ -15,13 +14,13 @@ import java.math.BigInteger;
  * field with {@code @JsonDeserialize}; the application-wide Jackson settings are not changed (NFR-8).
  * A JSON null never reaches this class; the field's {@code @NotNull} check handles it.
  */
-public class StrictIntegerDeserializer extends JsonDeserializer<Integer> {
+public class StrictIntegerDeserializer extends ValueDeserializer<Integer> {
 
     private static final BigInteger MIN = BigInteger.valueOf(Integer.MIN_VALUE);
     private static final BigInteger MAX = BigInteger.valueOf(Integer.MAX_VALUE);
 
     @Override
-    public Integer deserialize(JsonParser parser, DeserializationContext context) throws IOException {
+    public Integer deserialize(JsonParser parser, DeserializationContext context) {
         if (parser.currentToken() != JsonToken.VALUE_NUMBER_INT) {
             return (Integer) context.handleUnexpectedToken(Integer.class, parser);
         }
