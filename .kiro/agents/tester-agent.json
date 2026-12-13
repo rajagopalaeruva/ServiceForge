@@ -44,6 +44,20 @@
         "effect": "allow"
       },
       {
+        "capability": "fs_write",
+        "match": [
+          "./frontend-react/src/**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "./e2e/**"
+        ],
+        "effect": "allow"
+      },
+      {
         "capability": "fs_read",
         "match": [
           "./**"
@@ -57,7 +71,9 @@
       "allowedPaths": [
         "sdlc-docs/state/workflows/**",
         "backend/src/test/**",
-        "frontend/src/**"
+        "frontend/src/**",
+        "frontend-react/src/**",
+        "e2e/**"
       ]
     }
   }
