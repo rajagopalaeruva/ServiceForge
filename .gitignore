@@ -22,3 +22,12 @@ __pycache__/
 # Written by the usage-log Stop hook; changes every turn
 /sdlc-docs/usage-log.md
 /sdlc-docs/.usage-log-*.tmp
+
+# React app and end-to-end tests
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
+frontend-react/node_modules/
+frontend-react/dist/
+frontend-react/coverage/
+
