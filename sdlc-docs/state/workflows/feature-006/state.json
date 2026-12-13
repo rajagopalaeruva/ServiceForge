@@ -8,10 +8,10 @@
     "id": "feature",
     "version": "0.5.0"
   },
-  "status": "in_progress",
+  "status": "done",
   "created": "2026-12-13T02:39:02Z",
-  "updated": "2026-12-13T10:48:46Z",
-  "current_stage": "push-review",
+  "updated": "2026-12-13T11:17:49Z",
+  "current_stage": null,
   "stages": [
     {
       "id": "requirements",
@@ -170,35 +170,39 @@
     {
       "id": "push-review",
       "phase": "delivery",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "rework_cycles": 0,
       "approval": {
         "state": "not_required"
       },
       "note": "",
-      "completed": null,
-      "started": null
+      "completed": "2026-12-13T11:03:17Z",
+      "started": "2026-12-13T10:56:20Z",
+      "first_started": "2026-12-13T10:56:20Z"
     },
     {
       "id": "pull-request",
       "phase": "delivery",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "rework_cycles": 0,
       "approval": {
-        "state": "pending"
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T11:17:49Z"
       },
       "note": "",
-      "completed": null,
-      "started": null
+      "completed": "2026-12-13T11:17:49Z",
+      "started": "2026-12-13T11:06:37Z",
+      "first_started": "2026-12-13T11:06:37Z"
     }
   ],
   "checkpoint": {
-    "stage": "commit",
-    "step": "commit stage started",
-    "at": "2026-12-13T10:44:26Z",
-    "commit": "ee4e97c"
+    "stage": "pull-request",
+    "step": "pull-request stage started",
+    "at": "2026-12-13T11:07:16Z",
+    "commit": "8b1e19c"
   },
   "migrated_from": null,
   "title": "Paging for technician jobs",
@@ -237,6 +241,11 @@
   ],
   "delivery": {
     "commit": "a4628fd6449a1d9bc161e74716a5960289302b9d",
-    "branch": "demo/tech-jobs-paging"
+    "branch": "demo/tech-jobs-paging",
+    "base": "framework/loop1-flow1",
+    "pr": {
+      "status": "opened",
+      "url": "https://github.com/rajagopalaeruva/ServiceForge/pull/4"
+    }
   }
 }

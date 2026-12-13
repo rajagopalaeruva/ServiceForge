@@ -110,3 +110,17 @@
 **AI Response**: "Commit C made on demo/tech-jobs-paging as a4628fd; state.json, state.md and audit.md held back for R1"
 **Context**: -
 ---
+
+## push-review
+**Timestamp**: 2026-12-13T11:01:33Z
+**User Input**: "Approved R2 (commit-stage audit entry, 8b1e19c); go to push-review"
+**AI Response**: "Commits C a4628fd, R1 ae8be22 and R2 8b1e19c made on demo/tech-jobs-paging; nothing pushed; starting push-review"
+**Context**: -
+---
+
+## pull-request
+**Timestamp**: 2026-12-13T11:18:51Z
+**User Input**: "Pushed demo/tech-jobs-paging (HEAD 8b1e19c, remote matches); go to pull-request"
+**AI Response**: "PR 4 opened against framework/loop1-flow1 with the approved text; delivery recorded; stage approved; workflow done"
+**Context**: -
+---
