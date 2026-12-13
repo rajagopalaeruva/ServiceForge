@@ -363,7 +363,9 @@ STAGE_REQUIRED = ["README.md", "common/process-overview.md", "common/state-and-a
                   "design/solution-design.md", "design/technical-design.md", "development/code-generation.md",
                   "testing/build-and-test.md", "discovery/ledger-format.md", "discovery/repository-discovery.md", "discovery/code-analysis.md",
                   "discovery/architecture-runtime.md", "discovery/build-test-deploy.md", "discovery/debt-risk.md", "discovery/validation.md",
-                  "discovery/baseline-approval.md"]
+                  "discovery/baseline-approval.md", "migration/assessment.md", "migration/poc.md", "migration/transformation.md",
+                  "migration/validation.md", "migration/cutover.md", "migration/rollback.md", "migration/targets/java-21.md",
+                  "migration/targets/spring-boot-4.md", "migration/targets/react.md"]
 TEMPLATE_LEFTOVERS = re.compile(r"#\[\[file:|^inclusion:|sdlc-state\.md|sdlc-docs/(requirements|design|implementation|testing|deployment|maintenance)/", re.M)
 MD_LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
 

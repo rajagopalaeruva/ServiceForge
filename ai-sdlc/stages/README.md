@@ -21,6 +21,7 @@ Origin: modified copy of the Kiro SDLC Lifecycle Template by Rajagopal Aeruva (A
 | `development/` | code generation | `build` |
 | `testing/` | build and test | `test` |
 | `delivery/` | commit, push review, pull request (KADR-003) | `commit`, `push-review`, `pull-request` |
+| `migration/` | assessment, poc, transformation, validation, cutover, rollback procedure, and `targets/` (Java 21, Spring Boot 4, React) | `assessment`, `poc`, `transformation`, `validation`, `cutover` of the migration workflow |
 | `review/` | deployment, maintenance (draft, no workflow uses them yet) | none |
 | `examples/` | shape of audit and metrics entries, state commands | none |
 

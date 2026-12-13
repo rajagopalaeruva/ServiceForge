@@ -107,9 +107,9 @@ Changes after `Approved` are change requests: the BA revises the spec, bumps the
 - **What it does:** the Developer prepares a short change summary (what changed, tests run, anything not verified). The Reviewer agent (code mode) checks the diff against the plan task, the spec and the ADRs and records `RV-n` items in the plan's review table.
 - **Human decision:** the human approves the review result. Nothing merges on a failed gate or an open Blocker. Agents never merge: the human does, after the delivery stages below.
 
-### Delivery (KADR-003, feature 0.4.0, bug 0.3.0, tech-debt 0.2.0, migration 0.2.0, discovery 0.3.0)
+### Delivery (KADR-003, feature 0.4.0, bug 0.3.0, tech-debt 0.2.0, migration 0.3.0, discovery 0.3.0)
 
-After review the workflow has three stages, each with a guide in `ai-sdlc/stages/delivery/`: `commit` (developer-agent, human approval), `push-review` (git-push-review-agent, read-only; the human then pushes) and `pull-request` (developer-agent, human approval of the review result and the pull request text; the human opens it). Discovery has `commit` and `push-review` only. The commit hash, branch, base and pull request are recorded in `state.json` under `delivery` by `aisdlc.py state delivery <id> ... --root .`. The workflow is `done` when its last stage is done, which for the four workflows with a pull request means after `pull-request`.
+After review the workflow has three stages, each with a guide in `ai-sdlc/stages/delivery/`: `commit` (developer-agent, human approval), `push-review` (git-push-review-agent, read-only; the human then pushes) and `pull-request` (developer-agent, human approval of the review result and the pull request text; the human opens it). Discovery has `commit` and `push-review` only. The commit hash, branch, base and pull request are recorded in `state.json` under `delivery` by `aisdlc.py state delivery <id> ... --root .`. The workflow is `done` when its last stage is done, which for feature, bug and tech-debt means after `pull-request`. The migration workflow (0.3.0, one instance per migration, guides in `ai-sdlc/stages/migration/`) has one more stage, `cutover` (a tag and a migration record, no merge), after `pull-request`.
 
 ## Automated checks
 

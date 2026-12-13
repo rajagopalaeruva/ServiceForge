@@ -1,34 +1,68 @@
-﻿# Workflow: migration (Wave 5). Draft: stage names follow the plan, agents are placeholders until a Validator exists.
+# Workflow: migration (flow 3). One workflow instance per migration (migration-001 Java 21, -002 Spring Boot 4, -003 React), run in that order.
 # 0.2.0 (KADR-003): delivery stages commit, push-review, pull-request between validation and cutover.
+# 0.3.0: active. Phases, guides in stages/migration/, outputs as maps. Rollback is a procedure (stages/migration/rollback.md) and an output of poc, not a stage.
+# Cutover is a git tag plus a migration record; the merge into main stays with the owner (FLOW3-DESIGN-A).
 id: migration
-version: 0.2.0
-status: draft
+version: 0.3.0
+status: active
 description: "Assessment, PoC, incremental transformation, validation, cutover and rollback."
 stages:
   - id: assessment
+    phase: assessment
     maker: architect-agent
     checker: reviewer-agent
     gate: "Migration requested"
     approval: true
-    outputs: [assessment, compatibility-report]
+    guides:
+      - migration/assessment.md
+    outputs:
+      - id: assessment
+        kind: file
+        file: assessment.md
+      - id: compatibility-report
+        kind: file
+        file: compatibility-report.md
   - id: poc
+    phase: poc
     maker: developer-agent
     checker: reviewer-agent
     gate: "assessment approved"
     approval: true
-    outputs: [poc-result, rollback-point]
+    guides:
+      - migration/poc.md
+      - migration/rollback.md
+    outputs:
+      - id: poc-result
+        kind: file
+        file: poc-result.md
+      - id: rollback-point
+        kind: file
+        file: rollback.md
   - id: transformation
+    phase: transformation
     maker: developer-agent
     checker: reviewer-agent
     gate: "poc approved"
     approval: false
-    outputs: [code, build-change]
+    guides:
+      - migration/transformation.md
+    outputs:
+      - id: code
+        kind: product
+      - id: build-change
+        kind: product
   - id: validation
+    phase: validation
     maker: tester-agent
     checker: null
     gate: "transformation built"
     approval: true
-    outputs: [regression-evidence]
+    guides:
+      - migration/validation.md
+    outputs:
+      - id: regression-evidence
+        kind: file
+        file: regression-evidence.md
   - id: commit
     phase: delivery
     maker: developer-agent
@@ -37,7 +71,9 @@ stages:
     approval: true
     guides:
       - delivery/commit.md
-    outputs: [delivery-commit]
+    outputs:
+      - id: delivery-commit
+        kind: product
   - id: push-review
     phase: delivery
     maker: git-push-review-agent
@@ -46,7 +82,10 @@ stages:
     approval: false
     guides:
       - delivery/push-review.md
-    outputs: [push-review-report]
+    outputs:
+      - id: push-review-report
+        kind: section
+        in: audit.md
   - id: pull-request
     phase: delivery
     maker: developer-agent
@@ -55,10 +94,19 @@ stages:
     approval: true
     guides:
       - delivery/pull-request.md
-    outputs: [pull-request-text]
+    outputs:
+      - id: pull-request-text
+        kind: section
+        in: audit.md
   - id: cutover
+    phase: cutover
     maker: orchestrator-agent
     checker: null
-    gate: "pull-request stage done (the human merges before cutover)"
+    gate: "pull-request stage done"
     approval: true
-    outputs: [migration-record]
+    guides:
+      - migration/cutover.md
+    outputs:
+      - id: migration-record
+        kind: file
+        file: migration-record.md

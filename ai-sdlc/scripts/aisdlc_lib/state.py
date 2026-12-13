@@ -18,7 +18,7 @@ SPEC_CHANGE_KEYS = ("version", "reason", "by", "at", "from_stage", "cycle")  # K
 DEFAULT_MAX_REWORK = 2  # KADR-007: used when config/policies.yaml has no max_rework
 HEX_COMMIT = re.compile(r"^[0-9a-f]{7,40}$")
 TYPES = ("feature", "bug", "migration", "discovery", "tech-debt")
-STATE_TYPES = ("feature", "bug", "discovery")  # types that get a state.json now (ADR-015 D-1; discovery added by KADR-002)
+STATE_TYPES = ("feature", "bug", "discovery", "migration")  # types that get a state.json now (ADR-015 D-1; discovery added by KADR-002, migration by flow 3)
 TOP_REQUIRED = ("schema_version", "id", "type", "number", "slug", "workflow", "status", "created",
                 "updated", "current_stage", "stages", "checkpoint")
 TOP_OPTIONAL = ("title", "migrated_from", "project_type", "depth", "units", "delivery", "spec_changes")

@@ -970,8 +970,32 @@ class Writer(unittest.TestCase):
         self.assertEqual(self.state("init", "feature", "99", "--slug", "demo")[0], 1)
 
     def test_init_refuses_other_types_and_bad_slug(self):
-        self.assertEqual(self.state("init", "migration", "1", "--slug", "demo")[0], 1)
+        self.assertEqual(self.state("init", "tech-debt", "1", "--slug", "demo")[0], 1)
         self.assertEqual(self.state("init", "feature", "98", "--slug", "Bad")[0], 1)
+
+    def test_init_migration_creates_state_flow3(self):
+        self.assertEqual(self.state("init", "migration", "1", "--slug", "java-21")[0], 0)
+        self.assertEqual(self.state("check", "migration-001")[0], 0)
+        s = json.loads((self.folder("migration-001") / "state.json").read_text(encoding="utf-8"))
+        self.assertEqual(s["id"], "migration-001")
+        self.assertEqual([x["id"] for x in s["stages"]], [d["id"] for d in S.definition(KIT, "migration")])
+        self.assertEqual(self.state("stage-start", "migration-001")[0], 0)
+        self.assertEqual(self.state("check", "migration-001")[0], 0)
+
+    def test_migration_definition_is_active_with_guides_flow3(self):
+        w = aisdlc.read_yaml(KIT / "workflows" / "migration.yaml")
+        self.assertEqual((w["status"], w["version"]), ("active", "0.3.0"))
+        ids = [s["id"] for s in w["stages"]]
+        self.assertEqual(ids, ["assessment", "poc", "transformation", "validation", "commit", "push-review", "pull-request", "cutover"])
+        for s in w["stages"]:
+            self.assertTrue(s.get("phase"), s["id"])
+            for g in s["guides"]:
+                self.assertTrue((KIT / "stages" / g).is_file(), g)
+                if g.startswith("migration/"):
+                    self.assertIn(g, aisdlc.STAGE_REQUIRED)
+        for rel in ("migration/targets/java-21.md", "migration/targets/spring-boot-4.md", "migration/targets/react.md"):
+            self.assertIn(rel, aisdlc.STAGE_REQUIRED)
+        self.assertTrue((KIT / "workflows" / "history" / "migration-0.3.0.yaml").is_file())
 
     def test_cli_flow_and_resume(self):
         self.state("init", "feature", "99", "--slug", "demo")
