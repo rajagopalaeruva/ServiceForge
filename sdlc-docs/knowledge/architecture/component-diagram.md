@@ -1,7 +1,7 @@
-<!-- discovery: discovery-001 -->
+<!-- discovery: discovery-002 -->
 # Component diagram
 
-Commit 3bf67833920f2ee4e84bfb3364ef7b932590b89c. Each node and edge is followed by a citation comment. All edges are Inferred unless the cited fact says Discovered; see [current-architecture.md](current-architecture.md).
+Commit 79d4ec08c53aad517333c698db7573699118e639 (rescan; the first pass was at 3bf67833, and the frontend parts below are unchanged since). Each node and edge is followed by a citation comment. All edges are Inferred unless the cited fact says Discovered; see [current-architecture.md](current-architecture.md).
 
 ## Runtime (two processes)
 ```mermaid
@@ -18,13 +18,15 @@ flowchart LR
 ```mermaid
 flowchart TB
   TC["TechnicianController"]
-  %% [F-0103][F-0021]
+  %% [F-0212][F-0021]
   JC["JobController"]
-  %% [F-0103][F-0022]
+  %% [F-0212][F-0022]
   PC["PartsController"]
-  %% [F-0103][F-0023]
+  %% [F-0212][F-0023]
+  JSC["JobStatusController (PATCH /api/jobs/{jobId}/status)"]
+  %% [F-0212][F-0206]
   AEH["ApiExceptionHandler"]
-  %% [F-0029][F-0103]
+  %% [F-0029][F-0212]
   TAS["TechnicianAvailabilityService"]
   %% [F-0104][F-0064]
   PRS["PartsReservationService (ReentrantLock)"]
@@ -37,14 +39,18 @@ flowchart TB
   %% [F-0046]
   PC --> PRS
   %% [F-0047]
+  JSC --> PRS
+  %% [F-0213][F-0206]
   TAS --> MDS
   %% [F-0046]
   PRS --> MDS
   %% [F-0047]
-  PRS -. "reads jobs via findJob" .-> MDS
-  %% [F-0126]
+  PRS -. "reads jobs via findJob; changeJobStatus sets Job.status under the lock" .-> MDS
+  %% [F-0126][F-0210]
   AEH -. "maps NotFound, Conflict, InvalidRequest, validation errors (all controllers)" .-> PC
   %% [F-0122][F-0058][F-0029]
+  AEH -.-> JSC
+  %% [F-0206][F-0029]
   AEH -.-> JC
   %% [F-0029][F-0052]
   AEH -.-> TC
@@ -57,8 +63,10 @@ flowchart TB
   %% [F-0017]
   APPCLS -. "CORS policy" .-> PC
   %% [F-0017]
+  APPCLS -. "CORS policy (method list omits PATCH)" .-> JSC
+  %% [F-0017][F-0216]
 ```
-Notes: `model`, `dto` and `exception` types are used by the layers above and have no component of their own [F-0109]. ApiExceptionHandler is a global `@RestControllerAdvice`: it also produces the 400 for POST /api/jobs (bean validation, unreadable body, and InvalidRequestException from `bookJob`) and the type-mismatch 400 on `/api/technicians/{id}` [F-0029][F-0052]. JobController and TechnicianController build some 404 and 409 responses themselves, so ApiExceptionHandler is not the only error path [F-0063].
+Notes: `model`, `dto` (six types [F-0211]) and `exception` types are used by the layers above and have no component of their own [F-0109]. `JobStatusController` catches no exception itself; its 400, 404 and 409 come from `ApiExceptionHandler` [F-0206]. No frontend component calls it [F-0214]. ApiExceptionHandler is a global `@RestControllerAdvice`: it also produces the 400 for POST /api/jobs (bean validation, unreadable body, and InvalidRequestException from `bookJob`) and the type-mismatch 400 on `/api/technicians/{id}` [F-0029][F-0052]. JobController and TechnicianController build some 404 and 409 responses themselves, so ApiExceptionHandler is not the only error path [F-0063].
 
 ## Frontend components
 ```mermaid

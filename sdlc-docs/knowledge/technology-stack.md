@@ -1,7 +1,7 @@
-<!-- discovery: discovery-001 -->
+<!-- discovery: discovery-002 -->
 # Technology stack
 
-Commit `08c07dfce2f64e023c1b1a4ee497620b360074f9`.
+Commit `79d4ec08c53aad517333c698db7573699118e639`.
 
 ## Backend
 | Item | Value | Fact |
@@ -30,7 +30,7 @@ Commit `08c07dfce2f64e023c1b1a4ee497620b360074f9`.
 | Node.js version | Unknown: no `engines` field in `package.json`; hidden files not visible in the listing | [F-0045] |
 
 ## Testing
-* Backend: 13 test files in `controller`, `service` and `dto` packages [F-0007] [F-0040]. The test starter is the only declared test dependency [F-0009].
+* Backend: 25 test files in `controller`, `service`, `model` and `dto` packages [F-0007] [F-0207]. The test starter is the only declared test dependency [F-0009].
 * Frontend: 0 test files [F-0008].
 
 ## Deployment and CI

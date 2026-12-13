@@ -1,4 +1,4 @@
-<!-- discovery: discovery-001 -->
+<!-- discovery: discovery-002 -->
 # Database inventory
 
 ## There is no database
@@ -28,15 +28,15 @@ Relations are by id only (`Job.technicianId` to technician, `reservedByJob` key 
 `seed()` runs at startup and adds three technicians and three jobs dated on the start day [F-0025][F-0100]. `seedParts` adds five parts, ids 1 to 5 [F-0026]. Reservations start empty [F-0069].
 
 ## Changes after startup
-Part stock only goes down, through `applyReservation`, which re-checks before it changes anything [F-0089][F-0099]. Only `bookJob` adds jobs; nothing edits technicians or the catalogue, and nothing releases a reservation [F-0099].
+Part stock only goes down, through `applyReservation`, which re-checks before it changes anything [F-0089][F-0099]. Only `bookJob` adds jobs [F-0099]. Since Feature 3, `changeJobStatus` also edits `Job.status`: it sets `COMPLETED` or `CANCELLED` on a `SCHEDULED` job, under the same lock, and touches no parts or reservations [F-0210]. It is the only caller of `Job.setStatus` found [F-0213], so F-0099 ("no code edits jobs other than `bookJob`") no longer holds for the status field. Nothing found edits technicians or the catalogue, and nothing releases a reservation [F-0099].
 
 ## Concurrency
-Feature 2 state is reached only through `PartsReservationService`, which holds one lock [F-0027][F-0087]. Feature 1 job state has no lock, and the two services use `jobs` under different locking [F-0066][F-0067].
+Feature 2 state is reached only through `PartsReservationService`, which holds one lock [F-0027][F-0087]. Booking (`bookJob`, which adds to `jobs`) has no lock, and the two services use `jobs` under different locking [F-0066][F-0067]. Since Feature 3, `changeJobStatus` writes `Job.status`, a Feature 1 entity in `jobs`, under the shared Feature 2 lock [F-0210]. So a job's status is written under the lock while jobs are added without it; whether the two can interleave unsafely was not examined (nothing was run).
 
 ## Rule versus code
 - No difference found in the model list: `data-model-conventions.md` names `Technician`, `Job` and `JobStatus` "and any model added later", which covers `Part`, `Reservation` and `ReservationResult` [F-0069].
 - Possible difference: `stack-conventions.md` says concurrently changed state goes through one guarded component and gives ADR-001 (Feature 2) as its example. Feature 1 job state has no guard, which the rule may accept [F-0067].
 
 ## Unknown
-- How a job leaves `SCHEDULED` [F-0101].
+- Whether any other code than `changeJobStatus` leaves `SCHEDULED`: the earlier unknown [F-0101] is answered for the code at 79d4ec08 by [F-0213] (medium confidence; seeding in `MockDataStore` was not re-read there).
 - Who owns the data model [F-0042].
