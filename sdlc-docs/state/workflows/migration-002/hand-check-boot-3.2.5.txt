@@ -1,0 +1,453 @@
+### T01 list technicians :: GET /api/technicians
+HTTP/1.1 200 
+Content-Type: application/json
+
+[{"id":1,"name":"Jordan Reyes","region":"North"},{"id":2,"name":"Priya Nair","region":"South"},{"id":3,"name":"Sam Okafor","region":"East"}]
+
+### T02 technician 1 :: GET /api/technicians/1
+HTTP/1.1 200 
+Content-Type: application/json
+
+{"id":1,"name":"Jordan Reyes","region":"North"}
+
+### T03 unknown technician :: GET /api/technicians/999
+HTTP/1.1 404 
+Content-Type: application/json
+
+{"message":"No technician with id 999"}
+
+### T04 non-numeric id :: GET /api/technicians/abc
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"Invalid value for parameter 'id'"}
+
+### T05 technician 1 jobs :: GET /api/technicians/1/jobs
+HTTP/1.1 200 
+Content-Type: application/json
+
+[{"id":1,"technicianId":1,"customerName":"Acme Corp","startTime":"2026-12-14T09:00:00","endTime":"2026-12-14T11:00:00","status":"SCHEDULED"},{"id":2,"technicianId":1,"customerName":"Northwind Traders","startTime":"2026-12-14T14:00:00","endTime":"2026-12-14T15:30:00","status":"SCHEDULED"}]
+
+### J01 book job :: POST /api/jobs
+> body: {"technicianId":2,"customerName":"HC Co","startTime":"2031-05-01T09:00:00","endTime":"2031-05-01T10:00:00"}
+HTTP/1.1 201 
+Content-Type: application/json
+
+{"id":4,"technicianId":2,"customerName":"HC Co","startTime":"2031-05-01T09:00:00","endTime":"2031-05-01T10:00:00","status":"SCHEDULED"}
+
+### J02 overlap :: POST /api/jobs
+> body: {"technicianId":2,"customerName":"HC Co","startTime":"2031-05-01T09:30:00","endTime":"2031-05-01T10:30:00"}
+HTTP/1.1 409 
+Content-Type: application/json
+
+{"message":"Booking conflicts with an existing job for technician Priya Nair, including the 45-minute travel buffer"}
+
+### J03 missing fields :: POST /api/jobs
+> body: {}
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"customerName: must not be blank; endTime: must not be null; startTime: must not be null; technicianId: must not be null"}
+
+### J04 truncated JSON :: POST /api/jobs
+> body: {"technicianId":2,
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"Malformed request body"}
+
+### J05 wrong type :: POST /api/jobs
+> body: {"technicianId":"abc","customerName":"x","startTime":"2031-05-01T09:00:00","endTime":"2031-05-01T10:00:00"}
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"Malformed request body"}
+
+### J06 bad date text :: POST /api/jobs
+> body: {"technicianId":2,"customerName":"x","startTime":"not-a-date","endTime":"2031-05-01T10:00:00"}
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"Malformed request body"}
+
+### J07 unknown technician :: POST /api/jobs
+> body: {"technicianId":999,"customerName":"x","startTime":"2031-06-01T09:00:00","endTime":"2031-06-01T10:00:00"}
+HTTP/1.1 404 
+Content-Type: application/json
+
+{"message":"No technician with id 999"}
+
+### J08 end before start :: POST /api/jobs
+> body: {"technicianId":2,"customerName":"x","startTime":"2031-07-01T10:00:00","endTime":"2031-07-01T09:00:00"}
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"Invalid time range: endTime must be after startTime"}
+
+### P01 list parts :: GET /api/parts
+HTTP/1.1 200 
+Content-Type: application/json
+
+[{"id":1,"name":"Capacitor 40µF","available":12},{"id":2,"name":"Air filter","available":25},{"id":3,"name":"Contactor relay","available":6},{"id":4,"name":"Thermostat","available":3},{"id":5,"name":"Refrigerant valve","available":0}]
+
+### R01 reservations of job 1 (before) :: GET /api/jobs/1/reservations
+HTTP/1.1 200 
+Content-Type: application/json
+
+[]
+
+### R02 reserve valid :: POST /api/jobs/1/reservations
+> body: {"lines":[{"partId":1,"quantity":1}]}
+HTTP/1.1 201 
+Content-Type: application/json
+
+{"jobId":1,"reserved":[{"partId":1,"quantity":1}]}
+
+### R03 reserve 2.0 :: POST /api/jobs/1/reservations
+> body: {"lines":[{"partId":1,"quantity":2.0}]}
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"Malformed request body"}
+
+### R04 reserve "2" :: POST /api/jobs/1/reservations
+> body: {"lines":[{"partId":1,"quantity":"2"}]}
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"Malformed request body"}
+
+### R05 reserve 0 :: POST /api/jobs/1/reservations
+> body: {"lines":[{"partId":1,"quantity":0}]}
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"lines[0].quantity: must be greater than 0"}
+
+### R06 reserve 99999999999 :: POST /api/jobs/1/reservations
+> body: {"lines":[{"partId":1,"quantity":99999999999}]}
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"Malformed request body"}
+
+### R07 reserve empty lines :: POST /api/jobs/1/reservations
+> body: {"lines":[]}
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"lines: must not be empty"}
+
+### R08 reserve unknown part :: POST /api/jobs/1/reservations
+> body: {"lines":[{"partId":999,"quantity":1}]}
+HTTP/1.1 404 
+Content-Type: application/json
+
+{"message":"Part 999 not found"}
+
+### R09 reserve unknown job :: POST /api/jobs/999/reservations
+> body: {"lines":[{"partId":1,"quantity":1}]}
+HTTP/1.1 404 
+Content-Type: application/json
+
+{"message":"Job 999 not found"}
+
+### R10 reservations of job 1 (after) :: GET /api/jobs/1/reservations
+HTTP/1.1 200 
+Content-Type: application/json
+
+[{"partId":1,"quantity":1}]
+
+### S01 complete job 1 :: PATCH /api/jobs/1/status
+> body: {"status":"COMPLETED"}
+HTTP/1.1 200 
+Content-Type: application/json
+
+{"id":1,"technicianId":1,"customerName":"Acme Corp","startTime":"2026-12-14T09:00:00","endTime":"2026-12-14T11:00:00","status":"COMPLETED"}
+
+### S02 second change :: PATCH /api/jobs/1/status
+> body: {"status":"CANCELLED"}
+HTTP/1.1 409 
+Content-Type: application/json
+
+{"message":"Job 1 is COMPLETED and its status cannot be changed"}
+
+### S03 BOGUS :: PATCH /api/jobs/2/status
+> body: {"status":"BOGUS"}
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"status must be COMPLETED or CANCELLED"}
+
+### S04 numeric status 5 :: PATCH /api/jobs/2/status
+> body: {"status":5}
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"status must be COMPLETED or CANCELLED"}
+
+### S05 unknown job :: PATCH /api/jobs/999/status
+> body: {"status":"COMPLETED"}
+HTTP/1.1 404 
+Content-Type: application/json
+
+{"message":"Job 999 not found"}
+
+### T06 technician 1 jobs (final) :: GET /api/technicians/1/jobs
+HTTP/1.1 200 
+Content-Type: application/json
+
+[{"id":1,"technicianId":1,"customerName":"Acme Corp","startTime":"2026-12-14T09:00:00","endTime":"2026-12-14T11:00:00","status":"COMPLETED"},{"id":2,"technicianId":1,"customerName":"Northwind Traders","startTime":"2026-12-14T14:00:00","endTime":"2026-12-14T15:30:00","status":"SCHEDULED"}]
+
+### T07 technician 2 jobs (final) :: GET /api/technicians/2/jobs
+HTTP/1.1 200 
+Content-Type: application/json
+
+[{"id":3,"technicianId":2,"customerName":"Globex","startTime":"2026-12-14T10:00:00","endTime":"2026-12-14T12:00:00","status":"SCHEDULED"},{"id":4,"technicianId":2,"customerName":"HC Co","startTime":"2031-05-01T09:00:00","endTime":"2031-05-01T10:00:00","status":"SCHEDULED"}]
+
+### X01 unknown property (job) :: POST /api/jobs
+> body: {"technicianId":3,"customerName":"X","startTime":"2032-01-01T09:00:00","endTime":"2032-01-01T10:00:00","foo":1}
+HTTP/1.1 201 
+Content-Type: application/json
+
+{"id":5,"technicianId":3,"customerName":"X","startTime":"2032-01-01T09:00:00","endTime":"2032-01-01T10:00:00","status":"SCHEDULED"}
+
+### X02 duplicate key (job) :: POST /api/jobs
+> body: {"technicianId":3,"customerName":"A","customerName":"B","startTime":"2032-02-01T09:00:00","endTime":"2032-02-01T10:00:00"}
+HTTP/1.1 201 
+Content-Type: application/json
+
+{"id":6,"technicianId":3,"customerName":"B","startTime":"2032-02-01T09:00:00","endTime":"2032-02-01T10:00:00","status":"SCHEDULED"}
+
+### X03 trailing text after JSON (job) :: POST /api/jobs
+> body: {"technicianId":3,"customerName":"X","startTime":"2032-03-01T09:00:00","endTime":"2032-03-01T10:00:00"} xyz
+HTTP/1.1 201 
+Content-Type: application/json
+
+{"id":7,"technicianId":3,"customerName":"X","startTime":"2032-03-01T09:00:00","endTime":"2032-03-01T10:00:00","status":"SCHEDULED"}
+
+### X04 trailing second object (job) :: POST /api/jobs
+> body: {"technicianId":3,"customerName":"X","startTime":"2032-04-01T09:00:00","endTime":"2032-04-01T10:00:00"}{}
+HTTP/1.1 201 
+Content-Type: application/json
+
+{"id":8,"technicianId":3,"customerName":"X","startTime":"2032-04-01T09:00:00","endTime":"2032-04-01T10:00:00","status":"SCHEDULED"}
+
+### X05 null technicianId (long) :: POST /api/jobs
+> body: {"technicianId":null,"customerName":"X","startTime":"2032-05-01T09:00:00","endTime":"2032-05-01T10:00:00"}
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"technicianId: must not be null"}
+
+### X06 null customerName :: POST /api/jobs
+> body: {"technicianId":3,"customerName":null,"startTime":"2032-05-01T09:00:00","endTime":"2032-05-01T10:00:00"}
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"customerName: must not be blank"}
+
+### X07 null startTime :: POST /api/jobs
+> body: {"technicianId":3,"customerName":"X","startTime":null,"endTime":"2032-05-01T10:00:00"}
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"startTime: must not be null"}
+
+### X08 numeric string technicianId :: POST /api/jobs
+> body: {"technicianId":"3","customerName":"X","startTime":"2032-06-01T09:00:00","endTime":"2032-06-01T10:00:00"}
+HTTP/1.1 201 
+Content-Type: application/json
+
+{"id":9,"technicianId":3,"customerName":"X","startTime":"2032-06-01T09:00:00","endTime":"2032-06-01T10:00:00","status":"SCHEDULED"}
+
+### X09 decimal technicianId 3.0 :: POST /api/jobs
+> body: {"technicianId":3.0,"customerName":"X","startTime":"2032-07-01T09:00:00","endTime":"2032-07-01T10:00:00"}
+HTTP/1.1 201 
+Content-Type: application/json
+
+{"id":10,"technicianId":3,"customerName":"X","startTime":"2032-07-01T09:00:00","endTime":"2032-07-01T10:00:00","status":"SCHEDULED"}
+
+### X10 empty POST body (job) :: POST /api/jobs
+> body: 
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"Malformed request body"}
+
+### X11 JSON null body (job) :: POST /api/jobs
+> body: null
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"Malformed request body"}
+
+### X12 reserve null partId (long) :: POST /api/jobs/1/reservations
+> body: {"lines":[{"partId":null,"quantity":1}]}
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"lines[0].partId: must not be null"}
+
+### X13 reserve null quantity :: POST /api/jobs/1/reservations
+> body: {"lines":[{"partId":1,"quantity":null}]}
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"lines[0].quantity: must not be null"}
+
+### X14 reserve null lines :: POST /api/jobs/1/reservations
+> body: {"lines":null}
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"lines: must not be empty"}
+
+### X15 reserve numeric-string partId :: POST /api/jobs/2/reservations
+> body: {"lines":[{"partId":"1","quantity":1}]}
+HTTP/1.1 201 
+Content-Type: application/json
+
+{"jobId":2,"reserved":[{"partId":1,"quantity":1}]}
+
+### X16 reserve unknown property :: POST /api/jobs/2/reservations
+> body: {"lines":[{"partId":1,"quantity":1,"foo":true}],"bar":1}
+HTTP/1.1 201 
+Content-Type: application/json
+
+{"jobId":2,"reserved":[{"partId":1,"quantity":1}]}
+
+### X17 reserve duplicate key quantity :: POST /api/jobs/2/reservations
+> body: {"lines":[{"partId":1,"quantity":1,"quantity":2}]}
+HTTP/1.1 201 
+Content-Type: application/json
+
+{"jobId":2,"reserved":[{"partId":1,"quantity":2}]}
+
+### X18 reserve trailing text :: POST /api/jobs/2/reservations
+> body: {"lines":[{"partId":1,"quantity":1}]} xyz
+HTTP/1.1 201 
+Content-Type: application/json
+
+{"jobId":2,"reserved":[{"partId":1,"quantity":1}]}
+
+### X19 PATCH empty body :: PATCH /api/jobs/3/status
+> body: 
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"Malformed request body"}
+
+### X20 PATCH no body at all :: PATCH /api/jobs/3/status
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"Malformed request body"}
+
+### X21 PATCH {} :: PATCH /api/jobs/3/status
+> body: {}
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"status must be COMPLETED or CANCELLED"}
+
+### X22 PATCH status null :: PATCH /api/jobs/3/status
+> body: {"status":null}
+HTTP/1.1 400 
+Content-Type: application/json
+
+{"message":"status must be COMPLETED or CANCELLED"}
+
+### X23 PATCH unknown property :: PATCH /api/jobs/3/status
+> body: {"status":"CANCELLED","foo":1}
+HTTP/1.1 200 
+Content-Type: application/json
+
+{"id":3,"technicianId":2,"customerName":"Globex","startTime":"2026-12-14T10:00:00","endTime":"2026-12-14T12:00:00","status":"CANCELLED"}
+
+### X24 PATCH duplicate status key :: PATCH /api/jobs/2/status
+> body: {"status":"BOGUS","status":"COMPLETED"}
+HTTP/1.1 200 
+Content-Type: application/json
+
+{"id":2,"technicianId":1,"customerName":"Northwind Traders","startTime":"2026-12-14T14:00:00","endTime":"2026-12-14T15:30:00","status":"COMPLETED"}
+
+### X25 PATCH wrong content type :: PATCH /api/jobs/3/status
+> body: {"status":"COMPLETED"}
+HTTP/1.1 415 
+Accept: application/json, application/*+json
+Accept-Patch: application/json, application/*+json
+Content-Type: application/json
+
+{"timestamp":"<T>","status":415,"error":"Unsupported Media Type","path":"/api/jobs/3/status"}
+
+### C01 GET with allowed Origin :: GET /api/technicians
+HTTP/1.1 200 
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Access-Control-Allow-Origin: http://localhost:4200
+Content-Type: application/json
+
+[{"id":1,"name":"Jordan Reyes","region":"North"},{"id":2,"name":"Priya Nair","region":"South"},{"id":3,"name":"Sam Okafor","region":"East"}]
+
+### C02 preflight POST /api/jobs, allowed Origin :: OPTIONS /api/jobs
+HTTP/1.1 200 
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Access-Control-Allow-Origin: http://localhost:4200
+Access-Control-Allow-Methods: GET,POST,PUT,DELETE,OPTIONS
+Access-Control-Allow-Headers: content-type
+Access-Control-Max-Age: 1800
+Allow: GET, HEAD, POST, PUT, DELETE, OPTIONS, PATCH
+Content-Length: 0
+
+
+### C03 GET with other Origin :: GET /api/technicians
+HTTP/1.1 403 
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+
+Invalid CORS request
+
+### C04 preflight POST, other Origin :: OPTIONS /api/jobs
+HTTP/1.1 403 
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+
+Invalid CORS request
+
+### C05 preflight PATCH, allowed Origin :: OPTIONS /api/jobs/1/status
+HTTP/1.1 403 
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+
+Invalid CORS request
+
+### C06 preflight GET /api/parts, allowed Origin :: OPTIONS /api/parts
+HTTP/1.1 200 
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Access-Control-Allow-Origin: http://localhost:4200
+Access-Control-Allow-Methods: GET,POST,PUT,DELETE,OPTIONS
+Access-Control-Max-Age: 1800
+Allow: GET, HEAD, POST, PUT, DELETE, OPTIONS, PATCH
+Content-Length: 0
+
+
+### C07 POST with allowed Origin (no body match, 400 expected) :: POST /api/jobs
+> body: {}
+HTTP/1.1 400 
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Access-Control-Allow-Origin: http://localhost:4200
+Content-Type: application/json
+
+{"message":"customerName: must not be blank; endTime: must not be null; startTime: must not be null; technicianId: must not be null"}
+

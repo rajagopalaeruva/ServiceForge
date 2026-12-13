@@ -1,13 +1,13 @@
 package com.serviceforge.controller;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.serviceforge.data.MockDataStore;
 import com.serviceforge.model.Job;
 import com.serviceforge.model.JobStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
@@ -145,7 +145,7 @@ class Feature3CompatibilityHttpTest {
 
     private static Set<String> fieldNames(JsonNode node) {
         Set<String> out = new TreeSet<>();
-        node.fieldNames().forEachRemaining(out::add);
+        out.addAll(node.propertyNames());
         return out;
     }
 }

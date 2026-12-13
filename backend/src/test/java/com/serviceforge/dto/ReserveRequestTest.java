@@ -4,8 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.JsonMappingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.exc.StreamReadException;
+import tools.jackson.databind.DatabindException;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -58,7 +59,12 @@ class ReserveRequestTest {
     }
 
     private void assertUnreadable(String json) {
-        assertThrows(JsonMappingException.class, () -> read(json), json);
+        assertThrows(DatabindException.class, () -> read(json), json);
+    }
+
+    /** A truncated body fails in the parser (Jackson 3 StreamReadException), before any mapping happens. */
+    private void assertTruncated(String json) {
+        assertThrows(StreamReadException.class, () -> read(json), json);
     }
 
     private void assertInvalid(String json) throws Exception {
@@ -151,7 +157,7 @@ class ReserveRequestTest {
 
     @Test
     void F2U_AC_10_malformedBodyIsRejectedWhenRead() {
-        assertUnreadable("{\"lines\":[");
+        assertTruncated("{\"lines\":[");
         assertUnreadable("{\"lines\":\"x\"}");
     }
 
