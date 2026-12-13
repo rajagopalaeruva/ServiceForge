@@ -82,3 +82,17 @@
 **AI Response**: "PR 7 opened by the owner: base demo/migration-boot4, head demo/migration-react, https://github.com/rajagopalaeruva/ServiceForge/pull/7 . Base named in the PR text is the block base, not origin/HEAD (framework/loop1-flow1). No merge by any agent. Recorded by the assistant (Rajagopal Aeruva, 2026-12-14)."
 **Context**: pull-request gate, PR opened
 ---
+
+## cutover
+**Timestamp**: 2026-12-13T22:50:46Z
+**User Input**: "pushed (R2 42567e0)"
+**AI Response**: "R2 pushed by the owner (origin/demo/migration-react = HEAD 42567e0 by rev-parse; ls-remote hung 3 times, known friction). stage-start cutover; orchestrator-agent wrote migration-record.md (verdict parity shown with differences, rollback pointer, nothing merged; PR 7 open). stage-done cutover run; awaiting owner approval. Recorded by the assistant (Rajagopal Aeruva, 2026-12-14)."
+**Context**: cutover gate, presented
+---
+
+## cutover
+**Timestamp**: 2026-12-13T22:51:12Z
+**User Input**: "approve"
+**AI Response**: "cutover approved. Approval recorded by the assistant on the owner's instruction (Rajagopal Aeruva, 2026-12-14). Nothing merged into the base branch; PR 7 open. Next: R3, owner pushes it and runs git tag migration-003-done <R3 hash>."
+**Context**: cutover gate, approved
+---

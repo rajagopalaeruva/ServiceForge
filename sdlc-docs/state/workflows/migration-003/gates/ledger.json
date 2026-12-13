@@ -41,6 +41,15 @@
         "regression-evidence.md": "161ce84fc466193f4d5a49ee8d41ed53c3e296f13591297320fa12c13146f32d"
       },
       "reviews": 0
+    },
+    {
+      "stage": "cutover",
+      "k": 1,
+      "at": "2026-12-13T22:50:46Z",
+      "files": {
+        "migration-record.md": "e3ecdc7c95cc44fbe4a6cfe45cf127c3366e0a6fa3421cdb326163136f17680d"
+      },
+      "reviews": 0
     }
   ]
 }
