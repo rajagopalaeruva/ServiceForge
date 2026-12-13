@@ -466,6 +466,27 @@ def _touch_checkpoint(folder, defn, cmd, at):
         print(f"WARNING: {cmd} entry written, checkpoint not refreshed ({e})")
 
 
+def _metrics_warning(folder, s, cmd, stage):
+    """F3-19: a warning (never a failure) when `metrics.md` has no `## <stage>` block. `approve` always warns: the gate
+    order is approve, then `state metrics`. `stage-done` warns only for a stage without a human gate, because no
+    approve follows it. Returns the text, or None."""
+    sd = next((x for x in s.get("stages", []) if isinstance(x, dict) and x.get("id") == stage), None)
+    if sd is None:
+        return None
+    if cmd == "stage-done" and (sd.get("approval") or {}).get("state") != "not_required":
+        return None
+    try:
+        lines = (Path(folder) / "metrics.md").read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, ValueError):
+        lines = []
+    if any(ln.strip() == f"## {stage}" for ln in lines):
+        return None
+    wid = Path(folder).name
+    return (f"WARNING: no metrics block for stage {stage} in {wid}/metrics.md. Run "
+            f"`python ai-sdlc/scripts/aisdlc.py state metrics {wid} --stage {stage}` "
+            f"(gate order: audit, card, card-review, approve, metrics).")
+
+
 def cmd_state(args, kit):
     root = Path(args.root)
     wdir = root / "sdlc-docs" / "state" / "workflows"
@@ -611,6 +632,10 @@ def cmd_state(args, kit):
                     raise st.StateError("dry run: the result would be invalid: " + "; ".join(bad[:3]))
             else:
                 st.write(folder, s, defn)
+                if c in ("approve", "stage-done"):
+                    warn = _metrics_warning(folder, s, c, args.stage or approved_stage)
+                    if warn:
+                        print(warn)
                 if c == "approve":  # A2: the owner's approval is the verification of that stage's built tasks
                     appr = args.stage or approved_stage
                     try:

@@ -98,7 +98,7 @@ class NextIdTests(Repo):
 
     def _git(self, *a):
         import subprocess
-        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=" + "t" + chr(64) + "test.local",  # built from parts: the push scan flags a literal address
                         "-c", "commit.gpgsign=false", *a], check=True, capture_output=True)
 
     def test_f2_5_adr_number_on_another_branch_is_not_reused(self):

@@ -290,6 +290,18 @@ class MultiSession(Case):
     def open_workflow(self):
         self.workflow("feature-001", [stage("requirements", first=iso(0), completed=iso(10)), stage("design", first=iso(30))])
 
+    def test_f3_20_hook_with_every_workflow_finished_still_reads_the_sessions_of_the_last_workflow(self):
+        # Run 3: the Stop hook ran after the last completion; the range started at that completion, so only the current
+        # session was read ("Sessions read: 1"). The range must start at the start of the workflow that completed last.
+        self.two_stage_workflow()  # finished: requirements :00-:10, design :30-:40
+        t_mid = datetime(2026, 11, 25, 10, 0, 20, tzinfo=timezone.utc).timestamp()  # written before the last completion
+        self.session([usage(45, "a", 1.0, 1000)], sid=SID, ws="ws-1", mtime=NEW)
+        self.session([usage(5, "b", 2.0, 1000)], sid=SID2, ws="ws-2", mtime=t_mid)  # requirements chat
+        self.run_log(hook=True, stdin_text=json.dumps({"session_id": SID}))
+        t = self.text()
+        self.assertIn("Sessions read: 2", t)
+        self.assertEqual(self.row("feature-001", "requirements")[2:5], ["1", "1", "2.00"])
+
     def test_hook_cap_counts_the_other_sessions_only_and_keeps_the_last_good_log(self):
         self.open_workflow()
         self.session([usage(5, "a", 1.0, 1000)], sid=SID, ws="ws-1", mtime=NEW)

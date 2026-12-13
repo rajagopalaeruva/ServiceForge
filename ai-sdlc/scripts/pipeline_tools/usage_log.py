@@ -133,13 +133,14 @@ def in_ranges(turn: dict[str, Any], windows) -> bool:
 
 def _range_start(windows, now: datetime, hook: bool) -> datetime:
     """Earliest time a session can still matter. By hand: the earliest stage start of any workflow. In hook mode: the
-    earliest start of the workflows that still have an open stage, or, when none is open, the latest completion (the
-    approval and commit turns after it). Finished workflows from weeks ago would otherwise let every session pass."""
+    earliest start of the workflows that still have an open stage, or, when none is open, the start of the workflow that
+    completed last (F3-20: using its completion time read only the current session, so the table lost the whole run).
+    Finished workflows from weeks ago would otherwise let every session pass."""
     if hook:
         open_wf = {w[2] for w in windows if w[1] >= now}
-        if open_wf:
-            return min(w[0] for w in windows if w[2] in open_wf)
-        return max(w[1] for w in windows)
+        if not open_wf:
+            open_wf = {max(windows, key=lambda w: w[1])[2]}
+        return min(w[0] for w in windows if w[2] in open_wf)
     return min(w[0] for w in windows)
 
 

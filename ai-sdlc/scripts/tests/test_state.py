@@ -795,6 +795,37 @@ class Metrics(unittest.TestCase):
         self.run_cli("stage-done", "feature-099", at=T1)
         self.run_cli("approve", "feature-099", "--by", "Owner", at=T1)
 
+    def test_f3_19_approve_warns_when_the_stage_has_no_metrics_block_and_stays_ok(self):
+        self.run_cli("stage-start", "feature-099", at=T0)
+        code, out = self.run_cli("stage-done", "feature-099", at=T1)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("no metrics block", out)  # a gated stage: the block is written after the approve
+        code, out = self.run_cli("approve", "feature-099", "--by", "Owner", at=T1)
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARNING: no metrics block for stage requirements in feature-099/metrics.md", out)
+        self.assertIn("state metrics feature-099 --stage requirements", out)
+        self.assertIn("audit, card, card-review, approve, metrics", out)
+
+    def test_f3_19_no_warning_once_the_block_exists_for_that_stage(self):
+        self.run_cli("metrics", "feature-099", "--stage", "requirements")  # block first, then the approve
+        self.run_cli("stage-start", "feature-099", at=T0)
+        self.run_cli("stage-done", "feature-099", at=T1)
+        code, out = self.run_cli("approve", "feature-099", "--by", "Owner", at=T1)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("no metrics block", out)
+
+    def test_f3_19_a_block_for_another_stage_does_not_count_and_stage_done_warns_only_without_a_gate(self):
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.path.write_text("# Metrics\n\n## design\n- Recorded: x\n", encoding="utf-8")
+        s = {"stages": [{"id": "requirements", "approval": {"state": "pending"}},
+                        {"id": "build", "approval": {"state": "not_required"}}]}
+        self.assertIn("no metrics block for stage requirements", aisdlc._metrics_warning(self.folder, s, "approve", "requirements"))
+        self.assertIsNone(aisdlc._metrics_warning(self.folder, s, "stage-done", "requirements"))  # gated: block follows approve
+        self.assertIn("stage build", aisdlc._metrics_warning(self.folder, s, "stage-done", "build"))
+        self.assertIsNone(aisdlc._metrics_warning(self.folder, s, "approve", "design"))  # stage not in state
+        self.path.unlink()  # unreadable or missing metrics.md counts as no block
+        self.assertIn("stage build", aisdlc._metrics_warning(self.folder, s, "stage-done", "build"))
+
     def test_values_from_state_and_flags(self):
         self.make_stage_done()
         code, out = self.run_cli("metrics", "feature-099", "--stage", "requirements", "--tokens-in", "1200",
