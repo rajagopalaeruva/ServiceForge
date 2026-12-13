@@ -1,7 +1,7 @@
 # Stack conventions — ServiceForge
 Project rules read by the framework's `build-code-skill` and `test-verification-skill` before building or testing. Moved from `build-code-skill` and `test-verification-skill` in stage S3b (ADR-012); the text is unchanged except where noted.
 
-## Backend (Java 17 + Spring Boot 3)
+## Backend (Java 21 + Spring Boot 3)
 **Package layout — package by layer, not by feature:**
 ```
 com.serviceforge.model        - plain data classes (Technician, Job, JobStatus, ...)
