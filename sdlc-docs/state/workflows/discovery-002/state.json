@@ -10,8 +10,8 @@
   },
   "status": "in_progress",
   "created": "2026-12-13T15:00:54Z",
-  "updated": "2026-12-13T16:05:58Z",
-  "current_stage": "build-test-deploy",
+  "updated": "2026-12-13T16:45:24Z",
+  "current_stage": "commit",
   "stages": [
     {
       "id": "repository-discovery",
@@ -58,55 +58,60 @@
     {
       "id": "build-test-deploy",
       "phase": "discovery",
-      "status": "in_progress",
+      "status": "done",
+      "attempts": 2,
+      "rework_cycles": 1,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "completed": "2026-12-13T16:21:56Z",
+      "started": "2026-12-13T16:21:07Z",
+      "first_started": "2026-12-13T16:05:58Z"
+    },
+    {
+      "id": "debt-risk",
+      "phase": "discovery",
+      "status": "done",
       "attempts": 1,
       "rework_cycles": 0,
       "approval": {
         "state": "not_required"
       },
       "note": "",
-      "completed": null,
-      "started": "2026-12-13T16:05:58Z",
-      "first_started": "2026-12-13T16:05:58Z"
-    },
-    {
-      "id": "debt-risk",
-      "phase": "discovery",
-      "status": "pending",
-      "attempts": 0,
-      "rework_cycles": 0,
-      "approval": {
-        "state": "not_required"
-      },
-      "note": "",
-      "completed": null,
-      "started": null
+      "completed": "2026-12-13T16:33:01Z",
+      "started": "2026-12-13T16:25:09Z",
+      "first_started": "2026-12-13T16:25:09Z"
     },
     {
       "id": "validation",
       "phase": "validation",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "rework_cycles": 0,
       "approval": {
         "state": "not_required"
       },
       "note": "",
-      "completed": null,
-      "started": null
+      "completed": "2026-12-13T16:42:06Z",
+      "started": "2026-12-13T16:37:30Z",
+      "first_started": "2026-12-13T16:37:30Z"
     },
     {
       "id": "baseline-approval",
       "phase": "approval",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "rework_cycles": 0,
       "approval": {
-        "state": "pending"
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T16:45:24Z"
       },
       "note": "",
-      "completed": null,
-      "started": null
+      "completed": "2026-12-13T16:45:24Z",
+      "started": "2026-12-13T16:42:47Z",
+      "first_started": "2026-12-13T16:42:47Z"
     },
     {
       "id": "commit",
@@ -136,10 +141,10 @@
     }
   ],
   "checkpoint": {
-    "stage": "build-test-deploy",
-    "step": "auto: after stage-start",
-    "at": "2026-12-13T16:05:58Z",
-    "commit": "79d4ec0"
+    "stage": "commit",
+    "step": "auto: after metrics",
+    "at": "2026-12-13T16:45:43Z",
+    "commit": "619b818"
   },
   "migrated_from": null
 }
