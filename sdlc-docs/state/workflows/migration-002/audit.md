@@ -47,3 +47,24 @@
 **AI Response**: "Approval recorded by the assistant on the owner's instruction (owner: Rajagopal Aeruva, 2026-12-14). RV-8 and RV-11 not answered separately: recommendations stand (RV-8 note only, no ADR addendum; RV-11 carried, compatibility-report rows updated before commit)."
 **Context**: validation gate, approved
 ---
+
+## commit
+**Timestamp**: 2026-12-13T20:24:52Z
+**User Input**: "approve"
+**AI Response**: "Commit stage approved (owner: Rajagopal Aeruva, 2026-12-14, recorded by the assistant on the owner's instruction). C = 577b4c5fbf5dac5cf78f46564c6efe14dac9f436 (41 files, staged by name; the earlier estimate of about 51 was wrong), R1 = 9881874 (state.json, state.md, audit.md, metrics.md). Earlier entries written."
+**Context**: commit stage approved
+---
+
+## push-review
+**Timestamp**: 2026-12-13T20:26:35Z
+**User Input**: "pushed"
+**AI Response**: "Push-review: 2 commits (C 577b4c5, R1 9881874), strict scan PASS BLOCK 0 WARN 0, SAFE TO PUSH. Owner ran dry run and push of demo/migration-boot4 (recorded by the assistant on the owner's instruction, Rajagopal Aeruva, 2026-12-14)."
+**Context**: push-review done
+---
+
+## pull-request
+**Timestamp**: 2026-12-13T20:31:06Z
+**User Input**: "approve"
+**AI Response**: "Pull-request stage approved (owner: Rajagopal Aeruva, 2026-12-14, recorded by the assistant on the owner's instruction). PR https://github.com/rajagopalaeruva/ServiceForge/pull/6 opened by the owner, base demo/migration-java21, head demo/migration-boot4, not merged."
+**Context**: pull-request approved
+---
