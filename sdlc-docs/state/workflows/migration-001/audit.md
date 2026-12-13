@@ -68,3 +68,17 @@
 **AI Response**: "Approval recorded by the assistant on the owner's instruction (owner: Rajagopal Aeruva). PR title and body approved. Owner opened the pull request: https://github.com/rajagopalaeruva/ServiceForge/pull/5, base framework/loop1-flow1, head demo/migration-java21. Not merged. Delivery recorded: base framework/loop1-flow1, pr-status opened."
 **Context**: pull-request gate, approved
 ---
+
+## cutover
+**Timestamp**: 2026-12-13T19:11:33Z
+**User Input**: "start (owner go for cutover; JEP 451 warning accepted with 'yes')"
+**AI Response**: "Cutover started. migration-record.md written: source Java 17, target Java 21, commits C 4e8ac49, R1 4fd8691, R2 c4d6adb, tag migration-001-base f7fac32, verdict parity shown with differences (286/0/0/0 on both JDKs), JEP 451 warning accepted, rollback pointer. States plainly that nothing was merged; PR 5 is open. Awaiting owner approval."
+**Context**: cutover gate, awaiting approval
+---
+
+## cutover
+**Timestamp**: 2026-12-13T19:12:03Z
+**User Input**: "approve"
+**AI Response**: "Approval recorded by the assistant on the owner's instruction (owner: Rajagopal Aeruva). Cutover approved. migration-record.md states nothing was merged. Workflow migration-001 is done. Next: record commit R3, strict push scan, owner push, owner tag migration-001-done."
+**Context**: cutover gate, approved
+---
