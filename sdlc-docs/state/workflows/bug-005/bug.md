@@ -2,15 +2,15 @@
 
 | Field | Value |
 |---|---|
-| **Status** | Fix Proposed |
-| **Type** | Defect (latent). See the classification note under section 2: the omission was a recorded, deliberate deferral, so the owner may prefer to treat it as a Change request or defer it |
+| **Status** | Deferred (side state; owner decision 2026-12-14, see section 10). Nothing is fixed now |
+| **Type** | Change request (reclassified from "Defect (latent)" by the owner on 2026-12-14, see section 10). The omission was a recorded, deliberate deferral (ADR-017 D-3/DR-7; Feature 3 spec G-3) |
 | **Severity / reason** | S3 Minor, latent. No frontend code calls the endpoint (F-0214), so nothing visible fails today. It becomes S2 for the first frontend feature that calls the PATCH, because that call would fail in the browser with no workaround except a proxy |
 | **Priority / reason** | P3. Must be fixed before the frontend feature that completes or cancels a job (Feature 3 spec D-3). Nothing depends on it before then |
 | **Affected feature** | [Feature 3](../feature-003/spec.md) (the PATCH endpoint) and the CORS configuration from Feature 1 |
 | **Violated requirement** | None as a numbered requirement. Nearest rule: [ADR-017](../../../knowledge/architecture/decisions/ADR-017-validate-the-status-body-by-hand-before-the-service.md) Consequences, follow-up D-3 ("the later frontend feature must add `PATCH` to the CORS configuration deliberately"). Feature 3 spec G-3 puts the frontend out of scope |
 | **Reported by / date** | Rajagopal Aeruva (owner), 2026-12-14, routed from discovery finding F-0216. Record written by the bug agent on the owner's instruction |
 | **Found in** | Commit `79d4ec08c53aad517333c698db7573699118e639`, branch `demo/discovery-rescan`. `backend/` and `frontend/` have no uncommitted changes (`git status --short backend frontend` printed nothing) |
-| **Implementation approval** | Not yet approved |
+| **Implementation approval** | Not approved for implementation. The owner chose option B (defer into the frontend feature); no fix is authorised now |
 | **Related records** | Discovery: F-0216, F-0214, F-0217, review item RV-6 (`discovery-002/reviews/architecture-runtime.md`, not edited). [BUG-004](../bug-004/bug.md) (same endpoint, unrelated defect). ADR-017 DR-7 (the design review that first noted this) |
 
 ## 1. Summary
@@ -99,9 +99,19 @@ Reproduction by reading code only. No server was started, no command was run aga
 - **AC-4** Preflights for GET, POST, PUT and DELETE behave as before.
 - **AC-5** All existing backend tests still pass, including the Feature 3 status tests.
 
+## 10. Owner decision
+
+- **Date and decider:** 2026-12-14, Rajagopal Aeruva. Recorded by the assistant (bug agent) on the owner's instruction.
+- **Type:** Change request, not a defect. Sections 1 to 9 keep the original defect-style analysis for the record; the "Type" and "Status" fields above supersede the earlier classification.
+- **Chosen option:** B, defer the fix into the frontend feature that first calls `PATCH /api/jobs/{jobId}/status` (ADR-017 D-3/DR-7; Feature 3 spec G-3). The recommendation in section 8 (option A) was not taken.
+- **What lands with that feature:** adding `"PATCH"` to `ServiceForgeApplication.addCorsMappings` and the CORS preflight test described in section 8 (boundary semantics) and section 9 (AC-1 to AC-5). The frontend feature's spec and plan must name BUG-005 so the follow-up is not missed (the risk noted for option B).
+- **Approval state:** not approved for implementation. Nothing is fixed now. Status is not Approved, Implemented or Verified. No application code or test was changed.
+- **Open:** the frontend feature does not exist yet. When it is specified, the BA should carry this change into its requirements; the status stays `Deferred` until then.
+
 ## 14. Status history
 
 | Date | From | To | By | Reason |
 |---|---|---|---|---|
 | 2026-12-14 | (none) | New | Bug agent | Owner (Rajagopal Aeruva) approved routing F-0216 to the bug route. Routing approval only, not approval to implement |
 | 2026-12-14 | New | Fix Proposed | Bug agent | Triaged and analysed by inspection. Not executed, so not marked Reproduced. Options A to C proposed; owner decision needed |
+| 2026-12-14 | Fix Proposed | Deferred | Bug agent, on owner decision (Rajagopal Aeruva, recorded by the assistant on the owner's instruction) | Owner reclassified the record as a Change request and chose option B: defer the CORS PATCH change and its preflight test into the frontend feature that first calls PATCH /api/jobs/{jobId}/status (ADR-017 D-3/DR-7, Feature 3 spec G-3). Not approved for implementation; nothing fixed now |
