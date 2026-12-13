@@ -68,3 +68,17 @@
 **AI Response**: "Pull-request stage approved (owner: Rajagopal Aeruva, 2026-12-14, recorded by the assistant on the owner's instruction). PR https://github.com/rajagopalaeruva/ServiceForge/pull/6 opened by the owner, base demo/migration-java21, head demo/migration-boot4, not merged."
 **Context**: pull-request approved
 ---
+
+## cutover
+**Timestamp**: 2026-12-13T20:32:59Z
+**User Input**: "R2 pushed"
+**AI Response**: "Cutover prepared: ls-remote = HEAD = 16efc38, migration-002-base exists, DL-6 fetch: demo/migration-java21 0 ahead 0 behind origin. migration-record.md written. Waiting for owner approval of the stage."
+**Context**: cutover presented
+---
+
+## cutover
+**Timestamp**: 2026-12-13T20:33:22Z
+**User Input**: "approve"
+**AI Response**: "Cutover approved (owner: Rajagopal Aeruva, 2026-12-14, recorded by the assistant on the owner's instruction). migration-record.md approved. Nothing is merged into demo/migration-java21."
+**Context**: cutover approved
+---

@@ -8,10 +8,10 @@
     "id": "migration",
     "version": "0.3.0"
   },
-  "status": "in_progress",
+  "status": "done",
   "created": "2026-12-13T19:17:22Z",
-  "updated": "2026-12-13T20:31:01Z",
-  "current_stage": "cutover",
+  "updated": "2026-12-13T20:33:22Z",
+  "current_stage": null,
   "stages": [
     {
       "id": "assessment",
@@ -124,20 +124,25 @@
     {
       "id": "cutover",
       "phase": "cutover",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "rework_cycles": 0,
       "approval": {
-        "state": "pending"
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T20:33:22Z"
       },
-      "note": ""
+      "note": "",
+      "started": "2026-12-13T20:32:39Z",
+      "first_started": "2026-12-13T20:32:39Z",
+      "completed": "2026-12-13T20:33:22Z"
     }
   ],
   "checkpoint": {
     "stage": "cutover",
-    "step": "auto: after metrics",
-    "at": "2026-12-13T20:31:06Z",
-    "commit": "9881874"
+    "step": "auto: after audit",
+    "at": "2026-12-13T20:32:59Z",
+    "commit": "16efc38"
   },
   "migrated_from": null,
   "delivery": {
