@@ -33,7 +33,7 @@ Log every user input and every significant AI action with a timestamp. Capture t
 ---
 ```
 
-Do not write credentials or personal data into the audit. Framework problems found during a run are noted here too.
+Do not write credentials or personal data into the audit. Framework problems found during a run are noted here too. The memory extractor (`audit-log` kind) turns each entry into a record from the stage, the timestamp and the `AI Response` only; it never reads the `User Input`.
 
 ## `metrics.md`: honest measurement
 

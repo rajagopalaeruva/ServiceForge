@@ -95,10 +95,11 @@ describe("extractor: real repo documents", () => {
     assert.equal(new Set(result.candidates.map(c => c.id)).size, result.candidates.length);
   });
 
-  it("every candidate passes the Retain/Discard filter, including real source paths and anchors", async () => {
-    const res = await ingest(freshStore(), result.candidates, { repoRoot: REPO_ROOT });
+  it("every candidate passes the Retain/Discard filter, including real source paths and anchors (audit records: see audit.test.mjs)", async () => {
+    const own = result.candidates.filter(c => !c.id.startsWith("mem-x-audit-"));
+    const res = await ingest(freshStore(), own, { repoRoot: REPO_ROOT });
     assert.deepEqual(res.discarded, []);
-    assert.equal(res.written.length, result.candidates.length);
+    assert.equal(res.written.length, own.length);
   });
 
   it("is deterministic and never edits a source file", () => {

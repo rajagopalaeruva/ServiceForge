@@ -45,7 +45,7 @@ describe("bug extractor: real repo", () => {
   let result, bugs;
   before(() => {
     result = extractAll(config, { repoRoot: REPO_ROOT });
-    bugs = result.candidates.filter(c => c.type_tag === "episode");
+    bugs = result.candidates.filter(c => c.type_tag === "episode" && c.id.startsWith("mem-x-bug-"));
   });
   const get = id => bugs.find(c => c.id === id);
 
@@ -121,9 +121,10 @@ describe("bug extractor: real repo", () => {
   });
 
   it("all candidates pass ingest against the real repo with zero discarded", async () => {
-    const res = await ingest(freshStore(), result.candidates, { repoRoot: REPO_ROOT });
+    const own = result.candidates.filter(c => !c.id.startsWith("mem-x-audit-"));
+    const res = await ingest(freshStore(), own, { repoRoot: REPO_ROOT });
     assert.deepEqual(res.discarded, []);
-    assert.equal(res.written.length, result.candidates.length);
+    assert.equal(res.written.length, own.length);
   });
 });
 

@@ -2,11 +2,12 @@
 // Deterministic and read-only: it never edits a source file, and it never calls a model.
 // Candidates then go through the Retain/Discard filter in retain.mjs, exactly like the hand-written seed.
 //
-// Covers four well-structured source kinds (see data/extract-sources.json):
+// Covers five well-structured source kinds (see data/extract-sources.json):
 //   decision-log  "## Decision: ..." sections of sdlc-docs/state/workflows/feature-NNN/decisions.md
 //   adr-index     the table in sdlc-docs/knowledge/architecture/decisions/_index.md, plus each ADR's front matter
 //   rule          the "## Required invariant" section of sdlc-docs/knowledge/development/*.md
 //   bug-dir       one episode record per sdlc-docs/state/workflows/bug-N-*.md (the template layout, and the older BUG-001 layout)
+//   audit-log     one episode record per entry of sdlc-docs/state/workflows/<id>/audit.md: stage, timestamp and AI Response only, never the User Input
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -286,7 +287,73 @@ function firstDate(text) {
   return null;
 }
 
-const KINDS = { "decision-log": fromDecisionLog, "adr-index": fromAdrIndex, rule: fromRule, "bug-dir": fromBugDir };
+const WORKFLOW_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const isEntryStart = (lines, i) => lines[i].startsWith("## ") && (lines[i + 1] ?? "").startsWith("**Timestamp**:");
+
+/**
+ * One episode record per entry of `<dir>/<workflow-id>/audit.md` (format: scripts/aisdlc_lib/state.py audit_entry).
+ * Only the stage, the timestamp and the AI Response text are read. The User Input lines are never looked at,
+ * stored or hashed (owner decision, 2026-12-14). A multi-line value is written as a "> " block, so none of its lines starts an entry.
+ */
+function fromAuditLog(src, ctx) {
+  const out = [], skipped = [];
+  const dirFull = path.resolve(ctx.repoRoot, src.dir);
+  if (!fs.existsSync(dirFull)) return { out, skipped: [{ source: src.dir, reason: "audit directory not found" }] };
+  const flows = fs.readdirSync(dirFull, { withFileTypes: true })
+    .filter(e => e.isDirectory() && fs.existsSync(path.join(dirFull, e.name, "audit.md"))).map(e => e.name)
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  for (const wf of flows) {
+    const file = `${src.dir}/${wf}/audit.md`;
+    const lines = read(ctx.repoRoot, file).split("\n");
+    const feat = /^feature-(\d+)$/.exec(wf)?.[1];
+    let n = 0;
+    for (let i = 0; i < lines.length; i++) {
+      if (!isEntryStart(lines, i)) continue;
+      n++;
+      const stage = lines[i].slice(3).trim();
+      const nnn = String(n).padStart(3, "0");
+      const id = `mem-x-audit-${wf}-${nnn}`;
+      const where = `${file}#entry-${nnn}`;
+      let end = i + 1;
+      while (end < lines.length && !isEntryStart(lines, end)) end++;
+      if (!WORKFLOW_ID.test(wf) || id.length > 100) { skipped.push({ source: where, reason: "workflow id not usable in a record id" }); i = end - 1; continue; }
+      const date = /^\*\*Timestamp\*\*:\s*(\d{4}-\d{2}-\d{2})/.exec(lines[i + 1])?.[1];
+      let ok = false;
+      try { if (date) { tsOf(date); ok = true; } } catch { /* not a real date */ }
+      if (!ok) { skipped.push({ source: where, reason: "no valid timestamp" }); i = end - 1; continue; }
+      // The last "AI Response" line wins: a User Input that is not quoted (hand-written entries) comes before it.
+      let at = -1;
+      for (let k = end - 1; k > i + 1; k--) if (lines[k].startsWith("**AI Response**:")) { at = k; break; }
+      let response = "";
+      if (at >= 0) {
+        const got = [lines[at].slice("**AI Response**:".length)];
+        // The response ends at the next field label or rule line, so a later User Input field can never be joined in.
+        for (let k = at + 1; k < end && !/^\*\*[A-Za-z ]+\*\*:/.test(lines[k]) && lines[k].trim() !== "---"; k++) got.push(lines[k]);
+        response = got.map(l => l.replace(/^\s*> ?/, "")).join(" ").trim().replace(/^"([\s\S]*)"$/, "$1");
+      }
+      const text = stripMd(response);
+      const prefix = `${stripMd(stage)}: `;
+      const summary = text.length >= 25 ? shorten(text, MAX_SUMMARY - prefix.length) : null;
+      if (!summary) { skipped.push({ source: where, reason: text.length < 25 ? "response too short" : "response does not fit in 550 characters" }); i = end - 1; continue; }
+      const anchor = slug(stage);
+      out.push({
+        ...base(ctx, src),
+        id,
+        feature: feat && Number(feat) >= 1 && Number(feat) <= 9999 ? Number(feat) : "all",
+        type_tag: "episode", status: "current", source_task: wf,
+        source_path: anchor ? `${file}#${anchor}` : file,
+        timestamp: date, importance: 1,
+        summary: `${prefix}${summary}`,
+        keywords: [...terms(`${stripMd(stage)} ${wf}`)],
+        source_hash: hash(`${configKey(src, ctx)}\n${wf}\n${n}\n${stage}\n${date}\n${response}`),
+      });
+      i = end - 1;
+    }
+  }
+  return { out, skipped };
+}
+
+const KINDS = { "decision-log": fromDecisionLog, "adr-index": fromAdrIndex, rule: fromRule, "bug-dir": fromBugDir, "audit-log": fromAuditLog };
 
 /** config = { namespace, sources: [{ kind, path (or dir, for bug-dir), feature?, defaultDate, dateNote? }] } */
 export function extractAll(config, { repoRoot }) {
