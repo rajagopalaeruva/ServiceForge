@@ -130,7 +130,7 @@ class Feature3CompatibilityHttpTest {
         // Listing: 200 and every element has the same field names
         String listing = mvc.perform(get("/api/technicians/3/jobs")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        JsonNode arr = JSON.readTree(listing);
+        JsonNode arr = JSON.readTree(listing).get("items");
         List<Long> ids = new ArrayList<>();
         for (JsonNode n : arr) {
             assertEquals(fields, fieldNames(n), "listing element field names");

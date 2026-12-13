@@ -13,7 +13,7 @@ mvn spring-boot:run
 ```
 Runs on `http://localhost:8080`. Key endpoints:
 - `GET /api/technicians` — list technicians
-- `GET /api/technicians/{id}/jobs` — a technician's scheduled jobs
+- `GET /api/technicians/{id}/jobs` — a technician's scheduled jobs, paged (`page`, `size`, `status`)
 - `POST /api/jobs` — book a new job (`{ "technicianId": 1, "customerName": "...", "startTime": "2026-07-10T09:00:00", "endTime": "2026-07-10T11:00:00" }`)
 
 ### Frontend (Angular)

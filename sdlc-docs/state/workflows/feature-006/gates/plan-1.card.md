@@ -1,0 +1,19 @@
+GATE CARD  feature-006  stage plan  attempt 1  version v1 (2317f653)
+Result: NOT READY FOR APPROVAL (script check: state check, entry gate Planner)
+Script checks:
+- state check: FAIL (design-review is done but an ADR of the feature is still 'proposed')
+- entry gate Planner: FAIL (1 Must functional requirement(s) are still Proposed; ADR-020-return-jobs-as-a-dedicated-page-dto.md status is 'proposed'; it must be accepted by a human; ADR...)
+- plan coverage: PASS
+Review of this version: 0 run(s), limit 1 (advisory); recorded only when the orchestrator calls `state card-review` after a reviewer run
+Open Blockers (0):
+Open Majors (5):
+- RV-7 T-6 Depends on: T-6 depends only on T-4, but AC-1, AC-2, AC-4, AC-5, AC-12, AC-17, AC-20 and AC-25 need technician 2's 45 j...
+- RV-8 T-8 and T-11 Depends on: T-8 runs the suite "with the FR-20 seed" but depends only on T-5 and T-v3; T-2 is not an ancestor. Run befo...
+- RV-9 T-v3 order: T-v3 must run "on the unchanged tree" and has no ordering against T-1, T-2, T-5 (all `none` or later). Sect...
+- RV-10 T-v5, T-17, T-18 order: T-v5 (claim 1: the `expand` loop of ADR-023; claim 2: `npm test -- --watch=false` exits on PowerShell) runs...
+- RV-11 Section 2.1 empty at approval; RV-2 (planner): FR-26 and AC-34 say the methods are "listed in the work plan". T-8 fills 2.1 after approval, which edits an...
+Open Questions (1):
+- RV-12 Q-3 (AC-34 (c) reading): The plan reads "no test edit" as "with the T-5 edits". The reading is sensible, but AC-34 is Approved and T...
+Minors: 7 open, 1 resolved (not listed)
+Changed since last gate: first card for this stage, no earlier version
+Waivers needing owner sign-off: none

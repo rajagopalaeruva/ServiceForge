@@ -71,11 +71,13 @@ abstract class Feature3HttpSupport {
     protected JsonNode listing(long technicianId) throws Exception {
         String content = mockMvc.perform(get("/api/technicians/" + technicianId + "/jobs"))
                 .andReturn().getResponse().getContentAsString();
-        return mapper.readTree(content);
+        return mapper.readTree(content).get("items");
     }
 
     protected JsonNode jobFromListing(long technicianId, long jobId) throws Exception {
-        for (JsonNode n : listing(technicianId)) {
+        String content = mockMvc.perform(get("/api/technicians/" + technicianId + "/jobs?size=100"))
+                .andReturn().getResponse().getContentAsString();
+        for (JsonNode n : mapper.readTree(content).get("items")) {
             if (n.path("id").asLong() == jobId) {
                 return n;
             }
@@ -90,7 +92,8 @@ abstract class Feature3HttpSupport {
     protected int totalJobs() throws Exception {
         int total = 0;
         for (long t = 1; t <= 3; t++) {
-            total += listing(t).size();
+            total += mapper.readTree(mockMvc.perform(get("/api/technicians/" + t + "/jobs"))
+                    .andReturn().getResponse().getContentAsString()).get("totalItems").asInt();
         }
         return total;
     }
