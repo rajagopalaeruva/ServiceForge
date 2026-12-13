@@ -5,12 +5,14 @@
 //   node src/cli.mjs stale [--sources <file>]              report new / changed / removed records without writing; exit 3 if any, 0 if in sync
 //   node src/cli.mjs query --text "<task text>" [--as-of YYYY-MM-DD] [--namespace ns] [--features 1,all]   (default 1,all; use --features 1,2,3,4,5,all to include later features)
 //                          [--include-history] [--budget 500] [--json]
+//   Each query appends one line (ids and counts, no text) to retrieval.log in the state folder; env MEMORY_CALLER names the caller.
 // Store: --store json (default), chroma or qdrant. sync and stale default to the extracted store
 // (memory_store.extracted.json, or the memory_extracted collection), never the hand-written replay seed.
 // Add --extracted to query or any command to use the extracted store.
 // Exit codes: 0 ok, 1 bad usage or input, 2 records discarded by the filter, 3 stale found drift, 4 sync busy (another writer holds the lock).
 import fs from "node:fs";
-import { DEFAULT_STORE_FILE, SEED_FILE, REPO_ROOT, REPLAY_AS_OF, REPLAY_NAMESPACE, BUDGET_TOKENS, EXTRACT_SOURCES_FILE, EXTRACTED_STORE_FILE, EXTRACTED_COLLECTION, SYNC_LOCK_FILE, SYNC_LOCK_MAX_AGE_MS } from "./config.mjs";
+import { DEFAULT_STORE_FILE, SEED_FILE, REPO_ROOT, REPLAY_AS_OF, REPLAY_NAMESPACE, BUDGET_TOKENS, EXTRACT_SOURCES_FILE, EXTRACTED_STORE_FILE, EXTRACTED_COLLECTION, SYNC_LOCK_FILE, SYNC_LOCK_MAX_AGE_MS, RETRIEVAL_LOG_FILE } from "./config.mjs";
+import path from "node:path";
 import { openStore } from "./open-store.mjs";
 import { ingest } from "./retain.mjs";
 import { retrieve } from "./core.mjs";
@@ -79,14 +81,24 @@ if (cmd === "extract") {
   if (!Number.isInteger(budget) || budget < 1) fail(`--budget must be a positive whole number, got "${opts.budget}"`);
   const asOf = opts["as-of"] ?? REPLAY_AS_OF;
   try { tsOf(asOf); } catch (e) { fail(`--as-of: ${e.message}`); }
+  const namespace = opts.namespace ?? REPLAY_NAMESPACE;
+  const features = String(opts.features ?? "1,all").split(",").map(f => (f === "all" ? "all" : Number(f)));
   const r = await retrieve(store, {
-    namespace: opts.namespace ?? REPLAY_NAMESPACE,
+    namespace,
     asOf,
-    features: String(opts.features ?? "1,all").split(",").map(f => (f === "all" ? "all" : Number(f))),
+    features,
     includeHistory: Boolean(opts["include-history"]),
     budget,
     text: opts.text,
   });
+  // Retrieval log: which records a call returned. A write failure never fails the query.
+  try {
+    fs.mkdirSync(path.dirname(RETRIEVAL_LOG_FILE), { recursive: true });
+    fs.appendFileSync(RETRIEVAL_LOG_FILE, JSON.stringify({
+      at: new Date().toISOString(), caller: process.env.MEMORY_CALLER || "cli", namespace, features,
+      ids: r.items.map(i => i.id), skipped: r.skipped.map(s => s.id), rejected: r.rejected.length, tokens: r.tokens, budget: r.budget,
+    }) + "\n");
+  } catch (e) { console.error(`retrieval log not written: ${e.message}`); }
   if (opts.json) console.log(JSON.stringify(r, null, 2));
   else {
     console.log(r.block || "(nothing relevant found; nothing injected)");

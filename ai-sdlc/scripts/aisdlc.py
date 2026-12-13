@@ -678,8 +678,14 @@ def cmd_discovery(args, kit):
                     print("ledger error:", e)
             return 1 if r["ledger_errors"] else 0
         if c == "scan":
-            n, old = dc.scan_into_ledger(root, args.refresh, args.at)
-            print(f"scan: {n} facts written" + (f", {old} earlier scan facts replaced" if old else ""))
+            rep = {}
+            n, old = dc.scan_into_ledger(root, args.refresh, args.at, rep)
+            if not old:
+                print(f"scan: {n} facts written")
+            else:
+                ids = lambda k: " (%s)" % ", ".join(rep[k]) if rep[k] else ""  # noqa: E731
+                print(f"scan: kept {len(rep['kept'])}, changed {len(rep['changed'])}{ids('changed')}, added {len(rep['added'])}{ids('added')}, "
+                      f"removed {len(rep['removed'])}{ids('removed')}" + ("; review derived facts: " + ", ".join(rep["review"]) if rep["review"] else ""))
             return 0
         if c == "approve":
             n = dc.approve(root, args.items, args.by, args.note, args.at)
@@ -692,7 +698,7 @@ def cmd_discovery(args, kit):
             print("baseline: version %d, commit %s, %d facts, written to %s" % (d["version"], d["commit"][:10], d["facts"], dc.VERSION))
             return 0
         if c == "impact":
-            r = dc.impact(root, args.since, args.to, args.threshold)
+            r = dc.impact(root, args.since, args.to or "HEAD", args.threshold)
             if args.json:
                 print(json.dumps(r, indent=2))
             else:

@@ -580,37 +580,91 @@ def scan(root, at=None, roots=None, excl=None):
     return out
 
 
-def scan_into_ledger(root, refresh=False, at=None):
+def _scan_key(f):
+    """Key of a scan fact across refreshes: its source path, else the first word of the claim (the unreadable package.json fact has no source)."""
+    return (f.get("source") or {}).get("path") or str(f.get("claim", "")).split(" ")[0]
+
+
+def _history_next_id(root):
+    """One above the highest fact id named in history/scan-*.jsonl (facts: id, verdicts and approvals: fact)."""
+    top = 0
+    hd = Path(root) / HISTORY
+    for f in sorted(hd.glob("scan-*.jsonl")) if hd.is_dir() else []:
+        for ln in f.read_text(encoding="utf-8").splitlines():
+            try:
+                r = json.loads(ln)
+            except ValueError:
+                continue
+            m = re.match(r"^F-(\d+)$", str(r.get("id") if r.get("kind") == "fact" else r.get("fact", "")))
+            top = max(top, int(m.group(1))) if m else top
+    return top + 1
+
+
+def scan_into_ledger(root, refresh=False, at=None, report=None):
     root = Path(root)
     facts, verdicts, approvals, errs = load(root)
     if errs:
         raise DiscoveryError("the ledger has errors; run `discovery check` first: %s" % errs[0])
     old = [f for f in facts if f.get("origin") == "scan"]
     if old and not refresh:
-        raise DiscoveryError("the ledger already has %d scan facts; use --refresh to replace them" % len(old))
+        raise DiscoveryError("the ledger already has %d scan facts; use --refresh to update them (unchanged facts keep their ids)" % len(old))
     keep = [f for f in facts if f.get("origin") != "scan"]
+    new = scan(root, at)
+    # Match each new scan fact to an old one by key (source.path, else the first word of the claim): same claim keeps the
+    # old record untouched, a different claim keeps the id with the new content, no match gets a new id (F4-2).
+    by_key = {}
+    for f in old:
+        by_key.setdefault(_scan_key(f), []).append(f)
+    matched = {}  # old id -> the record that replaces it
+    added = []
+    changed = []
+    for nf in new:
+        cands = by_key.get(_scan_key(nf)) or []
+        if not cands:
+            added.append(nf)
+            continue
+        of = cands.pop(0)
+        if of.get("claim") == nf.get("claim"):
+            matched[of["id"]] = of
+        else:
+            matched[of["id"]] = {"id": of["id"], **nf}
+            changed.append(of["id"])
+    removed = sorted(f["id"] for f in old if f["id"] not in matched)
     used = {d for f in keep for d in (f.get("derived_from") or [])}
-    held = sorted(f["id"] for f in old if f["id"] in used)
+    held = sorted(i for i in removed if i in used)
     if held:
         raise DiscoveryError("scan facts %s are used by derived_from of other facts; restate those first" % held)
-    gone = {f["id"] for f in old}
-    new = scan(root, at)
-    archive = [{"kind": "fact", **_clean(f)} for f in old] + [{"kind": "verdict", **_clean(v)} for v in verdicts if v.get("fact") in gone] \
+    gone = set(changed) | set(removed)
+    old_by_id = {f["id"]: f for f in old}
+    archive = [{"kind": "fact", **_clean(old_by_id[i])} for i in sorted(gone)] + [{"kind": "verdict", **_clean(v)} for v in verdicts if v.get("fact") in gone] \
         + [{"kind": "approval", **_clean(a)} for a in approvals if a.get("fact") in gone]
-    if old:  # the replaced scan facts and the verdicts and approvals about them are kept in history/, not deleted
+    if gone:  # the replaced scan facts and the verdicts and approvals about them are kept in history/, not deleted
         hp = root / HISTORY / ("scan-%s.jsonl" % (at or now()).replace(":", "").replace("-", ""))
         hp.parent.mkdir(parents=True, exist_ok=True)
-        hp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in archive), encoding="utf-8", newline="\n")
+        with open(hp, "a", encoding="utf-8", newline="\n") as fh:  # append: two refreshes in the same second must not overwrite the first archive
+            fh.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in archive))
         vd = root / VERDICTS
         for f in sorted(vd.glob("*.jsonl")) if vd.is_dir() else []:
             rows = [v for v in verdicts if v.get("_file") == f.name and v.get("fact") not in gone]
             f.write_text("".join(json.dumps(_clean(v), ensure_ascii=False) + "\n" for v in rows), encoding="utf-8", newline="\n")
         if (root / APPROVALS).is_file():
             (root / APPROVALS).write_text("".join(json.dumps(_clean(a), ensure_ascii=False) + "\n" for a in approvals if a.get("fact") not in gone), encoding="utf-8", newline="\n")
-    n = next_id(facts, verdicts, approvals)
-    ordered = [{"id": "F-%04d" % (n + i), **f} for i, f in enumerate(new)]
-    _write_facts(root, keep + ordered)
-    return len(ordered), len(old)
+    n = max(next_id(facts, verdicts, approvals), _history_next_id(root))  # an archived id is never given to a new fact
+    new_ids = []
+    out = []
+    for f in facts:  # the ledger keeps its order: scan facts stay where they were, new ones go last
+        if f.get("origin") != "scan":
+            out.append(f)
+        elif f["id"] in matched:
+            out.append(matched[f["id"]])
+    for i, f in enumerate(added):
+        out.append({"id": "F-%04d" % (n + i), **f})
+        new_ids.append("F-%04d" % (n + i))
+    _write_facts(root, out)
+    if report is not None:
+        review = sorted(f["id"] for f in keep if set(f.get("derived_from") or []) & set(changed))
+        report.update(kept=sorted(i for i in matched if i not in changed), changed=sorted(changed), added=new_ids, removed=removed, review=review)
+    return len(new), len(old)
 
 
 # ---------- impact ----------

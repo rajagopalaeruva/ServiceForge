@@ -17,7 +17,7 @@ The ledger `sdlc-docs/knowledge/discovery/facts.jsonl`, the repository, and (whe
 5. A command result of `unavailable` (tool missing, timeout) makes a fact `unverifiable`. It is not a contradiction.
 6. Report counts and every contradiction. You do not fix facts; the maker restates them.
 ## Hard rules
-- Write only into `sdlc-docs/knowledge/discovery/verdicts/`. A new file per run: `<yyyy-mm-dd>-<n>.jsonl`.
+- Write only into `sdlc-docs/knowledge/discovery/verdicts/`. A new file per run: `<workflow-id>-<n>.jsonl` (for example `discovery-002-1.jsonl`).
 - Never validate a fact whose only evidence is your own reading of a document that cites it.
 - Never write `Human Approved`. Approvals are recorded by the human through `aisdlc.py discovery approve`.
 ## Output

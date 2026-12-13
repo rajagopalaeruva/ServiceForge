@@ -90,6 +90,7 @@ The stage guides are in `ai-sdlc/stages/` (index: `ai-sdlc/stages/README.md`; th
 - **Commands are yours.** The makers and the validator-agent have no shell. Run `python ai-sdlc/scripts/aisdlc.py discovery scan` before `repository-discovery`, `discovery check` after every maker stage (hand its findings back to the maker), `discovery run-commands` after `build-test-deploy`, and `discovery status` for the validation reports.
 - **Validation.** Call `validator-agent` for the `validation` stage with the fact scope. Never ask a maker to validate its own facts.
 - **Approvals.** Recording a human decision is the same carve-out as for `state approve`: run `discovery approve F-... --by <name>` only after the human named those facts in words, and append the human's words to `audit.md`. You never approve on your own.
+- **Audit and metrics.** The generic Audit and metrics rule applies to all nine discovery stages: `state audit` at each gate and each `discovery approve`, `state metrics <id> --stage S` after each stage, gate order as in `ai-sdlc/stages/common/approval-gates.md`.
 - **Refresh.** For a change after a baseline, run `discovery impact --since <commit>`; a new `discovery-NNN` workflow covers the listed scope, or all of it when `full rediscovery` is advised.
 ## Dispatch brief
 

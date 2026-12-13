@@ -5,3 +5,5 @@ memory_store.extracted.json.*.tmp
 # Background sync (Stop hook): log and lock file
 sync.log
 .sync.lock
+# Retrieval log: one line per `query` call
+retrieval.log

@@ -33,6 +33,8 @@ export const EXTRACTED_COLLECTION = "memory_extracted";
 export const SYNC_LOG_FILE = path.join(STATE_DIR, "sync.log");
 export const SYNC_LOCK_FILE = path.join(STATE_DIR, ".sync.lock");
 export const SYNC_LOCK_MAX_AGE_MS = 120_000;
+// One line per `query` call (ids and counts only, never the query text or record text). Git-ignored.
+export const RETRIEVAL_LOG_FILE = path.join(STATE_DIR, "retrieval.log");
 
 // Minimum cosine similarity for the vector stores (Chroma, Qdrant): a hit at or below it is not relevant and is dropped (finding F-7).
 // 0.283 sits in the measured gap between the highest nonsense top hit (0.2798) and the lowest key-record score (0.2868);
