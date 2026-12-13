@@ -8,10 +8,10 @@
     "id": "discovery",
     "version": "0.3.0"
   },
-  "status": "in_progress",
+  "status": "done",
   "created": "2026-12-13T15:00:54Z",
-  "updated": "2026-12-13T16:51:56Z",
-  "current_stage": "push-review",
+  "updated": "2026-12-13T16:56:57Z",
+  "current_stage": null,
   "stages": [
     {
       "id": "repository-discovery",
@@ -132,22 +132,23 @@
     {
       "id": "push-review",
       "phase": "delivery",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "rework_cycles": 0,
       "approval": {
         "state": "not_required"
       },
       "note": "",
-      "completed": null,
-      "started": null
+      "completed": "2026-12-13T16:56:57Z",
+      "started": "2026-12-13T16:55:57Z",
+      "first_started": "2026-12-13T16:55:57Z"
     }
   ],
   "checkpoint": {
     "stage": "push-review",
-    "step": "auto: after metrics",
-    "at": "2026-12-13T16:52:09Z",
-    "commit": "bacb4b3"
+    "step": "auto: after audit",
+    "at": "2026-12-13T16:55:57Z",
+    "commit": "5c1254c"
   },
   "migrated_from": null,
   "delivery": {

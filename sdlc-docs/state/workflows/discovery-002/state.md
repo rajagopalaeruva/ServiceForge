@@ -1,6 +1,6 @@
 # discovery-002: rescan
 
-Generated from `state.json`; do not edit. Workflow `discovery` 0.3.0. Status: **in_progress**. Current stage: push-review. Updated 2026-12-13T16:51:56Z.
+Generated from `state.json`; do not edit. Workflow `discovery` 0.3.0. Status: **done**. Current stage: none. Updated 2026-12-13T16:56:57Z.
 
 | Stage | Phase | Status | Approval | Attempts | Rework |
 |---|---|---|---|---|---|
@@ -12,7 +12,7 @@ Generated from `state.json`; do not edit. Workflow `discovery` 0.3.0. Status: **
 | validation | validation | done | not_required | 1 | 0 |
 | baseline-approval | approval | done | approved | 1 | 0 |
 | commit | delivery | done | approved | 1 | 0 |
-| push-review | delivery | pending | not_required | 0 | 0 |
+| push-review | delivery | done | not_required | 1 | 0 |
 
-Checkpoint: push-review, auto: after metrics (2026-12-13T16:52:09Z, commit bacb4b3)
+Checkpoint: push-review, auto: after audit (2026-12-13T16:55:57Z, commit 5c1254c)
 Delivery: commit bacb4b3; branch demo/discovery-rescan
