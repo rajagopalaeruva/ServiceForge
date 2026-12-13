@@ -103,3 +103,43 @@ The `Credits` line is read from `sdlc-docs/usage-log.md` when the block is writt
 - Index status: unavailable
 - Verification: unavailable
 - Gate decision: approved by Rajagopal Aeruva
+
+## push-review
+- Recorded: 2026-12-13T22:46:20Z
+- Started: 2026-12-13T22:40:44Z
+- Completed: 2026-12-13T22:46:11Z
+- First started: 2026-12-13T22:40:44Z
+- Elapsed (last attempt): 0h 5m 27s
+- Elapsed (since first start): 0h 5m 27s
+- Input tokens: unavailable
+- Output tokens: unavailable
+- Total tokens: unavailable
+- Attempts: 1
+- Rework cycles: 0
+- Files searched: unavailable
+- Files opened: unavailable
+- Files changed: unavailable
+- Credits: 4.94 (from usage-log at 2026-12-13 22:45:34 UTC, 1 session)
+- Index status: unavailable
+- Verification: unavailable
+- Gate decision: not_required
+
+## pull-request
+- Recorded: 2026-12-13T22:47:55Z
+- Started: 2026-12-13T22:46:20Z
+- Completed: 2026-12-13T22:47:55Z
+- First started: 2026-12-13T22:46:20Z
+- Elapsed (last attempt): 0h 1m 35s
+- Elapsed (since first start): 0h 1m 35s
+- Input tokens: unavailable
+- Output tokens: unavailable
+- Total tokens: unavailable
+- Attempts: 1
+- Rework cycles: 0
+- Files searched: unavailable
+- Files opened: unavailable
+- Files changed: unavailable
+- Credits: unavailable
+- Index status: unavailable
+- Verification: unavailable
+- Gate decision: approved by Rajagopal Aeruva

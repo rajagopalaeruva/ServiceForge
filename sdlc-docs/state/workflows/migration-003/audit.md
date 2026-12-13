@@ -68,3 +68,17 @@
 **AI Response**: "Push review (git-push-review-agent, range origin/demo/migration-boot4..HEAD): BLOCK 0, WARN 6 (local user path in rollback.md, gates/poc-2.diff, gates/poc-2.snapshot/rollback.md). Owner chose option A: path replaced by <repo root>, local unpushed commits C and R1 recreated (git reset --soft HEAD~2). New C = f03a895 (old 6d424f1, R1 a4aaaa1 discarded, never pushed). Recorded by the assistant on the owner's instruction (Rajagopal Aeruva, 2026-12-14)."
 **Context**: push-review, fix before push
 ---
+
+## push-review
+**Timestamp**: 2026-12-13T22:46:20Z
+**User Input**: "done (owner pushed demo/migration-react after the dry run)"
+**AI Response**: "Pushed. git ls-remote origin refs/heads/demo/migration-react = e4b4e5eff277ea4755e4d2c44d512c1ce31e3eb3 = HEAD. Push-review: strict scan BLOCK 0 WARN 0 after fix A (path replaced, C and R1 recreated). Dry run output pasted by the owner: new branch only. Recorded by the assistant (Rajagopal Aeruva, 2026-12-14)."
+**Context**: push-review, pushed
+---
+
+## pull-request
+**Timestamp**: 2026-12-13T22:47:55Z
+**User Input**: "approve (implied: owner opened PR 7 with the prepared text; pasted the URL)"
+**AI Response**: "PR 7 opened by the owner: base demo/migration-boot4, head demo/migration-react, https://github.com/rajagopalaeruva/ServiceForge/pull/7 . Base named in the PR text is the block base, not origin/HEAD (framework/loop1-flow1). No merge by any agent. Recorded by the assistant (Rajagopal Aeruva, 2026-12-14)."
+**Context**: pull-request gate, PR opened
+---

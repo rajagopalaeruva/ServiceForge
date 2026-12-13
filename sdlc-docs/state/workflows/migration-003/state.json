@@ -10,8 +10,8 @@
   },
   "status": "in_progress",
   "created": "2026-12-13T20:38:11Z",
-  "updated": "2026-12-13T22:43:50Z",
-  "current_stage": "push-review",
+  "updated": "2026-12-13T22:47:55Z",
+  "current_stage": "cutover",
   "stages": [
     {
       "id": "assessment",
@@ -94,7 +94,7 @@
     {
       "id": "push-review",
       "phase": "delivery",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "rework_cycles": 0,
       "approval": {
@@ -102,18 +102,24 @@
       },
       "note": "",
       "started": "2026-12-13T22:40:44Z",
-      "first_started": "2026-12-13T22:40:44Z"
+      "first_started": "2026-12-13T22:40:44Z",
+      "completed": "2026-12-13T22:46:11Z"
     },
     {
       "id": "pull-request",
       "phase": "delivery",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "rework_cycles": 0,
       "approval": {
-        "state": "pending"
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T22:47:55Z"
       },
-      "note": ""
+      "note": "",
+      "started": "2026-12-13T22:46:20Z",
+      "first_started": "2026-12-13T22:46:20Z",
+      "completed": "2026-12-13T22:47:55Z"
     },
     {
       "id": "cutover",
@@ -128,14 +134,19 @@
     }
   ],
   "checkpoint": {
-    "stage": "push-review",
-    "step": "auto: after audit",
-    "at": "2026-12-13T22:43:51Z",
-    "commit": "f03a895dc114132c235fbefac66d90ea9e223ebc"
+    "stage": "cutover",
+    "step": "auto: after metrics",
+    "at": "2026-12-13T22:47:55Z",
+    "commit": "e4b4e5e"
   },
   "migrated_from": null,
   "delivery": {
     "commit": "f03a895dc114132c235fbefac66d90ea9e223ebc",
-    "branch": "demo/migration-react"
+    "branch": "demo/migration-react",
+    "base": "demo/migration-boot4",
+    "pr": {
+      "status": "opened",
+      "url": "https://github.com/rajagopalaeruva/ServiceForge/pull/7"
+    }
   }
 }
