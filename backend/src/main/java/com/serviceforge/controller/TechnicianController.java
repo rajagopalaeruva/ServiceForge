@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
+// Technician endpoints: availability calendar and paged job list.
 @RequestMapping("/api/technicians")
 public class TechnicianController {
 
