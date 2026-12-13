@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "stage": "requirements",
+      "k": 1,
+      "at": "2026-12-13T02:45:49Z",
+      "files": {
+        "spec.md": "fee7fd54728b357072418886017943b8bb004e754dcb2e5a52ee36542bf92bdd"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "requirements",
+      "k": 2,
+      "at": "2026-12-13T02:52:20Z",
+      "files": {
+        "spec.md": "034064739fdc77f23c933b9419298fdc9fa57721d38abbc0a63c0de321cac2b3"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "requirements",
+      "k": 3,
+      "at": "2026-12-13T02:55:59Z",
+      "files": {
+        "spec.md": "ff6b043695271c9f69169f3d5f8c012bcbe2456e6d2703424e54b7676a1cff15"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "requirements",
+      "k": 4,
+      "at": "2026-12-13T03:21:19Z",
+      "files": {
+        "spec.md": "e5b6c0c9f2e154d7a4566abfd4a09cebe1a4ed449501024d6efbe1f3d57d6779"
+      },
+      "reviews": 1,
+      "reviewed_at": "2026-12-13T03:21:25Z"
+    },
+    {
+      "stage": "user-stories",
+      "k": 1,
+      "at": "2026-12-13T03:28:08Z",
+      "files": {
+        "planning/stories.md": "c8bda282cb39eca9c1dd57a94ea2ff939601c6ca4db8a0ca00bbb3b6077d40f4"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "workflow-planning",
+      "k": 1,
+      "at": "2026-12-13T03:37:15Z",
+      "files": {
+        "planning/workflow-plan.md": "40cf579219368513892042cfe58f052d0deb7eb284c14e13d8a78bedc5525c10"
+      },
+      "reviews": 1,
+      "reviewed_at": "2026-12-13T03:37:22Z"
+    },
+    {
+      "stage": "design-review",
+      "k": 1,
+      "at": "2026-12-13T03:57:06Z",
+      "files": {
+        "adr/ADR-020-return-jobs-as-a-dedicated-page-dto.md": "d88ea1d24f736137b76b40a4603a8573cfd6182acfac307077bc56a1f7f38e75",
+        "adr/ADR-021-parse-page-and-size-by-hand-and-reuse-the-shared-400-mapping.md": "d64df7f1ae88dcfc06acc70d60663023090a12a2409bcadc524fd071fa952646",
+        "adr/ADR-022-sort-and-slice-in-the-service-at-read-time-without-locking.md": "a63f20ceaefa12de521feea42c97ae75af1281da658857c8f792abbea3e49fd9",
+        "adr/ADR-023-load-all-calendar-pages-in-the-service-one-page-at-a-time.md": "b2de59c402f952330523530a88b323aeb1551276050ca9b5dc05a32ada9aaa12"
+      },
+      "reviews": 1,
+      "reviewed_at": "2026-12-13T03:57:12Z"
+    },
+    {
+      "stage": "plan",
+      "k": 1,
+      "at": "2026-12-13T04:05:34Z",
+      "files": {
+        "plan.md": "46b62974c84be8af1d37a20683329eb41ad4b746382e21100c47117902a81e67",
+        "decisions.md": "missing"
+      },
+      "reviews": 1,
+      "reviewed_at": "2026-12-13T04:05:38Z"
+    },
+    {
+      "stage": "plan",
+      "k": 2,
+      "at": "2026-12-13T04:15:08Z",
+      "files": {
+        "plan.md": "e32df6a7cd37dde53f9c8b8ffd9c9c04666bc39dc0e42305d16677725588de65",
+        "decisions.md": "missing"
+      },
+      "reviews": 1,
+      "reviewed_at": "2026-12-13T04:15:12Z"
+    },
+    {
+      "stage": "requirements",
+      "k": 5,
+      "at": "2026-12-13T04:26:19Z",
+      "files": {
+        "spec.md": "97fa3202d5ea225b7b90e072588d35c00d4d844fc147160fd174cb71aabf3235"
+      },
+      "reviews": 1,
+      "reviewed_at": "2026-12-13T04:26:25Z"
+    },
+    {
+      "stage": "workflow-planning",
+      "k": 2,
+      "at": "2026-12-13T04:43:21Z",
+      "files": {
+        "planning/workflow-plan.md": "2e31cf4500dc2fcd52117730ba8351a6edb4cd20167ed0aa135d363150875f01"
+      },
+      "reviews": 1,
+      "reviewed_at": "2026-12-13T04:43:25Z"
+    },
+    {
+      "stage": "design-review",
+      "k": 2,
+      "at": "2026-12-13T06:42:02Z",
+      "files": {
+        "adr/ADR-020-return-jobs-as-a-dedicated-page-dto.md": "9aeff21dfd912c915849f1bbee70dbc7d74601f30321fa91d596ff0982145f3c",
+        "adr/ADR-021-parse-page-and-size-by-hand-and-reuse-the-shared-400-mapping.md": "0b6664c579b07bb18597b1a362858ee1d85e42dae87188376a9e1f8cb71ac03c",
+        "adr/ADR-022-sort-and-slice-in-the-service-at-read-time-without-locking.md": "5a48fd1e1884963dba094cf8a2110932e98538f0d31050d09364653d9c79a2db",
+        "adr/ADR-023-load-all-calendar-pages-in-the-service-one-page-at-a-time.md": "6aacb10dd5e1635325cae7530dc9ac2d741422dfb9fab9dfff5f97140f64f3c4",
+        "adr/ADR-024-add-an-optional-status-filter-to-the-paged-jobs-endpoint.md": "88aca6d829330ae24d1ba27e2c56ab81d92d45ac31c383940dc79f6d3cf50fea"
+      },
+      "reviews": 1,
+      "reviewed_at": "2026-12-13T06:42:08Z"
+    },
+    {
+      "stage": "plan",
+      "k": 3,
+      "at": "2026-12-13T06:56:14Z",
+      "files": {
+        "plan.md": "ca17778fb7e3495e7417e92884388e3807d7be60f892d1f8369cb9f24ce2e816",
+        "decisions.md": "missing"
+      },
+      "reviews": 1,
+      "reviewed_at": "2026-12-13T06:56:17Z"
+    }
+  ]
+}

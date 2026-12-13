@@ -18,6 +18,11 @@ Every new ADR goes through design review (Reviewer agent, design mode) before a 
 | [ADR-005](ADR-005-parse-quantity-strictly-on-the-reservation-request-only.md) | Parse the reservation quantity strictly, on that request only | Strict whole-number parsing on the reservation quantity field only; Jackson's default leniency stays on for Feature 1. | accepted | 2 | FR-5, NFR-7, NFR-8, AC-9, EC-1, EC-2, EC-3 |
 | [ADR-016](ADR-016-change-job-status-under-the-existing-service-lock.md) | Change job status under the existing parts-service lock | The status change is one more operation of `PartsReservationService`, run under its private lock (extends ADR-001's lock to job status; ADR-001's rules unchanged); `Job.status` becomes volatile. | accepted | 3 | FR-12, FR-10, FR-4, FR-8, FR-11, NFR-3, AC-13, AC-14, AC-27, EC-9, EC-12 |
 | [ADR-017](ADR-017-validate-the-status-body-by-hand-before-the-service.md) | Validate the status body by hand in the controller, before the service | `status` is read as an untyped JSON value and checked in the controller (400 naming `status`) before the service runs; shared handler and Jackson settings unchanged. | accepted | 3 | FR-6, FR-7, FR-9, NFR-1, NFR-4, AC-7 to AC-10, AC-12, AC-19 to AC-26, AC-29, EC-3 to EC-6, EC-10 |
+| [ADR-020](ADR-020-return-jobs-as-a-dedicated-page-dto.md) | Return jobs as a dedicated page DTO | A generic `PageResponse<T>` (`items`, `page`, `size`, `totalItems`, `totalPages`) built by the service; `Job` untouched. | accepted | 6 | FR-1, FR-2, FR-5, FR-6, FR-23, NFR-2, NFR-4, AC-1, AC-3 |
+| [ADR-021](ADR-021-parse-page-and-size-by-hand-and-reuse-the-shared-400-mapping.md) | Parse `page` and `size` by hand and reuse the shared 400 mapping | Raw values read with `getParameterValues` after the 404 check, parsed strictly by hand in one controller helper, rejected with the existing `InvalidRequestException` and shared handler. Extended by ADR-024 (`status` is read and checked after `page` and `size`). | accepted | 6 | FR-3, FR-4, FR-7 to FR-13, FR-16, FR-17, FR-19, NFR-2, AC-6 to AC-11, AC-14 to AC-16, AC-25 to AC-29 |
+| [ADR-022](ADR-022-sort-and-slice-in-the-service-at-read-time-without-locking.md) | Sort and slice in the service at read time without locking | Sort a copy by `startTime` then `id`, overflow-safe offset, no lock; inherits the unguarded job list (Feature 3 gap G-6), so a read racing a booking may return 500 (owner decision 2026-12-13). Extended by ADR-024 (`totalItems` counts the filtered jobs when `status` is given). | accepted | 6 | FR-5, FR-6, FR-14, FR-18, FR-19, NFR-1, NFR-3, AC-12, AC-17, AC-18, AC-25, AC-30, EC-18, EC-21 |
+| [ADR-023](ADR-023-load-all-calendar-pages-in-the-service-one-page-at-a-time.md) | Load all calendar pages in the service one page at a time | Sequential page loop in the Angular `TechnicianService`; page 0's `totalPages` fixes the count; any failed page fails the whole load. | accepted | 6 | FR-21, FR-22, FR-25, AC-21, AC-22, AC-31 to AC-33, EC-20, EC-26, EC-27 |
+| [ADR-024](ADR-024-add-an-optional-status-filter-to-the-paged-jobs-endpoint.md) | Add an optional `status` filter to the paged jobs endpoint | Extends ADR-021 and ADR-022: `status` is parsed in a second private method in `TechnicianController` (after the 404 check, `page`, `size`), not in the ADR-021 integer helper, by exact match to the `JobStatus` names; the service filters its copy before sorting, counting and slicing, so totals are the filtered ones. | accepted | 6 | FR-5, FR-6, FR-13, FR-14, FR-16, FR-17, FR-19, FR-31 to FR-36, NFR-2, AC-38 to AC-48, EC-29 to EC-40 |
 
 ## Features without ADRs
 
@@ -46,6 +51,14 @@ A feature appears here only when the Architect has recorded that it needs no ADR
 | Fixing the unguarded job list (RV-46, D-5) | Deferred, not done in Feature 3: it changes Feature 1's booking path (`MockDataStore.findJob` and `save`), outside the approved scope. ADR-016 records it as a known gap tied to D-5 (a status change running alongside a booking can return 500), which spec 1.1 carries as G-6. |
 | Where the SCHEDULED-only transition rule lives, and the 409 message wording | The rule is decided in ADR-016 (validation order inside the lock: 404, then 409, then write); message text follows the existing `ConflictException` pattern and FR-4. |
 
+## Considered but not written as ADRs (Feature 6)
+
+| Item | Why no ADR |
+|---|---|
+| Seed data for technician 2 (44 jobs, 2040-03-01 to 2040-04-13) | Fully fixed by FR-20 and AC-20; no open choice. |
+| Angular Karma and Jasmine setup | Fixed by the owner (Q-2 option A) and FR-27 to FR-30, with versions verified in the spec. |
+| 400 and 404 mapping to `ApiError` | Existing handler (ADR-004); the parsing choice is in ADR-021. |
+
 ## Open questions for the human reviewer
 | ID | ADR | Question | Status |
 |---|---|---|---|
@@ -59,6 +72,8 @@ A feature appears here only when the Architect has recorded that it needs no ADR
 The Developer may start Feature 2 only when every ADR above that applies to Feature 2 (ADR-001 to ADR-005) is `accepted` and the work plan `sdlc-docs/state/workflows/feature-002/plan.md` is `Approved`. ADR-000 is a process decision and does not gate a feature. Run `python scripts/pipeline.py gate --role Developer --feature 2` to check this.
 
 The Developer may start Feature 3 only when ADR-016 and ADR-017 are `accepted` and the work plan `sdlc-docs/state/workflows/feature-003/plan.md` is `Approved`. Run `python ai-sdlc/scripts/pipeline.py gate --role Developer --feature 3` to check this.
+
+The Developer may start Feature 6 only when ADR-020 to ADR-024 are `accepted` and the work plan `sdlc-docs/state/workflows/feature-006/plan.md` is `Approved`. An accepted ADR is not edited; a defect found in one is handled by a superseding ADR, and the task that depends on it waits until that ADR is accepted. Run `python ai-sdlc/scripts/pipeline.py gate --role Developer --feature 6` to check this.
 
 ## Traceability note
 

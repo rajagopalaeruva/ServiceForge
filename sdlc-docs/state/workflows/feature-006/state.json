@@ -1,0 +1,242 @@
+{
+  "schema_version": 3,
+  "id": "feature-006",
+  "type": "feature",
+  "number": 6,
+  "slug": "tech-jobs-paging",
+  "workflow": {
+    "id": "feature",
+    "version": "0.5.0"
+  },
+  "status": "in_progress",
+  "created": "2026-12-13T02:39:02Z",
+  "updated": "2026-12-13T10:48:46Z",
+  "current_stage": "push-review",
+  "stages": [
+    {
+      "id": "requirements",
+      "phase": "planning",
+      "status": "done",
+      "attempts": 2,
+      "rework_cycles": 1,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T04:26:30Z"
+      },
+      "note": "",
+      "started": "2026-12-13T04:18:21Z",
+      "first_started": "2026-12-13T02:39:02Z",
+      "completed": "2026-12-13T04:26:30Z"
+    },
+    {
+      "id": "user-stories",
+      "phase": "planning",
+      "status": "done",
+      "attempts": 2,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "started": "2026-12-13T04:28:01Z",
+      "first_started": "2026-12-13T03:27:03Z",
+      "completed": "2026-12-13T04:29:20Z"
+    },
+    {
+      "id": "workflow-planning",
+      "phase": "planning",
+      "status": "done",
+      "attempts": 2,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T04:43:25Z"
+      },
+      "note": "",
+      "started": "2026-12-13T04:29:25Z",
+      "first_started": "2026-12-13T03:31:32Z",
+      "completed": "2026-12-13T04:43:25Z"
+    },
+    {
+      "id": "adr",
+      "phase": "design",
+      "status": "done",
+      "attempts": 2,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "started": "2026-12-13T06:23:38Z",
+      "first_started": "2026-12-13T03:41:17Z",
+      "completed": "2026-12-13T06:26:00Z"
+    },
+    {
+      "id": "design-review",
+      "phase": "design",
+      "status": "done",
+      "attempts": 2,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T06:45:13Z"
+      },
+      "note": "",
+      "started": "2026-12-13T06:33:23Z",
+      "first_started": "2026-12-13T03:57:49Z",
+      "completed": "2026-12-13T06:45:13Z"
+    },
+    {
+      "id": "plan",
+      "phase": "planning",
+      "status": "done",
+      "attempts": 2,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T06:56:35Z"
+      },
+      "note": "",
+      "started": "2026-12-13T06:46:14Z",
+      "first_started": "2026-12-13T03:58:49Z",
+      "completed": "2026-12-13T06:56:35Z"
+    },
+    {
+      "id": "build",
+      "phase": "development",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "completed": "2026-12-13T10:10:36Z",
+      "started": "2026-12-13T06:59:32Z",
+      "first_started": "2026-12-13T06:59:32Z"
+    },
+    {
+      "id": "test",
+      "phase": "testing",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T10:28:40Z"
+      },
+      "note": "",
+      "completed": "2026-12-13T10:28:40Z",
+      "started": "2026-12-13T10:13:52Z",
+      "first_started": "2026-12-13T10:13:52Z"
+    },
+    {
+      "id": "review",
+      "phase": "review",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T10:39:42Z"
+      },
+      "note": "",
+      "completed": "2026-12-13T10:39:42Z",
+      "started": "2026-12-13T10:32:07Z",
+      "first_started": "2026-12-13T10:32:07Z"
+    },
+    {
+      "id": "commit",
+      "phase": "delivery",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T10:48:46Z"
+      },
+      "note": "",
+      "completed": "2026-12-13T10:48:46Z",
+      "started": "2026-12-13T10:42:41Z",
+      "first_started": "2026-12-13T10:42:41Z"
+    },
+    {
+      "id": "push-review",
+      "phase": "delivery",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "completed": null,
+      "started": null
+    },
+    {
+      "id": "pull-request",
+      "phase": "delivery",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "pending"
+      },
+      "note": "",
+      "completed": null,
+      "started": null
+    }
+  ],
+  "checkpoint": {
+    "stage": "commit",
+    "step": "commit stage started",
+    "at": "2026-12-13T10:44:26Z",
+    "commit": "ee4e97c"
+  },
+  "migrated_from": null,
+  "title": "Paging for technician jobs",
+  "depth": "standard",
+  "units": [
+    {
+      "name": "u-1-backend-paging",
+      "status": "pending"
+    },
+    {
+      "name": "u-2-seed-and-test-edits",
+      "status": "pending"
+    },
+    {
+      "name": "u-3-frontend-test-setup",
+      "status": "pending"
+    },
+    {
+      "name": "u-4-calendar-paging",
+      "status": "pending"
+    },
+    {
+      "name": "u-5-status-filter",
+      "status": "pending"
+    }
+  ],
+  "spec_changes": [
+    {
+      "version": "0.9",
+      "reason": "Owner forced event 1: add optional status filter (SCHEDULED, COMPLETED, CANCELLED; case-sensitive; totals count filtered jobs; 400 on invalid or repeated status; check order page, size, status); size maximum stays 100",
+      "by": "Rajagopal Aeruva",
+      "at": "2026-12-13T04:18:21Z",
+      "from_stage": "build",
+      "cycle": 1
+    }
+  ],
+  "delivery": {
+    "commit": "a4628fd6449a1d9bc161e74716a5960289302b9d",
+    "branch": "demo/tech-jobs-paging"
+  }
+}

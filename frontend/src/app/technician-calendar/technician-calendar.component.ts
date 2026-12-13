@@ -61,8 +61,15 @@ export class TechnicianCalendarComponent implements OnInit {
       return;
     }
     this.technicianService.getJobsForTechnician(this.selectedTechnicianId)
-      .subscribe(jobs => {
-        this.jobs = jobs.sort((a, b) => a.startTime.localeCompare(b.startTime));
+      .subscribe({
+        next: jobs => {
+          this.jobs = jobs.sort((a, b) => a.startTime.localeCompare(b.startTime));
+          this.errorMessage = '';
+        },
+        error: () => {
+          this.jobs = [];
+          this.errorMessage = 'Could not load jobs.';
+        }
       });
   }
 

@@ -8,6 +8,7 @@ import com.serviceforge.model.Technician;
 import jakarta.annotation.PostConstruct;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -56,6 +57,20 @@ public class MockDataStore {
         jobs.add(new Job(nextJobId(), 2L, "Globex", LocalDateTime.now().withHour(10).withMinute(0).withSecond(0).withNano(0),
                 LocalDateTime.now().withHour(12).withMinute(0).withSecond(0).withNano(0),
                 JobStatus.SCHEDULED));
+        seedPagingJobs();
+    }
+
+    /**
+     * Feature 6 (FR-20): 44 one-hour jobs for technician 2, one per day from 2040-03-01 to 2040-04-13,
+     * 09:00 to 10:00, all SCHEDULED. One job per day, so no buffered-interval clash.
+     */
+    private void seedPagingJobs() {
+        LocalDate day = LocalDate.of(2040, 3, 1);
+        for (int i = 0; i < 44; i++) {
+            LocalDate d = day.plusDays(i);
+            jobs.add(new Job(nextJobId(), 2L, "Paging Customer " + (i + 1),
+                    d.atTime(9, 0), d.atTime(10, 0), JobStatus.SCHEDULED));
+        }
     }
 
     /** Parts catalogue per A-1 (FR-1, NFR-9); deterministic at every start. */

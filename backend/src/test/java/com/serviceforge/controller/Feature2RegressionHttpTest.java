@@ -83,7 +83,7 @@ class Feature2RegressionHttpTest {
         String otherTechnicianBefore = jobsOf(1);
         String before = jobsOf(3);
         JsonNode beforeList = JSON.readTree(before);
-        assertEquals(4, beforeList.size());
+        assertEquals(4, beforeList.get("items").size());
 
         assertEquals(201, reserve(b.getId(), 1, 2), "the reservation for the job with neighbours is granted");
         assertEquals(409, reserve(b.getId(), 5, 1), "a rejected reservation (part 5 has 0 units)");
@@ -95,7 +95,7 @@ class Feature2RegressionHttpTest {
         assertEquals(409, book(3, "2030-03-01", "12:00", "13:00"), "overlaps C");
         assertEquals(409, book(3, "2030-03-01", "13:14", "14:14"), "44 minutes after C");
         assertEquals(201, book(3, "2030-03-01", "13:15", "14:15"), "exactly 45 minutes after C is allowed");
-        assertEquals(5, JSON.readTree(jobsOf(3)).size(), "only the one accepted booking was added");
+        assertEquals(5, JSON.readTree(jobsOf(3)).get("items").size(), "only the one accepted booking was added");
     }
 
     @Test
@@ -125,7 +125,7 @@ class Feature2RegressionHttpTest {
 
         MvcResult jobs = call(get("/api/technicians/1/jobs"));
         assertEquals(200, jobs.getResponse().getStatus());
-        JsonNode jobList = JSON.readTree(jobs.getResponse().getContentAsString());
+        JsonNode jobList = JSON.readTree(jobs.getResponse().getContentAsString()).get("items");
         assertEquals(2, jobList.size(), "technician 1 has two seeded jobs");
         for (JsonNode j : jobList) {
             assertEquals(keys("id", "technicianId", "customerName", "startTime", "endTime", "status"),
