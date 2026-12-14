@@ -36,6 +36,9 @@ function bugRepo() {
   for (const [d, name] of Object.entries(flat)) fs.copyFileSync(path.join(REPO_ROOT, bugEntry.dir, d, "bug.md"), path.join(root, BUG_DIR, name));
   const tpl = path.join(REPO_ROOT, "ai-sdlc/templates/bug-template.md");
   if (fs.existsSync(tpl)) fs.copyFileSync(tpl, path.join(root, BUG_DIR, "_template.md"));
+  // The real BUG-002 is closed now. The change tests start from the open state it had when they were written.
+  const f2 = path.join(root, BUG_DIR, flat["bug-002"]);
+  fs.writeFileSync(f2, fs.readFileSync(f2, "utf8").replace(/\|\s*\*\*Status\*\*\s*\|[^|]*\|/, "| **Status** | Fix Proposed (awaiting human decision) |"));
   return root;
 }
 const bugFile = (root, name) => path.join(root, BUG_DIR, name);
@@ -69,13 +72,16 @@ describe("bug extractor: real repo", () => {
   });
 
   it("status: Verified and Closed are current, every other state is proposed; the raw state is kept", () => {
-    assert.deepEqual(bugs.map(c => [c.id, c.status]), [
-      ["mem-x-bug-001", "current"], ["mem-x-bug-002", "proposed"], ["mem-x-bug-003", "current"], ["mem-x-bug-004", "proposed"]]);
+    // The real records change state over time (BUG-002 was closed on 2026-12-08), so the rule is checked, not a fixed list.
+    // The fixed examples of each state are in the temporary-repo tests below.
+    for (const c of bugs) {
+      const text = fs.readFileSync(path.join(REPO_ROOT, c.source_path.split("#")[0]), "utf8");
+      const cell = /\|\s*\*\*Status\*\*\s*\|\s*([^|]+?)\s*\|/.exec(text)?.[1] ?? "";
+      assert.equal(c.status, /^(Verified|Closed)\b/.test(c.bug_state) ? "current" : "proposed", `${c.id}: ${c.bug_state}`);
+      assert.ok(cell.replace(/[*`]/g, "").startsWith(c.bug_state.slice(0, 12)), `${c.id}: state "${c.bug_state}" is not the Status cell "${cell}"`);
+      assert.ok(!/\*\*|`|\]\(/.test(c.bug_state), `markdown left in ${c.bug_state}`);
+    }
     assert.equal(get("mem-x-bug-001").bug_state, "Verified");
-    assert.equal(get("mem-x-bug-002").bug_state, "Fix Proposed (awaiting human decision)");
-    assert.equal(get("mem-x-bug-003").bug_state, "Closed (2026-11-17)");
-    assert.match(get("mem-x-bug-004").bug_state, /^Routed to BA \(requirement gap/);
-    for (const c of bugs) assert.ok(!/\*\*|`|\]\(/.test(c.bug_state), `markdown left in ${c.bug_state}`);
   });
 
   it("dates: the Reported date, or for BUG-001 the earliest date in the file; none assumed", () => {
@@ -90,8 +96,6 @@ describe("bug extractor: real repo", () => {
       const bySeverity = sev === undefined ? 2 : { 1: 3, 2: 3, 3: 2, 4: 1 }[sev];
       assert.equal(c.importance, c.status === "proposed" ? 1 : bySeverity, `${c.id} ${c.status} severity S${sev}`);
     }
-    assert.deepEqual(bugs.map(c => [c.id, c.importance]), [
-      ["mem-x-bug-001", 2], ["mem-x-bug-002", 1], ["mem-x-bug-003", 2], ["mem-x-bug-004", 1]]);
   });
 
   it("each summary holds its root-cause idea and a State part", () => {

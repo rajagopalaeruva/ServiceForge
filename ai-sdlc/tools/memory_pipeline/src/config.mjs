@@ -45,6 +45,8 @@ export const MIN_COSINE = 0.283;
 export const BUDGET_TOKENS = 500;
 export const RESERVE_TOKENS = 100;
 export const WEIGHTS = { relevance: 0.60, recency: 0.25, importance: 0.15 };
+// Added to the score by type_tag. An episode (bug, audit) ranks below a rule or decision of equal relevance, recency and importance.
+export const TYPE_ADJUST = { episode: -0.10 };
 // "max" = divide by the best score (approved design, section 7.3). "minmax" = stretch best..worst to 1..0 (under trial).
 // MEMORY_SCALING lets the test suite and experiments try minmax without changing code.
 export const SCALING = process.env.MEMORY_SCALING ?? "max";

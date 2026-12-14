@@ -26,6 +26,7 @@ function fake(cands, extra = {}) {
 }
 const run = (cands, o = {}, extra) => retrieve(fake(cands, extra), { namespace: NS, asOf: ASOF, text: "q", scaling: "max", ...o });
 const ids = r => r.items.map(i => i.id);
+const round6 = n => Math.round(n * 1e6) / 1e6;
 const item = (r, id) => r.items.find(i => i.id === id);
 
 // The same line format as core.mjs, so tests can compute exact token counts.
@@ -57,6 +58,24 @@ describe("core: scoring", () => {
     assert.equal(item(r, "a").score, 0.866667);
   });
 
+  it("a rule (fact) ranks above a bug (episode) at equal relevance, recency and importance", async () => {
+    // The bug id sorts first, so without the type adjustment the tie-break would put the bug ahead of the rule.
+    const same = { importance: 3, timestamp: "2026-11-10" };
+    const cands = [cand("mem-x-bug-001", 0.5, { ...same, type_tag: "episode" }), cand("mem-x-rule-a", 0.5, { ...same, type_tag: "fact" })];
+    const r = await run(cands);
+    assert.deepEqual(ids(r), ["mem-x-rule-a", "mem-x-bug-001"]);
+    assert.equal(round6(item(r, "mem-x-rule-a").score - item(r, "mem-x-bug-001").score), 0.1);
+    // With no adjustment the two tie and the id order decides.
+    assert.deepEqual(ids(await run(cands, { typeAdjust: {} })), ["mem-x-bug-001", "mem-x-rule-a"]);
+  });
+  it("under a tight budget the rule is kept and the bug is skipped", async () => {
+    const same = { importance: 2, timestamp: "2026-11-10" };
+    const rule = rec("mem-x-rule-a", { ...same, type_tag: "fact" });
+    const bug = rec("mem-x-bug-001", { ...same, type_tag: "episode" });
+    const r = await run([{ record: bug, raw: 0.5 }, { record: rule, raw: 0.5 }], { budget: estimateTokens(blockOf([rule])), reserve: 0 });
+    assert.deepEqual(ids(r), ["mem-x-rule-a"]);
+    assert.deepEqual(r.skipped.map(s => s.id), ["mem-x-bug-001"]);
+  });
   it("recency is linear over the candidates' date range, oldest 0 and newest 1", async () => {
     const r = await run([
       cand("old", 0.5, { timestamp: "2026-11-10" }),

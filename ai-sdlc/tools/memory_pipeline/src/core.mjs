@@ -1,7 +1,7 @@
 // Read path (memory-architecture.md, section 7). One implementation for every store.
 import { passes, whyRejected } from "./filters.mjs";
 import { estimateTokens } from "./tokens.mjs";
-import { BUDGET_TOKENS, RESERVE_TOKENS, WEIGHTS, SCALING } from "./config.mjs";
+import { BUDGET_TOKENS, RESERVE_TOKENS, WEIGHTS, SCALING, TYPE_ADJUST } from "./config.mjs";
 
 const round = n => Math.round(n * 1e6) / 1e6;
 // A sentence ends at . ! or ? followed by whitespace and then an uppercase letter or a digit, so "e.g. the" does not end one.
@@ -27,6 +27,7 @@ export async function retrieve(store, opts) {
     budget = BUDGET_TOKENS,
     reserve: reserveAsked = RESERVE_TOKENS,
     weights = WEIGHTS,
+    typeAdjust = TYPE_ADJUST,
     scaling = SCALING,
     limit = 10,
     minRelevance = store.minRelevance ?? 0,
@@ -61,7 +62,7 @@ export async function retrieve(store, opts) {
     const relevance = scaleRelevance(c.raw);
     const recency = maxTs === minTs ? 1 : (c.record.ts - minTs) / (maxTs - minTs);
     const importance = c.record.importance / 3;
-    const score = weights.relevance * relevance + weights.recency * recency + weights.importance * importance;
+    const score = weights.relevance * relevance + weights.recency * recency + weights.importance * importance + (typeAdjust[c.record.type_tag] ?? 0);
     return { record: c.record, relevance: round(relevance), recency: round(recency), importance: round(importance), score: round(score) };
   }).sort((a, b) => b.score - a.score || b.record.importance - a.record.importance || a.record.id.localeCompare(b.record.id));
 

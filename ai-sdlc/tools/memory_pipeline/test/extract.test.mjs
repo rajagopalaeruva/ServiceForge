@@ -41,7 +41,8 @@ describe("extractor: real repo documents", () => {
       "mem-x-adr-000", "mem-x-adr-001", "mem-x-adr-005",
       "mem-x-rule-booking-conflicts", "mem-x-rule-api-error-contract",
     ]) assert.ok(get(id), `missing ${id}`);
-    assert.equal(result.candidates.filter(c => c.id.startsWith("mem-x-adr-")).length, 6);
+    // The ADR index grows (6 rows when this was written, 18 now): at least the six named above, one candidate per row.
+    assert.ok(result.candidates.filter(c => c.id.startsWith("mem-x-adr-")).length >= 6);
   });
 
   it("skips sections that are not decisions, with a reason", () => {
