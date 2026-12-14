@@ -225,7 +225,11 @@ def render(session: str, data: dict[str, Any] | None, reason: str | None, window
             "repository add the turns that start inside a workflow's date range.", ""]
     if windows:
         lo, hi = min(w[0] for w in windows), max(w[1] for w in windows)
-        out += [f"Sessions read: {1 + others_read} (range {_ts(lo)} to {_ts(hi)} UTC)", ""]
+        # F4-12: "Sessions read" counts the sessions that have at least one turn in range; the files opened from disk are
+        # a second figure (by hand the floor is the earliest start of any workflow, in hook mode the start of the open one).
+        in_range = {t.get("session") for t in (other_turns or [])} | ({session} if any(in_ranges(t, windows) for t in turns) else set())
+        out += [f"Sessions read: {len(in_range)} (range {_ts(lo)} to {_ts(hi)} UTC); files opened: {1 + others_read}",
+                "In hook mode only sessions that overlap an open workflow are opened, so the rows of finished workflows can be lower than in a by-hand run.", ""]
     out += ["| Workflow | Stage | Sessions | Turns | Credits | Agent time (s) | Tool calls |", "|---|---|---:|---:|---:|---:|---:|"]
     acc = attribute([dict(t, session=session) for t in turns] + list(other_turns or []), windows)
     for (wf, stage), r in sorted(acc.items(), key=lambda kv: (kv[0][1] == OUTSIDE, kv[0])):

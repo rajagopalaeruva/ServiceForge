@@ -1044,6 +1044,74 @@ def credits_from_usage_log(log_path, workflow_id, stage):
     return na
 
 
+CREDITS_HEAD = "## Credits (final, run "
+
+
+def _log_time(text):
+    try:
+        return datetime.strptime(str(text).strip(), "%Y-%m-%d %H:%M:%S UTC").replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def credits_final_entry(s, log_path, run_no, at=None):
+    """F4-11: one appended block with the credits of every stage of the workflow, read from `sdlc-docs/usage-log.md` by
+    column name (the log is the interface). Returns (text, warning or None). A missing log gives `unavailable` rows. The
+    warning says the log is older than the last stage completion, or that its time is unknown. Turns after the last
+    stage completion are not in any stage row (the log's `outside stages` row), so the last stage can be low."""
+    na = "unavailable"
+    rows, updated = {}, None
+    try:
+        lines = Path(log_path).read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, ValueError):
+        lines = []
+    cols = None
+    wid = s.get("id")  # the folder name, e.g. migration-001, as the log's Workflow column
+    for ln in lines:
+        if ln.startswith("- Updated:"):
+            updated = ln[len("- Updated:"):].strip()
+        elif ln.startswith("|"):
+            cells = [c.strip() for c in ln.strip().strip("|").split("|")]
+            if cols is None:
+                if {"Workflow", "Stage", "Sessions", "Credits"} <= set(cells):
+                    cols = {name: i for i, name in enumerate(cells)}
+                continue
+            if len(cells) == len(cols) and cells[cols["Workflow"]] == wid:
+                cr, n = cells[cols["Credits"]], cells[cols["Sessions"]]
+                if re.fullmatch(r"[0-9]{1,12}(\.[0-9]{1,3})?", cr) and re.fullmatch(r"[0-9]{1,6}", n):
+                    rows[cells[cols["Stage"]]] = (float(cr), int(n))
+    when = updated if updated and re.fullmatch(r"[0-9: UTC-]{1,40}", updated) else None
+    done = [d for d in (_parse_iso(x.get("completed")) for x in s.get("stages", []) if isinstance(x, dict)) if d]
+    logt = _log_time(when) if when else None
+    warn = None
+    if lines and logt is None:
+        warn = "WARNING: the usage-log time is unknown; run `python ai-sdlc/scripts/pipeline.py usage-log` first."
+    elif logt is not None and done and logt < max(done):
+        warn = (f"WARNING: usage-log.md ({when}) is older than the last stage completion of {wid}; "
+                f"run `python ai-sdlc/scripts/pipeline.py usage-log` by hand and repeat `state credits`.")
+    out = [f"\n{CREDITS_HEAD}{run_no})", f"- Recorded: {at or now()}",
+           f"- Source: usage-log at {when or 'an unknown time'}" if lines else f"- Source: {na} (no usage-log.md)",
+           "- Stages with no usage-log row are `unavailable`. Turns after the last stage completion are not in any stage row, so the last stage can be lower than a by-hand count.",
+           "", "| Stage | Sessions | Credits |", "|---|---:|---:|"]
+    total = 0.0
+    for x in s.get("stages", []):
+        sid = x.get("id") if isinstance(x, dict) else None
+        if sid in rows:
+            total += rows[sid][0]
+            out.append(f"| {sid} | {rows[sid][1]} | {rows[sid][0]:.2f} |")
+        else:
+            out.append(f"| {sid} | {na} | {na} |")
+    out.append(f"\n- Total: {total:.2f}" if rows else f"\n- Total: {na}")
+    return "\n".join(out) + "\n", warn
+
+
+def _parse_iso(v):
+    try:
+        return datetime.fromisoformat(str(v).replace("Z", "+00:00")) if v else None
+    except ValueError:
+        return None
+
+
 def metrics_entry(s, stage, vals, at=None, credits=None):
     """One metrics.md block for a stage (ST-6). Time, attempts, rework and gate come from state.json; the rest from
     `vals` (tokens_in, tokens_out, files_*, index_status, verify). Unset values are written 'unavailable'.

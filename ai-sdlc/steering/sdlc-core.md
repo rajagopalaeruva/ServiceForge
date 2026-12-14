@@ -22,7 +22,7 @@ python ai-sdlc/scripts/pipeline.py guard-selftest       # ADR-008: checks the gu
 python ai-sdlc/scripts/aisdlc.py init --check           # installed agents, skills, hooks and steering equal their sources
 python -m unittest discover -s ai-sdlc/scripts/tests    # tests for the pipeline tools
 ```
-Every command except `guard-adr` also takes `--json`. A failing hook lets commands run, so run `guard-selftest` at session start.
+Every command except `guard-adr` also takes `--json`. A failing hook lets commands run, so run `guard-selftest` at session start. The guards also keep a local trace (written by the scripts, git-ignored `.log` files under `sdlc-docs/state/`: `trace.log` per workflow, `trace-unassigned.log`, `guard-allow.log`): one line per deny or ask (rule id, tier, tool name, command word, no arguments), a count of allowed calls per stage, and one line per `discovery run-commands` command. `AISDLC_TRACE=0` turns it off; `AISDLC_TRACE_DIR=<folder>` redirects it (tests and `guard-selftest` use these).
 
 ## Where framework things live
 | What | Where |

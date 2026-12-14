@@ -795,16 +795,40 @@ class Metrics(unittest.TestCase):
         self.run_cli("stage-done", "feature-099", at=T1)
         self.run_cli("approve", "feature-099", "--by", "Owner", at=T1)
 
-    def test_f3_19_approve_warns_when_the_stage_has_no_metrics_block_and_stays_ok(self):
+    def test_f5_6_approve_never_warns_about_metrics_the_next_stage_start_does(self):
         self.run_cli("stage-start", "feature-099", at=T0)
         code, out = self.run_cli("stage-done", "feature-099", at=T1)
         self.assertEqual(code, 0, out)
         self.assertNotIn("no metrics block", out)  # a gated stage: the block is written after the approve
         code, out = self.run_cli("approve", "feature-099", "--by", "Owner", at=T1)
         self.assertEqual(code, 0, out)
+        self.assertNotIn("no metrics block", out)  # F5-6: approve comes before `state metrics` in the documented order
+        code, out = self.run_cli("stage-start", "feature-099", at=T1)  # starts the stage after requirements
+        self.assertEqual(code, 0, out)
         self.assertIn("WARNING: no metrics block for stage requirements in feature-099/metrics.md", out)
         self.assertIn("state metrics feature-099 --stage requirements", out)
-        self.assertIn("audit, card, card-review, approve, metrics", out)
+        self.assertIn("audit, card, card-review, human choice, approve, audit, metrics", out)
+
+    def test_f5_6_no_warning_at_stage_start_when_the_previous_block_exists(self):
+        self.run_cli("stage-start", "feature-099", at=T0)
+        self.run_cli("stage-done", "feature-099", at=T1)
+        self.run_cli("approve", "feature-099", "--by", "Owner", at=T1)
+        self.run_cli("metrics", "feature-099", "--stage", "requirements")
+        code, out = self.run_cli("stage-start", "feature-099", at=T1)
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("no metrics block", out)
+
+    def test_f5_16_approve_warns_when_the_stage_has_no_audit_entry(self):
+        self.run_cli("stage-start", "feature-099", at=T0)
+        self.run_cli("stage-done", "feature-099", at=T1)
+        code, out = self.run_cli("approve", "feature-099", "--by", "Owner", at=T1)
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARNING: no audit entry for stage requirements in feature-099/audit.md", out)
+        # a differently named heading does not count; an exact stage id heading does
+        (self.folder / "audit.md").write_text("\n## Requirements review\n**Timestamp**: x\n---\n", encoding="utf-8")
+        self.assertIn("no audit entry for stage requirements", aisdlc._audit_warning(self.folder, "requirements"))
+        (self.folder / "audit.md").write_text("\n## requirements\n**Timestamp**: x\n---\n", encoding="utf-8")
+        self.assertIsNone(aisdlc._audit_warning(self.folder, "requirements"))
 
     def test_f3_19_no_warning_once_the_block_exists_for_that_stage(self):
         self.run_cli("metrics", "feature-099", "--stage", "requirements")  # block first, then the approve
@@ -819,12 +843,31 @@ class Metrics(unittest.TestCase):
         self.path.write_text("# Metrics\n\n## design\n- Recorded: x\n", encoding="utf-8")
         s = {"stages": [{"id": "requirements", "approval": {"state": "pending"}},
                         {"id": "build", "approval": {"state": "not_required"}}]}
-        self.assertIn("no metrics block for stage requirements", aisdlc._metrics_warning(self.folder, s, "approve", "requirements"))
+        self.assertIsNone(aisdlc._metrics_warning(self.folder, s, "approve", "requirements"))  # F5-6: never at approve
         self.assertIsNone(aisdlc._metrics_warning(self.folder, s, "stage-done", "requirements"))  # gated: block follows approve
         self.assertIn("stage build", aisdlc._metrics_warning(self.folder, s, "stage-done", "build"))
-        self.assertIsNone(aisdlc._metrics_warning(self.folder, s, "approve", "design"))  # stage not in state
+        self.assertIsNone(aisdlc._metrics_warning(self.folder, s, "stage-done", "design"))  # stage not in state
         self.path.unlink()  # unreadable or missing metrics.md counts as no block
         self.assertIn("stage build", aisdlc._metrics_warning(self.folder, s, "stage-done", "build"))
+
+    def test_f5_6_stage_start_and_check_contract(self):
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.path.write_text("# Metrics\n\n## design\n- Recorded: x\n", encoding="utf-8")
+        s = {"status": "in_progress", "stages": [{"id": "requirements", "status": "skipped"}, {"id": "design", "status": "done"},
+                                                 {"id": "build", "status": "done"}, {"id": "test", "status": "in_progress"}]}
+        w = aisdlc._metrics_warning
+        self.assertIsNone(w(self.folder, s, "stage-start", "requirements"))  # first stage: nothing before it
+        self.assertIsNone(w(self.folder, s, "stage-start", "design"))  # the one before is skipped, not done
+        self.assertIsNone(w(self.folder, s, "stage-start", "build"))  # design has its block
+        self.assertIn("stage build", w(self.folder, s, "stage-start", "test"))  # build is done and has none
+        self.assertIsNone(w(self.folder, s, "stage-start", "unknown"))
+        self.assertIsNone(w(self.folder, s, "check", "build"))  # workflow not done: no report
+        s["status"] = "done"
+        s["stages"][3]["status"] = "done"
+        self.assertIn("stage build", w(self.folder, s, "check", "build"))  # the last stage never gets a stage-start
+        self.assertIn("stage test", w(self.folder, s, "check", "test"))
+        self.assertIsNone(w(self.folder, s, "check", "design"))
+        self.assertIsNone(w(self.folder, s, "check", "requirements"))  # skipped
 
     def test_values_from_state_and_flags(self):
         self.make_stage_done()
@@ -912,6 +955,47 @@ class Metrics(unittest.TestCase):
         self.assertIn("can be stale", text)
         self.assertIn("pipeline.py usage-log", text)
 
+    def test_f4_11_credits_block_lists_every_stage_and_numbers_each_run(self):
+        self.make_stage_done()
+        self.write_log(self.LOG.replace("2026-12-12 15:31:00", "2099-01-01 00:00:00"))
+        code, out = self.run_cli("credits", "feature-099")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("WARNING", out)
+        text = self.path.read_text(encoding="utf-8")
+        self.assertIn("\n## Credits (final, run 1)\n", text)
+        self.assertIn("- Source: usage-log at 2099-01-01 00:00:00 UTC", text)
+        self.assertIn("| requirements | 4 | 3.42 |", text)
+        self.assertIn("| adr | 1 | 0.50 |", text)
+        self.assertIn("| build | unavailable | unavailable |", text)  # a stage with no row
+        self.assertIn("- Total: 3.92", text)
+        self.assertEqual(self.run_cli("credits", "feature-099")[0], 0)  # append-only: a second run is a second block
+        text = self.path.read_text(encoding="utf-8")
+        self.assertIn("## Credits (final, run 2)", text)
+        self.assertEqual(text.count("## Credits (final, run 1)"), 1)
+        s = json.loads((self.folder / "state.json").read_text(encoding="utf-8"))
+        self.assertIsNotNone(aisdlc._metrics_warning(self.folder, {**s, "status": "done"}, "check", "requirements"))  # a Credits heading is not a stage block
+
+    def test_f4_11_credits_warns_when_the_log_is_older_than_the_last_completion_or_has_no_time(self):
+        self.make_stage_done()
+        self.write_log(self.LOG.replace("2026-12-12 15:31:00", "2020-01-01 00:00:00"))
+        code, out = self.run_cli("credits", "feature-099")
+        self.assertEqual(code, 0, out)
+        self.assertIn("older than the last stage completion", out)
+        self.write_log(self.LOG.replace("- Updated: 2026-12-12 15:31:00 UTC\n", "- Updated: soon\n"))
+        code, out = self.run_cli("credits", "feature-099")
+        self.assertEqual(code, 0, out)
+        self.assertIn("usage-log time is unknown", out)
+        self.assertIn("usage at an unknown time".replace("usage at", "usage-log at"), self.path.read_text(encoding="utf-8"))
+
+    def test_f4_11_credits_without_a_log_and_dry_run(self):
+        self.make_stage_done()
+        self.assertEqual(self.run_cli("credits", "feature-099", "--dry-run")[0], 0)
+        self.assertFalse(self.path.exists())
+        self.assertEqual(self.run_cli("credits", "feature-099")[0], 0)
+        text = self.path.read_text(encoding="utf-8")
+        self.assertIn("- Source: unavailable (no usage-log.md)", text)
+        self.assertIn("- Total: unavailable", text)
+
     def test_credits_reader_never_raises(self):
         self.assertEqual(S.credits_from_usage_log(self.root / "nope.md", "w", "s"), "unavailable")
         (self.root / "bin.md").write_bytes(b"\xff\xfe\x00|||")
@@ -984,9 +1068,11 @@ class Writer(unittest.TestCase):
 
     def test_migration_definition_is_active_with_guides_flow3(self):
         w = aisdlc.read_yaml(KIT / "workflows" / "migration.yaml")
-        self.assertEqual((w["status"], w["version"]), ("active", "0.3.0"))
+        self.assertEqual((w["status"], w["version"]), ("active", "0.3.1"))
         ids = [s["id"] for s in w["stages"]]
         self.assertEqual(ids, ["assessment", "poc", "transformation", "validation", "commit", "push-review", "pull-request", "cutover"])
+        by = {s["id"]: s for s in w["stages"]}
+        self.assertEqual(by["transformation"]["findings"], ["transformation-notes.md"])  # F5-22: the card reads its review rows
         for s in w["stages"]:
             self.assertTrue(s.get("phase"), s["id"])
             for g in s["guides"]:
@@ -995,7 +1081,8 @@ class Writer(unittest.TestCase):
                     self.assertIn(g, aisdlc.STAGE_REQUIRED)
         for rel in ("migration/targets/java-21.md", "migration/targets/spring-boot-4.md", "migration/targets/react.md"):
             self.assertIn(rel, aisdlc.STAGE_REQUIRED)
-        self.assertTrue((KIT / "workflows" / "history" / "migration-0.3.0.yaml").is_file())
+        for v in ("0.3.0", "0.3.1"):
+            self.assertTrue((KIT / "workflows" / "history" / f"migration-{v}.yaml").is_file(), v)
 
     def test_cli_flow_and_resume(self):
         self.state("init", "feature", "99", "--slug", "demo")

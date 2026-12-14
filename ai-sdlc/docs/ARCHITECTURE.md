@@ -16,7 +16,7 @@ The target is the owner's "Unified AI-Driven SDLC Orchestration Framework" (refe
 | Orchestration engine | Bug fix | bug-fix route in `ai-sdlc/docs/orchestration.md`; `sdlc-docs/state/workflows/` | in place |
 | Orchestration engine | Technical debt | `pipeline/workflows/tech-debt.md`, `pipeline/debt/` | missing (wave 1) |
 | Orchestration engine | Migration | `pipeline/workflows/modernization.md`, `pipeline/migrations/` | missing (wave 4) |
-| Orchestration engine | Review | Reviewer agent, four modes (`.claude/skills/review-skill/`) | in place |
+| Orchestration engine | Review | Reviewer agent, five modes (`.claude/skills/review-skill/`) | in place |
 | Orchestration engine | Release | out of scope for this training repo (`ai-sdlc/docs/phases.md`, phase 8) | not planned |
 | Shared services | Agent and skills engine | `.claude/agents/` (canonical), `.claude/skills/`; wrappers `.github/agents/`, `.github/prompts/` | partial: no execution contracts; one canonical set plus two wrapper sets (`.github/agents`, `.github/prompts`) kept by hand and not fully in step (wave 1) |
 | Shared services | State management | statuses inside artifacts; `python ai-sdlc/scripts/pipeline.py status` derives the phase; `sdlc-docs/state/runs/` | partial: no checkpoint, resume, isolation or integrity check (wave 2) |

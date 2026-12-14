@@ -26,6 +26,7 @@ from aisdlc_lib import state as st  # noqa: E402
 from aisdlc_lib import discovery as dc  # noqa: E402
 from aisdlc_lib import card as cd  # noqa: E402
 from aisdlc_lib.miniyaml import YamlError, loads  # noqa: E402
+from pipeline_tools import trace as tr  # noqa: E402  (trace of a run, fix loop 2 group G; standard library only)
 
 KIT = Path(__file__).resolve().parents[1]  # ai-sdlc/
 ROOT = Path(__file__).resolve().parents[2]  # repository root
@@ -469,13 +470,25 @@ def _touch_checkpoint(folder, defn, cmd, at):
 
 
 def _metrics_warning(folder, s, cmd, stage):
-    """F3-19: a warning (never a failure) when `metrics.md` has no `## <stage>` block. `approve` always warns: the gate
-    order is approve, then `state metrics`. `stage-done` warns only for a stage without a human gate, because no
-    approve follows it. Returns the text, or None."""
-    sd = next((x for x in s.get("stages", []) if isinstance(x, dict) and x.get("id") == stage), None)
-    if sd is None:
+    """F3-19, F5-6: a warning (never a failure) when `metrics.md` has no `## <stage>` block. The gate order is audit, card,
+    card-review, human choice, approve, audit, metrics, so the block follows `approve` and `approve` never warns.
+    `stage-done` warns for a stage without a human gate (no approve follows it). `stage-start` warns about the stage
+    immediately before the one started, when that stage is `done` (not `skipped`). `check` warns for a `done` stage once
+    the workflow is `done` (the last stage has no next `stage-start`). Returns the text, or None."""
+    stages = [x for x in s.get("stages", []) if isinstance(x, dict)]
+    if cmd == "stage-start":  # `stage` is the stage that was started; look at the one before it
+        i = next((n for n, x in enumerate(stages) if x.get("id") == stage), None)
+        if not i:
+            return None
+        stage = stages[i - 1].get("id")
+    sd = next((x for x in stages if x.get("id") == stage), None)
+    if sd is None or cmd == "approve":
         return None
     if cmd == "stage-done" and (sd.get("approval") or {}).get("state") != "not_required":
+        return None
+    if cmd in ("stage-start", "check") and sd.get("status") != "done":
+        return None
+    if cmd == "check" and s.get("status") != "done":
         return None
     try:
         lines = (Path(folder) / "metrics.md").read_text(encoding="utf-8-sig").splitlines()
@@ -486,7 +499,21 @@ def _metrics_warning(folder, s, cmd, stage):
     wid = Path(folder).name
     return (f"WARNING: no metrics block for stage {stage} in {wid}/metrics.md. Run "
             f"`python ai-sdlc/scripts/aisdlc.py state metrics {wid} --stage {stage}` "
-            f"(gate order: audit, card, card-review, approve, metrics).")
+            f"(gate order: audit, card, card-review, human choice, approve, audit, metrics).")
+
+
+def _audit_warning(folder, stage):
+    """F5-16: a warning (never a failure) at `approve` when `audit.md` has no `## <stage>` entry (exact stage id)."""
+    try:
+        lines = (Path(folder) / "audit.md").read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, ValueError):
+        lines = []
+    if any(ln.strip() == f"## {stage}" for ln in lines):
+        return None
+    wid = Path(folder).name
+    return (f"WARNING: no audit entry for stage {stage} in {wid}/audit.md. Run "
+            f"`python ai-sdlc/scripts/aisdlc.py state audit {wid} --stage {stage} ...` before the approve "
+            f"(the entry heading is the stage id).")
 
 
 def cmd_state(args, kit):
@@ -562,6 +589,10 @@ def cmd_state(args, kit):
         if c == "check":
             errs = st.validate(s, defn, folder.name) + st.consistency(s, folder, adr_dir) + st.hash_findings(s, root)
             print("\n".join(errs) if errs else f"STATE OK ({wid})")
+            for x in s.get("stages", []):  # F5-6: the last stage has no next stage-start, so `check` reports a missing block once the workflow is done
+                w = _metrics_warning(folder, s, "check", x.get("id")) if isinstance(x, dict) else None
+                if w:
+                    print(w)
             return 1 if errs else 0
         if args.dry_run and c in ("audit", "render"):
             print(f"{c} dry run: nothing written ({wid})")
@@ -599,6 +630,27 @@ def cmd_state(args, kit):
                 _touch_checkpoint(folder, defn, "metrics", args.at)
             print(f"metrics entry appended ({wid})")
             return 0
+        if c == "credits":  # F4-11: append a numbered "Credits (final, run N)" block to metrics.md from a fresh usage-log
+            log = folder.parent.parent.parent / "usage-log.md"  # sdlc-docs/usage-log.md
+            path = folder / "metrics.md"
+            if args.dry_run:
+                text, warn = st.credits_final_entry(s, log, 1, args.at)
+                print(f"credits dry run: nothing written ({wid})")
+                return 0
+            with st.Lock(folder):
+                s = st.load(folder)  # reload under the lock
+                old = path.read_text(encoding="utf-8-sig") if path.is_file() else ""
+                n = len(re.findall(r"^## Credits \(final, run [0-9]+\)$", old, re.M)) + 1
+                text, warn = st.credits_final_entry(s, log, n, args.at)
+                with open(path, "a", encoding="utf-8", newline="\n") as fh:
+                    if not old:
+                        fh.write(st.METRICS_HEADER)
+                    fh.write(text)
+                _touch_checkpoint(folder, defn, "metrics", args.at)
+            if warn:
+                print(warn)
+            print(f"credits block {n} appended ({wid})")
+            return 0
         if c == "resume":
             print(st.resume_text(s, _rework_cap(kit, s["workflow"]["id"], s["current_stage"]) if s.get("current_stage") else None))
             return 0
@@ -634,8 +686,13 @@ def cmd_state(args, kit):
                     raise st.StateError("dry run: the result would be invalid: " + "; ".join(bad[:3]))
             else:
                 st.write(folder, s, defn)
-                if c in ("approve", "stage-done"):
-                    warn = _metrics_warning(folder, s, c, args.stage or approved_stage)
+                if c in ("stage-done", "stage-start"):
+                    warn = _metrics_warning(folder, s, c, args.stage or (approved_stage if c == "stage-done" else s["current_stage"]))
+                    if warn:
+                        print(warn)
+                    tr.fold_allow(tr.state_dir(root), folder.name, s)  # G: count the allowed tool calls of the window (never raises)
+                if c == "approve":  # F5-16: the audit entry of the stage comes before the approve
+                    warn = _audit_warning(folder, args.stage or approved_stage)
                     if warn:
                         print(warn)
                 if c == "approve":  # A2: the owner's approval is the verification of that stage's built tasks
@@ -710,10 +767,13 @@ def cmd_discovery(args, kit):
                 print(f"files added with no fact: {r['unseen_total']}")
             return 0
         if c == "run-commands":
-            doc = dc.run_commands(root, args.at)
+            doc = dc.run_commands(root, args.at, args.out)
+            tr.record_run_commands(tr.state_dir(root), doc["results"])  # G: one event per command (never raises)
             for x in doc["results"]:
-                print(f"{x['name']}: " + ("unavailable" if x["exit_code"] is None else f"exit {x['exit_code']}") + f" ({x['seconds']}s)")
-            print(f"results written to {dc.RESULTS}")
+                cn = x.get("counts")
+                print(f"{x['name']}: " + ("unavailable" if x["exit_code"] is None else f"exit {x['exit_code']}") + f" ({x['seconds']}s)"
+                      + (f", tests {cn['tests']}, failures {cn['failures']}, skipped {cn['skipped']}" if cn else ""))
+            print(f"results written to {args.out or dc.RESULTS}")
             return 0
     except dc.DiscoveryError as e:
         print(f"discovery {c}: {e}")
@@ -794,7 +854,7 @@ def main(argv=None):
     z = sub.add_parser("state")
     z.add_argument("command", choices=["init", "stage-start", "stage-done", "approve", "reject", "skip", "fail",
                                        "block", "unblock", "rework", "defer", "undefer", "abandon", "checkpoint",
-                                       "migrate-workflow", "import", "check", "render", "resume", "schema", "set-plan", "audit", "delivery", "spec-change", "metrics",
+                                       "migrate-workflow", "import", "check", "render", "resume", "schema", "set-plan", "audit", "delivery", "spec-change", "metrics", "credits",
                                        "card", "card-review", "task"])
     z.add_argument("items", nargs="*")
     z.add_argument("--root", default=".")
@@ -819,7 +879,7 @@ def main(argv=None):
     d.add_argument("command", choices=["check", "status", "scan", "approve", "baseline", "impact", "run-commands"])
     d.add_argument("items", nargs="*")
     d.add_argument("--root", default=".")
-    for o in ("since", "to", "by", "note", "at"):
+    for o in ("since", "to", "by", "note", "at", "out"):
         d.add_argument(f"--{o}")
     d.add_argument("--threshold", type=float, default=0.30)
     d.add_argument("--refresh", action="store_true")

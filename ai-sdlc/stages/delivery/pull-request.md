@@ -9,7 +9,7 @@
    - `git ls-remote origin <branch>`. If the branch is not on the remote, stop the stage with "not pushed".
    - `git rev-parse HEAD` equals the hash from `ls-remote`.
    - `git status --porcelain` lists only `state.json`, `state.md` and `audit.md` of this workflow.
-2. **Base branch (DL-4).** Read it from the repo (`git symbolic-ref refs/remotes/origin/HEAD`) and show it. Never assume `master` or `main`.
+2. **Base branch (DL-4).** Read it from the repo (`git symbolic-ref refs/remotes/origin/HEAD`) and show it. Never assume `master` or `main`. For a stacked branch (a migration cut from the previous migration's branch) the base is the branch the run plan names (the previous migration branch), not `origin/HEAD`.
 3. **Prepare the text.** Write the pull request title and body from the workflow's records (`spec.md` and `plan.md` for feature, `bug.md` for bug, the stage output files for tech-debt and migration): what changed, how it was verified (the test evidence section), the review result, known limits. No local paths, process ids or temp file names.
 4. **GitHub access (DL-2).** Run `gh auth status`. If it fails, record `not_configured`, and give the human the text to paste into the browser. If it works, give the human the exact `gh pr create --base <base> --head <branch> --title ... --body-file ...` command. Do not run it.
 5. **Approval.** Show the review result, the title and the body. The human approves them, then opens the pull request.

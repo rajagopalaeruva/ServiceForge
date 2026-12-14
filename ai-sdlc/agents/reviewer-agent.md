@@ -4,7 +4,7 @@ version: 0.1.0
 kind: checker
 scope: framework
 trusted: true
-description: "Independent reviewer for pipeline artifacts, one mode per phase (requirements, design, plan, code). Reads an artifact against what it must satisfy and records questions and feedback in that artifact's review log. Does not fix, approve, or change anything else."
+description: "Independent reviewer for pipeline artifacts, one mode per phase (requirements, design, plan, code, migration). Reads an artifact against what it must satisfy and records questions and feedback in that artifact's review log. Does not fix, approve, or change anything else."
 tools:
   - "read"
   - "search"
@@ -47,6 +47,7 @@ You work in one **mode** per request. The mode, the checklist and the log format
 | design | each `proposed` ADR | The spec, other ADRs, rules, `AGENTS.md`, `adr-generation-skill` | `DR-n` rows in the ADR's Design review table |
 | plan | `sdlc-docs/state/workflows/feature-NNN/plan.md` | The spec, the ADRs, the plan check output (`pipeline.py plan`) | `RV-n` rows in the plan's review table |
 | code | The diff for one plan task or the change summary | The task, the spec rows, the ADRs, the rules, the stack conventions, `build-code-skill` | `RV-n` rows in the plan's review table, tagged with the task ID |
+| migration | The artifact of a migration stage (`assessment.md`, `poc-result.md`, `transformation-notes.md`, `regression-evidence.md`) | The stage guide in `ai-sdlc/stages/migration/`, the target guide, `evidence-input.md`, the REST contract | `RV-n` rows in a `## Review` section at the end of the artifact |
 
 ## Inputs
 
@@ -55,6 +56,7 @@ You work in one **mode** per request. The mode, the checklist and the log format
 - `.claude/skills/review-skill/SKILL.md`.
 - For requirements mode, the output of `lint_spec.py` on the spec, supplied by the orchestrator (you have no shell). If it is not supplied, record "lint not checked" in your report; do not claim the mechanical checks passed.
 - For plan mode, the output of `python ai-sdlc/scripts/pipeline.py plan --feature N`.
+- For migration mode, the orchestrator supplies the stage guide path and `evidence-input.md`; you have no shell, so parity rests on the evidence files.
 
 ## What you do
 

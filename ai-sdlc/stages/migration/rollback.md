@@ -10,4 +10,4 @@ The tag `<workflow-id>-base`: the commit before the first change of this migrati
 4. Record the decision and the reason in `audit.md`. Then the human chooses: `state rework --to <stage>` when the migration continues, `state abandon` when it stops (both are `aisdlc.py state` commands). `rework` resets the state of the stages; it does not change any file, so check that the tree and the state agree afterwards.
 5. Check the result by running the baseline commands from `assessment.md` and compare with the baseline numbers.
 ## What can be lost
-State it in `rollback.md` of the workflow: work after the tag, and any change that is not in git (local config, installed JDK or tool versions).
+State it in `rollback.md` of the workflow: work after the tag, and any change that is not in git (local config, installed JDK or tool versions). Write paths relative to the repository root; an absolute local path (a drive letter or a home folder) in `rollback.md` makes the push scan warn.

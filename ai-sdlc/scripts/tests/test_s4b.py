@@ -255,6 +255,35 @@ class TestScan(Repo):
         self.assertEqual(len(hist), 1)
         self.assertIn(pid, hist[0].read_text(encoding="utf-8"))
         self.assertEqual(self.errs(), "")
+    def test_f4_5_refresh_rewrites_only_files_that_change_and_keeps_their_line_ending(self):
+        D.scan_into_ledger(self.root, at="2026-12-09T10:00:00Z")
+        rows = self.rows()
+        pid = next(r["id"] for r in rows if r["source"]["path"] == "server/pom.xml")
+        kid = next(r["id"] for r in rows if r["source"]["path"] == "client/package.json")
+        v = lambda fid: json.dumps({"fact": fid, "verdict": "validated", "method": "cross-check", "evidence": "e", "by": "validator-agent", "at": "2026-12-09"})  # noqa: E731
+        a, b, ap = self.root / D.VERDICTS / "a.jsonl", self.root / D.VERDICTS / "b.jsonl", self.root / D.APPROVALS
+        a.parent.mkdir(parents=True, exist_ok=True)
+        a.write_bytes((v(pid) + "\r\n" + v(kid) + "\r\n").encode("utf-8"))  # CRLF, loses the pom row
+        b.write_bytes((v(kid) + "\r\n").encode("utf-8"))  # CRLF, loses nothing
+        ap.write_bytes(b'{"fact": "' + kid.encode() + b'", "by": "Owner", "at": "2026-12-09"}\r\n')  # CRLF, loses nothing
+        facts = self.root / D.LEDGER
+        facts.write_bytes(facts.read_bytes().replace(b"\n", b"\r\n"))  # a CRLF working copy, like autocrlf=true
+        commit(self.root)
+        self.refresh()  # the repository fact names the commit, so the facts file changes once; the verdict files keep their rows
+        keep = {p: p.read_bytes() for p in (a, b, ap, facts)}
+        self.refresh()  # nothing changed in the tree: no file is touched
+        self.assertEqual({p: p.read_bytes() for p in keep}, keep)
+        write(self.root, "server/pom.xml", POM.replace("17", "21"))
+        commit(self.root)
+        self.refresh()  # the pom fact changes: only a.jsonl loses a row, and the facts file is rebuilt
+        self.assertEqual(b.read_bytes(), keep[b])  # untouched
+        self.assertEqual(ap.read_bytes(), keep[ap])  # untouched
+        self.assertEqual(a.read_bytes(), (v(kid) + "\r\n").encode("utf-8"))  # CRLF kept
+        new_facts = facts.read_bytes()
+        self.assertIn(b"\r\n", new_facts)
+        self.assertNotIn(b"\n", new_facts.replace(b"\r\n", b""))  # no bare LF mixed in
+        self.assertEqual(self.errs(), "")
+
     def test_refresh_deleted_folder_with_derived_fact_refuses(self):
         D.scan_into_ledger(self.root, at="2026-12-09T10:00:00Z")
         cid = next(r["id"] for r in self.rows() if r["source"]["path"] == "client")
@@ -435,6 +464,71 @@ class TestRunCommands(Repo):
         with self.assertRaises(D.DiscoveryError) as cm:
             D.run_commands(self.root)
         self.assertIn("not clean", str(cm.exception))
+
+
+MAVEN_PATTERN = r"'Tests run: (?P<tests>\d+), Failures: (?P<failures>\d+), Errors: \d+, Skipped: (?P<skipped>\d+)$'"
+FAKE_MAVEN = ("print('Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1 s')\n"
+              "print('Tests run: 5, Failures: 1, Errors: 0, Skipped: 2')\n")
+
+
+class TestRunCommandsCounts(Repo):
+    """Loop 2 group A: `count` pattern and `--out` (F5-1, F5-3, F5-9)."""
+    def project(self, count=None, extra=""):
+        text = ("discovery_roots:\n  - server\ndiscovery_exclude:\n  - server/target\nvalidation_commands:\n"
+                "  - name: backend-tests\n    run: [\"python\", \"fake_maven.py\"]\n    cwd: server\n")
+        if count:
+            text += "    count: %s\n" % count
+        write(self.root, "server/fake_maven.py", FAKE_MAVEN)
+        write(self.root, D.PROJECT_FILE, text + extra)
+        commit(self.root)
+
+    def test_counts_use_the_last_match_from_a_real_maven_pattern(self):
+        self.project(MAVEN_PATTERN)
+        doc = D.run_commands(self.root)
+        self.assertEqual(doc["results"][0]["counts"], {"tests": 5, "failures": 1, "skipped": 2})
+
+    def test_no_pattern_no_counts_key(self):
+        self.project()
+        self.assertNotIn("counts", D.run_commands(self.root)["results"][0])
+
+    def test_no_match_or_a_missing_group_gives_no_counts_never_zeros(self):
+        self.project("'nothing like this'")
+        self.assertNotIn("counts", D.run_commands(self.root)["results"][0])
+        self.project(r"'Tests run: (?P<tests>\d+)'")
+        self.assertNotIn("counts", D.run_commands(self.root)["results"][0])
+
+    def test_invalid_pattern_names_the_command_and_runs_nothing(self):
+        self.project("'(unclosed'")
+        with self.assertRaises(D.DiscoveryError) as cm:
+            D.run_commands(self.root)
+        self.assertIn("backend-tests", str(cm.exception))
+        self.assertFalse((self.root / D.RESULTS).exists())
+
+    def test_out_writes_there_and_leaves_the_default_file_alone(self):
+        self.project(MAVEN_PATTERN)
+        doc = D.run_commands(self.root, out="sdlc-docs/state/workflows/migration-001/commands.json")
+        p = self.root / "sdlc-docs/state/workflows/migration-001/commands.json"
+        self.assertEqual(json.loads(p.read_text(encoding="utf-8"))["results"][0]["counts"]["tests"], 5)
+        self.assertFalse((self.root / D.RESULTS).exists())
+        self.assertEqual(doc["results"][0]["exit_code"], 0)
+
+    def test_out_path_rules(self):
+        self.project()
+        for bad in ("../x.json", "sdlc-docs/../x.json", "/abs/x.json", "C:/x.json", "C:\\x.json", "server/x.json", "x.json",
+                    "sdlc-docs", "sdlc-docs//x.json", "sdlc-docs/./x.json"):
+            with self.assertRaises(D.DiscoveryError, msg=bad):
+                D.run_commands(self.root, out=bad)
+        (self.root / "sdlc-docs/state/d").mkdir(parents=True)
+        with self.assertRaises(D.DiscoveryError):
+            D.run_commands(self.root, out="sdlc-docs/state/d")
+        self.assertFalse((self.root / D.RESULTS).exists())
+
+    def test_cli_out_option(self):
+        self.project(MAVEN_PATTERN)
+        code, text = cli("discovery", "run-commands", "--out", "sdlc-docs/state/commands.json", "--root", str(self.root))
+        self.assertEqual(code, 0, text)
+        self.assertIn("tests 5, failures 1, skipped 2", text)
+        self.assertIn("sdlc-docs/state/commands.json", text)
 
 
 class TestFramework(unittest.TestCase):

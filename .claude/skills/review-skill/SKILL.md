@@ -1,6 +1,6 @@
 ---
 name: review-skill
-description: Use whenever reviewing a pipeline artifact (spec, ADR, work plan or code change). This is the Reviewer agent's primary skill. Defines the four review modes, the checklist for each, severity levels and the review-log formats.
+description: Use whenever reviewing a pipeline artifact (spec, ADR, work plan or code change). This is the Reviewer agent's primary skill. Defines the five review modes, the checklist for each, severity levels and the review-log formats.
 ---
 
 # Review Skill
@@ -11,7 +11,7 @@ description: Use whenever reviewing a pipeline artifact (spec, ADR, work plan or
 - Do not use it to write or fix an artifact, or to set `Approved` or `accepted`.
 - If the artifact, or a file the mode names (spec, ADRs, rules, plan), cannot be read, say so and stop; do not review from memory.
 - If `python ai-sdlc/scripts/pipeline.py plan --feature <n>` fails to run, as opposed to reporting a finding, record it as "not checked" and raise a Question; do not treat it as a pass.
-- If the mode is unclear, ask which of the four modes applies.
+- If the mode is unclear, ask which of the five modes applies.
 
 ## Principles
 
@@ -38,7 +38,7 @@ description: Use whenever reviewing a pipeline artifact (spec, ADR, work plan or
 |---|---|---|---|---|---|---|
 | DR-1 | Considered Options, Option B | Major | Option B's disadvantage is not tied to a driver. Name which driver it fails. | reviewer-agent (design) | | Open |
 
-**Spec, plan, code (requirements, plan, code modes)**, in the artifact's existing review table (`RV-n`). For code mode add the task ID at the start of the Item cell (`T-2: …`). Status values: Open, Resolved, Rejected (with a reason), Carried (the owner accepted it open at an earlier gate). Only the maker writes a Resolution; the reviewer confirms it. Every review table, including one in a separate review file (`design/design-review.md`, `review/code-review.md`), uses the seven-column header above in that order; the gate card reads columns by header name and reports a table it cannot read as NOT READABLE. A check that passed has Severity `n/a`.
+**Spec, plan, code, migration (requirements, plan, code, migration modes)**, in the artifact's existing review table (`RV-n`; for migration mode a `## Review` section at the end of the artifact). For code mode add the task ID at the start of the Item cell (`T-2: …`). Status values: Open, Resolved, Rejected (with a reason), Carried (the owner accepted it open at an earlier gate). Only the maker writes a Resolution; the reviewer confirms it. Every review table, including one in a separate review file (`design/design-review.md`, `review/code-review.md`), uses the seven-column header above in that order; the gate card reads columns by header name and reports a table it cannot read as NOT READABLE. A check that passed has Severity `n/a`.
 
 ## Modes
 
@@ -50,6 +50,7 @@ Pick the mode from the artifact, then read only that file (do not load the other
 | ADR | Design | `references/design-mode.md` |
 | Work plan | Plan | `references/plan-mode.md` |
 | Code change for a plan task | Code | `references/code-mode.md` |
+| Migration stage artifact | Migration | `references/migration-mode.md` |
 
 Each file lists what the mode is checked against, the checklist and an example log item.
 

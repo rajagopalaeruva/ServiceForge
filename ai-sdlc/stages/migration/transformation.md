@@ -8,9 +8,9 @@
 1. Read the approved `assessment.md`, `compatibility-report.md`, `poc-result.md` and the target guide. Plan the steps in the order the target guide gives; one reason to change per step.
 2. After each step run the build and the tests (detached, output to a file, no port 8080) and write the result next to the step in a note file `<workflow-folder>/transformation-notes.md` (step, files changed, command, exit code, counts). A step that makes the counts worse than the baseline is fixed or undone before the next step.
 3. Stop and report if a step fails twice for the same cause: write the cause and the options, and ask the human. Do not widen the scope to make a test pass; do not edit or delete a test to pass.
-4. When all steps pass, list every changed file by category (build, source, test, config, docs) at the end of `transformation-notes.md`. This is the output `build-change`; the changed product files are the output `code`.
+4. When all steps pass, list every changed file by category (build, source, test, config, docs) at the end of `transformation-notes.md`. This is the output `build-change`; the changed product files are the output `code`. If the migration changed a build command, a path or a test folder, say so there: the owner updates `validation_commands` in `project.yaml` before the `commit` stage (a stale command makes later evidence wrong). Paths in the notes, the gate snapshot and every diff are relative to the repository root; never write an absolute local path.
 5. Do not commit. Commits happen in the `commit` stage.
-6. Ask the orchestrator to dispatch the reviewer-agent in code mode (the checklist is this guide, the approved assessment and the REST contract). The reviewer records `RV-n` rows in a `## Review` section at the end of `transformation-notes.md`; fix every Blocker and Major (rework cycles are capped, KADR-007).
+6. Ask the orchestrator to dispatch the reviewer-agent in migration mode (with the approved assessment and the REST contract). The reviewer records `RV-n` rows in a `## Review` section at the end of `transformation-notes.md`; fix every Blocker and Major (rework cycles are capped, KADR-007).
 ## Output
 The changed product files, `transformation-notes.md` with its review rows.
 ## Ends

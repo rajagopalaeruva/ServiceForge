@@ -287,6 +287,32 @@ class MultiSession(Case):
         self.run_log(hook=True, stdin_text=json.dumps({"session_id": SID}))
         self.assertIn("Sessions read: 1", self.text())
 
+    def test_f4_12_sessions_read_counts_sessions_with_turns_in_range_and_files_opened_is_the_second_figure(self):
+        self.two_stage_workflow()  # finished: requirements :00-:10, design :30-:40
+        self.session([usage(5, "a", 1.0, 1000)], sid=SID, ws="ws-1", mtime=NEW)
+        self.session([usage(55, "b", 9.0, 1000)], sid=SID2, ws="ws-2", mtime=NEW - 100)  # opened, but its turn is after the last completion
+        self.run_log()
+        t = self.text()
+        self.assertIn("Sessions read: 1 (range 2026-11-25 10:00:00 to 2026-11-25 10:00:40 UTC); files opened: 2", t)
+        self.assertNotIn("9.00", t.split("## Per turn")[0])  # the other session's turn is after the range: not added
+
+    def test_f4_12_hook_and_by_hand_differ_for_a_finished_workflow_in_an_older_session_and_the_log_says_so(self):
+        self.workflow("feature-001", [stage("requirements", first=iso(0), completed=iso(10))])  # finished
+        self.workflow("feature-002", [stage("design", first=iso(30))])  # open
+        t_mid = datetime(2026, 11, 25, 10, 0, 20, tzinfo=timezone.utc).timestamp()  # written before the open workflow started
+        self.session([usage(35, "a", 1.0, 1000)], sid=SID, ws="ws-1", mtime=NEW)
+        self.session([usage(5, "b", 2.0, 1000)], sid=SID2, ws="ws-2", mtime=t_mid)  # turns of the finished workflow
+        self.run_log(hook=True, stdin_text=json.dumps({"session_id": SID}))
+        hook_text = self.text()
+        self.assertIn("Sessions read: 1 (range", hook_text)
+        self.assertIn("files opened: 1", hook_text)
+        self.assertIn("rows of finished workflows can be lower", hook_text)
+        self.assertEqual(self.row("feature-002", "design")[3:5], ["1", "1.00"])
+        self.assertNotIn("| feature-001 | requirements |", hook_text)  # hook mode did not read the older session
+        self.run_log()  # by hand
+        self.assertIn("Sessions read: 2 (range", self.text())
+        self.assertEqual(self.row("feature-001", "requirements")[3:5], ["1", "2.00"])
+
     def open_workflow(self):
         self.workflow("feature-001", [stage("requirements", first=iso(0), completed=iso(10)), stage("design", first=iso(30))])
 
@@ -299,7 +325,8 @@ class MultiSession(Case):
         self.session([usage(5, "b", 2.0, 1000)], sid=SID2, ws="ws-2", mtime=t_mid)  # requirements chat
         self.run_log(hook=True, stdin_text=json.dumps({"session_id": SID}))
         t = self.text()
-        self.assertIn("Sessions read: 2", t)
+        self.assertIn("Sessions read: 1 (range", t)  # F4-12: the current session's turn (:45) is after the range
+        self.assertIn("files opened: 2", t)  # but both files were opened
         self.assertEqual(self.row("feature-001", "requirements")[2:5], ["1", "1", "2.00"])
 
     def test_hook_cap_counts_the_other_sessions_only_and_keeps_the_last_good_log(self):

@@ -231,7 +231,8 @@ def parse_findings(findings, optional=()):
                 if label not in no_status:
                     no_status.append(label)
             carried = status.startswith("carried")
-            closed = carried or (status.startswith(CLOSED_WORDS) and "verify" not in status)  # "Resolved, to verify" stays open
+            # "Resolved, to verify" and "Resolved, awaiting owner answer" (F5-12) stay open
+            closed = carried or (status.startswith(CLOSED_WORDS) and not any(w in status for w in ("verify", "awaiting")))
             rows.append({"id": tag + c[0], "item": c[head["item"]] if head["item"] is not None else c[0],
                          "severity": sev, "comment": c[head["comment"]] if head["comment"] is not None else "",
                          "open": not closed, "carried": carried, "file": label})
