@@ -7,6 +7,14 @@ const round = n => Math.round(n * 1e6) / 1e6;
 // A sentence ends at . ! or ? followed by whitespace and then an uppercase letter or a digit, so "e.g. the" does not end one.
 const firstSentence = s => s.split(/(?<=[.!?])\s+(?=[A-Z0-9])/)[0];
 
+// Brief disclosure: id, the first sentence (at most BRIEF_CHARS) and the status when it is not current. The full record is fetched with `cli.mjs show --id <id>`.
+const BRIEF_CHARS = 160;
+function briefLine(rec) {
+  let s = firstSentence(rec.summary);
+  if (s.length > BRIEF_CHARS) s = `${s.slice(0, BRIEF_CHARS).replace(/\s+\S*$/, "")}...`;
+  return `- [${rec.id}] ${s}${rec.status === "current" ? "" : ` (${rec.status})`}`;
+}
+
 function line(rec, summary) {
   return `- [${rec.id}] ${summary} (source: ${rec.source_path}; ${rec.status}; ${rec.timestamp})`;
 }
@@ -15,6 +23,7 @@ function line(rec, summary) {
  * store.query(filters, text, limit) -> [{ record, raw }]  (raw = the store's own relevance, higher is better)
  * store.minRelevance (optional, default 0): a candidate whose raw score is not above it is dropped (finding F-7).
  *
+ * opts.disclosure: "full" (default; summary plus source, status and date) or "brief" (id plus first sentence; detail by `show`).
  * Steps: query the store, re-check the hard filters, drop candidates below the relevance floor, scale relevance
  * by the best match, score, sort, then fill the token budget. Never exceeds `budget`.
  * Recency is linear over the date range of the candidates that pass the filters and the store limit (design 7.3, section 9).
@@ -30,6 +39,7 @@ export async function retrieve(store, opts) {
     typeAdjust = TYPE_ADJUST,
     scaling = SCALING,
     limit = 10,
+    disclosure = "full",
     minRelevance = store.minRelevance ?? 0,
   } = opts;
   // The reserve is always below the budget, so some room stays for records that are not importance 3.
@@ -67,7 +77,8 @@ export async function retrieve(store, opts) {
   }).sort((a, b) => b.score - a.score || b.record.importance - a.record.importance || a.record.id.localeCompare(b.record.id));
 
   // Fill the budget in score order. Importance-3 records may use the reserve.
-  const headerFor = n => `MEMORY ns=${namespace} as_of=${asOf} n=${String(n).padStart(2, "0")}`;
+  const brief = disclosure === "brief";
+  const headerFor = n => `MEMORY ns=${namespace} as_of=${asOf} n=${String(n).padStart(2, "0")}${brief ? " brief; detail: cli.mjs show --id <id>" : ""}`;
   const picked = [];
   const skipped = [];
   const render = items => [headerFor(items.length), ...items.map(i => i.text)].join("\n");
@@ -77,9 +88,9 @@ export async function retrieve(store, opts) {
 
   for (const s of headerFits ? scored : []) {
     const ceiling = s.record.importance === 3 ? budget : budget - reserve;
-    let text1 = line(s.record, s.record.summary);
+    let text1 = brief ? briefLine(s.record) : line(s.record, s.record.summary);
     let shortened = false;
-    if (estimateTokens(render([...picked, { text: text1 }])) > ceiling) {
+    if (!brief && estimateTokens(render([...picked, { text: text1 }])) > ceiling) {
       const short = firstSentence(s.record.summary);
       if (short !== s.record.summary) {
         text1 = line(s.record, short);

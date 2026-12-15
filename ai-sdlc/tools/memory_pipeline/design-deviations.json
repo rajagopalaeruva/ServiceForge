@@ -1,0 +1,6 @@
+{
+  "_about": "Deliberate departures from the B1 / B2 memory design. `design-check` shows a failed check with an entry here as DEVIATION. Add an entry only with a reason the owner accepted.",
+  "deviations": [
+    { "id": "S2", "reason": "B1 maps a store type to each fact type; the kit keeps one store (JSON default, Qdrant optional) for all the type tags in use. Decision MEM-ADR-001 (JSON default) and the owner's store decision of 2026-12-14. Revisit only if the golden set shows a type-specific miss." }
+  ]
+}

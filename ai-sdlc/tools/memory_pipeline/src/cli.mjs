@@ -3,6 +3,10 @@
 //   node src/cli.mjs extract [--sources <file>] [--out <file>]   propose candidates from repo documents (read-only; prints a summary)
 //   node src/cli.mjs sync [--sources <file>]               extract, then write only what is new or changed (idempotent)
 //   node src/cli.mjs stale [--sources <file>]              report new / changed / removed records without writing; exit 3 if any, 0 if in sync
+//   node src/cli.mjs design-check [--golden <file>] [--json]   check the extracted store against the B1/B2 design checklist; exit 5 on any FAIL
+//   node src/cli.mjs show --id <record id> [--namespace ns]   print one record in full (the detail fetch after a --brief query)
+//   query and golden also take [--brief] (id plus first sentence per record) and [--limit N] (store candidates, default 10)
+//   node src/cli.mjs golden [--file <file>] [--json]       run the retrieval golden set on the extracted store (recall, must-not, ceiling); exit 6 if it fails
 //   node src/cli.mjs query --text "<task text>" [--as-of YYYY-MM-DD] [--namespace ns] [--features 1,all]   (default 1,all; use --features 1,2,3,4,5,all to include later features)
 //                          [--include-history] [--budget 500] [--json]
 //   Each query appends one line (ids and counts, no text) to retrieval.log in the state folder; env MEMORY_CALLER names the caller.
@@ -11,7 +15,7 @@
 // Add --extracted to query or any command to use the extracted store.
 // Exit codes: 0 ok, 1 bad usage or input, 2 records discarded by the filter, 3 stale found drift, 4 sync busy (another writer holds the lock).
 import fs from "node:fs";
-import { DEFAULT_STORE_FILE, SEED_FILE, REPO_ROOT, REPLAY_AS_OF, REPLAY_NAMESPACE, BUDGET_TOKENS, EXTRACT_SOURCES_FILE, EXTRACTED_STORE_FILE, EXTRACTED_COLLECTION, SYNC_LOCK_FILE, SYNC_LOCK_MAX_AGE_MS, RETRIEVAL_LOG_FILE } from "./config.mjs";
+import { DEFAULT_STORE_FILE, SEED_FILE, REPO_ROOT, REPLAY_AS_OF, REPLAY_NAMESPACE, BUDGET_TOKENS, EXTRACT_SOURCES_FILE, EXTRACTED_STORE_FILE, EXTRACTED_COLLECTION, SYNC_LOCK_FILE, SYNC_LOCK_MAX_AGE_MS, RETRIEVAL_LOG_FILE, DEVIATIONS_FILE, GOLDEN_FILE } from "./config.mjs";
 import path from "node:path";
 import { openStore } from "./open-store.mjs";
 import { ingest } from "./retain.mjs";
@@ -20,6 +24,8 @@ import { extractAll } from "./extract.mjs";
 import { sync, hasDrift } from "./sync.mjs";
 import { takeLock, releaseLock } from "./lock.mjs";
 import { tsOf } from "./record.mjs";
+import { designCheck, formatTable } from "./design-check.mjs";
+import { runGolden, formatGolden } from "./golden.mjs";
 
 function parse(argv) {
   const [cmd, ...rest] = argv;
@@ -38,7 +44,7 @@ function parse(argv) {
 const { cmd, opts } = parse(process.argv.slice(2));
 const fail = (msg, code = 1) => { console.error(`error: ${msg}`); process.exit(code); };
 
-const extractedMode = cmd === "sync" || cmd === "stale" || Boolean(opts.extracted);
+const extractedMode = cmd === "sync" || cmd === "stale" || cmd === "design-check" || cmd === "golden" || cmd === "show" || Boolean(opts.extracted);
 const store = await openStore(opts.store ?? "json", {
   file: opts.file ?? (extractedMode ? EXTRACTED_STORE_FILE : undefined),
   collection: opts.collection ?? (extractedMode ? EXTRACTED_COLLECTION : undefined),
@@ -69,6 +75,34 @@ if (cmd === "extract") {
   for (const d of r.discarded) console.log(`  discarded ${d.id}: ${d.reasons.join("; ")}`);
   if (r.discarded.length) process.exitCode = 2;
   if (cmd === "stale" && hasDrift(r)) process.exitCode = 3;
+} else if (cmd === "design-check") {
+  const sources = loadConfig().sources;
+  const golden = opts.golden && opts.golden !== true ? JSON.parse(fs.readFileSync(opts.golden, "utf8")) : null;
+  const deviations = fs.existsSync(DEVIATIONS_FILE) ? JSON.parse(fs.readFileSync(DEVIATIONS_FILE, "utf8")).deviations : [];
+  const rows = await designCheck(store, sources, {
+    storeKind: opts.store ?? "json", repoRoot: REPO_ROOT, golden, deviations,
+    hookDirs: [path.join(REPO_ROOT, ".kiro", "hooks"), path.join(REPO_ROOT, "ai-sdlc", "hooks", "kiro")],
+    retrievalLog: RETRIEVAL_LOG_FILE,
+  });
+  console.log(opts.json ? JSON.stringify(rows, null, 2) : formatTable(rows));
+  if (rows.some(r => r.status === "FAIL")) process.exitCode = 5;
+} else if (cmd === "show") {
+  if (!opts.id || opts.id === true) fail("--id is required");
+  const ns = opts.namespace ?? REPLAY_NAMESPACE;
+  const rec = (await store.all()).find(r => r.id === opts.id && r.namespace === ns);
+  if (!rec) fail(`no record "${opts.id}" in namespace ${ns}`);
+  console.log(`[${rec.id}] ${rec.type_tag}, feature ${rec.feature}, ${rec.status}, ${rec.timestamp}, importance ${rec.importance}`);
+  console.log(`source: ${rec.source_path}`);
+  console.log(rec.summary);
+  if (rec.supersedes) console.log(`supersedes: ${rec.supersedes}`);
+} else if (cmd === "golden") {
+  const golden = JSON.parse(fs.readFileSync(opts.file && opts.file !== true ? opts.file : GOLDEN_FILE, "utf8"));
+  if (opts.split && opts.split !== true) golden.queries = golden.queries.filter(q => q.split === opts.split);   // tuning looks at tune only
+  if (opts.brief) golden.disclosure = "brief";
+  if (opts.limit && opts.limit !== true) golden.limit = Number(opts.limit);
+  const res = await runGolden(store, golden);
+  console.log(opts.json ? JSON.stringify(res, null, 2) : formatGolden(res));
+  if (!res.summary.pass) process.exitCode = 6;
 } else if (cmd === "ingest") {
   if (opts.reset) await store.reset();
   const records = JSON.parse(fs.readFileSync(opts.seed ?? SEED_FILE, "utf8")).records;
@@ -90,6 +124,8 @@ if (cmd === "extract") {
     includeHistory: Boolean(opts["include-history"]),
     budget,
     text: opts.text,
+    ...(opts.brief ? { disclosure: "brief" } : {}),
+    ...(opts.limit && opts.limit !== true ? { limit: Number(opts.limit) } : {}),
   });
   // Retrieval log: which records a call returned. A write failure never fails the query.
   try {
