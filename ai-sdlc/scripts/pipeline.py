@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from pipeline_tools import adr_guard, candidates, gates, guard_protected, guard_selftest, guard_shell, paths_check, plan, push, resolver, run_summary, status, trace, traceability, usage_log  # noqa: E402
+from pipeline_tools import adr_guard, candidates, gates, guard_protected, guard_selftest, guard_shell, memory_brief, paths_check, plan, push, resolver, run_summary, status, trace, traceability, usage_log  # noqa: E402
 from pipeline_tools.common import repo_root, to_copilot  # noqa: E402
 
 
@@ -93,6 +93,10 @@ def main() -> int:
     add("candidates", "Write candidates.md in a workflow folder: signals from state, audit, metrics, gates and trace (recommend-only input)",
         feature=False, json_flag=False).add_argument("workflow", help="workflow id, for example feature-004")
 
+    mb = add("memory-brief", "Print the memory block for a stage (query built from the spec, brief format) and write memory-block.md; the orchestrator pastes it into the architect prompt", json_flag=False)
+    mb.add_argument("--role", default="Architect", help="only Architect is supported")
+    mb.add_argument("--as-of", required=True, help="YYYY-MM-DD: records after this date are left out (the spec approval date)")
+    mb.add_argument("--features", default=None, help="feature filter for the query; default: every other feature folder, plus all")
     ul = add("usage-log", "Write sdlc-docs/usage-log.md: credits per turn and per stage from Kiro's session files", feature=False, json_flag=False)
     ul.add_argument("--session", default="latest", help="session id or 'latest'")
     ul.add_argument("--hook", action="store_true", help="Stop hook mode: read the hook JSON on stdin, print nothing, always exit 0")
@@ -106,6 +110,10 @@ def main() -> int:
 
     if a.command == "candidates":
         code, msg = candidates.run(repo_root(), a.workflow)
+        (sys.stdout if code == 0 else sys.stderr).write(msg + "\n")
+        return code
+    if a.command == "memory-brief":
+        code, msg = memory_brief.run(repo_root(), a.role, a.feature, a.as_of, a.features)
         (sys.stdout if code == 0 else sys.stderr).write(msg + "\n")
         return code
     if a.command == "usage-log":

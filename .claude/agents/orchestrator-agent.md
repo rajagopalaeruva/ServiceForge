@@ -30,6 +30,7 @@ The BA, Architect and Reviewer have no shell. You run these and put the output (
 | When | Command | Passed to |
 |---|---|---|
 | Before dispatching the Architect for ADRs | `python .claude/skills/bug-analysis-skill/scripts/next_id.py adr` | Architect: the next ADR number |
+| Before dispatching the Architect, only when the run plan says memory is on | `python ai-sdlc/scripts/pipeline.py memory-brief --role Architect --feature <n>` | Architect: the printed memory block, pasted unchanged (the Architect has no shell) |
 | Before dispatching the bug agent for a new record | `python .claude/skills/bug-analysis-skill/scripts/next_id.py bug` | Bug agent: the next bug number (skip if it has a shell) |
 | After the BA writes or revises a spec, before the Reviewer (requirements mode) | `python .claude/skills/spec-generation-skill/scripts/lint_spec.py sdlc-docs/state/workflows/feature-NNN/spec.md` | BA (to fix every error, then you re-run) and the Reviewer (the final output) |
 

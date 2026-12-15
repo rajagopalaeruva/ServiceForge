@@ -81,7 +81,7 @@ if (cmd === "extract") {
   const deviations = fs.existsSync(DEVIATIONS_FILE) ? JSON.parse(fs.readFileSync(DEVIATIONS_FILE, "utf8")).deviations : [];
   const rows = await designCheck(store, sources, {
     storeKind: opts.store ?? "json", repoRoot: REPO_ROOT, golden, deviations,
-    hookDirs: [path.join(REPO_ROOT, ".kiro", "hooks"), path.join(REPO_ROOT, "ai-sdlc", "hooks", "kiro")],
+    hookDirs: [path.join(REPO_ROOT, ".kiro", "hooks"), path.join(REPO_ROOT, "ai-sdlc", "hooks", "kiro"), path.join(REPO_ROOT, "ai-sdlc", "agents", "orchestrator-agent.md")],
     retrievalLog: RETRIEVAL_LOG_FILE,
   });
   console.log(opts.json ? JSON.stringify(rows, null, 2) : formatTable(rows));

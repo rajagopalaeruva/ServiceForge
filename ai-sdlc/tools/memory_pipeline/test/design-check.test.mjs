@@ -108,6 +108,13 @@ describe("design-check", () => {
     assert.ok(t[0].endsWith("inject.json"));
   });
 
+  it("injectionHooks accepts a single file that names the scripted memory-brief step, and ignores a file that does not", () => {
+    const f = path.join(dir, "orch.md");
+    fs.writeFileSync(f, "| Before dispatching the Architect | `python ai-sdlc/scripts/pipeline.py memory-brief --role Architect --feature 4` | block |");
+    const g = path.join(dir, "other.md");
+    fs.writeFileSync(g, "next_id.py adr only");
+    assert.deepEqual(injectionHooks([f, g, path.join(dir, "missing.md")]), [f]);
+  });
   it("R3 skips without a golden file and passes when every query fits the ceiling", async () => {
     const none = await run([rec("a")]);
     assert.equal(none.R3.status, "SKIP");

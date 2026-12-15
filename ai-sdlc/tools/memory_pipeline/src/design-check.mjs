@@ -23,15 +23,20 @@ export function sourceKind(sourcePath, sources) {
   return "";
 }
 
-/** Hook files (JSON) under the given folders whose commands run a memory query. */
+/** Hook files (JSON) under the given folders, and any single file given directly (for example the orchestrator guide), that run a memory query or the scripted `pipeline.py memory-brief` step. */
+const INJECTION_PATTERN = /cli\.mjs\s+query|pipeline\.py\s+memory-brief/;
 export function injectionHooks(hookDirs) {
   const found = [];
   for (const d of hookDirs) {
     if (!fs.existsSync(d)) continue;
+    if (fs.statSync(d).isFile()) {
+      if (INJECTION_PATTERN.test(fs.readFileSync(d, "utf8"))) found.push(d);
+      continue;
+    }
     for (const f of fs.readdirSync(d)) {
       if (!f.endsWith(".json")) continue;
       const text = fs.readFileSync(path.join(d, f), "utf8");
-      if (/cli\.mjs\s+query/.test(text)) found.push(path.join(d, f));
+      if (INJECTION_PATTERN.test(text)) found.push(path.join(d, f));
     }
   }
   return found;
@@ -124,7 +129,7 @@ export async function designCheck(store, sources, opts) {
     add("R4", "read path", "hard filters hold in the injected block: no superseded record, other namespace, or record after the as-of date", bad.length === 0, list(bad));
   }
   const hooks = injectionHooks(hookDirs);
-  add("I2", "injection", "injection runs at stage start by a hook, so no agent has to remember to ask", hooks.length > 0, hooks.length ? hooks.join(", ") : "no hook file runs `cli.mjs query`; only the Stop hook (sync) exists");
+  add("I2", "injection", "injection runs at stage start by a hook or a scripted orchestrator step, so no agent has to remember to ask", hooks.length > 0, hooks.length ? hooks.join(", ") : "no hook file or orchestrator step runs `cli.mjs query` or `pipeline.py memory-brief`; only the Stop hook (sync) exists");
 
   // Feedback (B1 write / read / inject / feedback loop)
   const logged = retrievalLog && fs.existsSync(retrievalLog) ? fs.readFileSync(retrievalLog, "utf8").split("\n").filter(Boolean).length : 0;
