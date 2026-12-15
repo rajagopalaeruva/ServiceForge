@@ -200,6 +200,145 @@ def after_decision(root: Path, kind: str, raw: str, code: int, out: str, err: st
     return t.is_alive()
 
 
+# ---------- group G items 3 to 5 and the trace summary: written by `state` and `usage-log`, never by the model ----------
+_HEX = re.compile(r"[0-9a-f]{7,40}")
+_REF = re.compile(r"[A-Za-z0-9_.+-]+(?:/[A-Za-z0-9_.+-]+){0,4}")   # a branch name: no spaces, no drive, no `..`
+STAGE_CMDS = ("stage-start", "stage-done", "approve")
+
+
+def _hex(v: Any) -> str | None:
+    s = str(v or "").strip().lower()
+    return s if _HEX.fullmatch(s) else None
+
+
+def _ref(v: Any) -> str | None:
+    s = str(v or "").strip()
+    return s if s and len(s) <= 80 and ".." not in s and _REF.fullmatch(s) else None
+
+
+def card_of(base: Path, workflow_id: str, stage: str) -> dict[str, Any]:
+    """Version and short hash of the latest gate card of a stage, from gates/ledger.json (the same 8 characters the
+    card prints). Empty when there is no card. Never raises."""
+    try:
+        led = json.loads((Path(base) / "workflows" / workflow_id / "gates" / "ledger.json").read_text(encoding="utf-8-sig"))
+        mine = [e for e in led.get("entries", []) if isinstance(e, dict) and e.get("stage") == stage]
+        if not mine:
+            return {}
+        import hashlib
+        last = mine[-1]
+        digest = hashlib.sha256(json.dumps(last.get("files", {}), sort_keys=True).encode()).hexdigest()[:8]
+        return {"card_version": int(last.get("k")), "card_hash": digest}
+    except Exception:
+        return {}
+
+
+def record_stage(base: Path, workflow_id: str, stage: str, cmd: str, at: str | None, state: dict[str, Any],
+                 commit: str | None = None) -> None:
+    """Item 3 (and the commit of item 5): one `stage-start`, `stage-done` or `approve` event with the time, the attempt,
+    the gate card version and hash (stage-done and approve) and the approval time (approve). No names, no notes.
+    Never raises."""
+    if not enabled() or cmd not in STAGE_CMDS:
+        return
+    try:
+        stage = _safe(stage)
+        row = next((x for x in state.get("stages", []) if isinstance(x, dict) and x.get("id") == stage), {})
+        attrs: dict[str, Any] = {"cmd": cmd, "attempt": row.get("attempts") if isinstance(row.get("attempts"), int) else None}
+        if cmd in ("stage-done", "approve"):
+            attrs.update(card_of(base, workflow_id, stage))
+        if cmd == "approve" and isinstance(row.get("approval"), dict) and _parse(row["approval"].get("at")):
+            attrs["approval_at"] = row["approval"]["at"]
+        if _hex(commit):
+            attrs["commit"] = _hex(commit)
+        _append(Path(base) / "workflows" / workflow_id / "trace.log",
+                _event(workflow_id, stage, cmd, attrs, ts=at if _parse(at) else None))
+    except Exception:
+        pass
+
+
+def record_delivery(base: Path, workflow_id: str, state: dict[str, Any]) -> None:
+    """Item 5: one `git-fact` event after `state delivery`: commit, branch, base and PR status from the delivery record.
+    No URL. Never raises."""
+    if not enabled():
+        return
+    try:
+        dv = state.get("delivery") or {}
+        pr = dv.get("pr") if isinstance(dv.get("pr"), dict) else {}
+        attrs = {k: v for k, v in (("commit", _hex(dv.get("commit"))), ("branch", _ref(dv.get("branch"))),
+                                   ("base", _ref(dv.get("base"))), ("pr_status", _safe(pr.get("status")) if pr.get("status") else None))
+                 if v}
+        _append(Path(base) / "workflows" / workflow_id / "trace.log",
+                _event(workflow_id, _safe(state.get("current_stage")), "git-fact", attrs))
+    except Exception:
+        pass
+
+
+def sub_agent_event(workflow_id: str, stage: str, attrs: dict[str, Any], ts: str) -> str:
+    return _event(workflow_id, stage, "sub-agent", attrs, ts=ts)
+
+
+def append_event_line(path: Path, line: str) -> None:
+    _append(path, line)
+
+
+def _events(path: Path) -> list[dict[str, Any]]:
+    out = []
+    try:
+        for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(e, dict) and isinstance(e.get("attrs"), dict):
+                out.append(e)
+    except OSError:
+        pass
+    return out
+
+
+def _num(v: Any) -> float:
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 else 0.0
+
+
+def trace_summary(base: Path, workflow_id: str) -> str:
+    """The `## Trace summary` block for metrics.md: counts only, read from the workflow's trace.log. '' when disabled
+    or when there is no trace file (nothing to summarise)."""
+    path = Path(base) / "workflows" / workflow_id / "trace.log"
+    if not enabled() or not path.is_file():
+        return ""
+    deny = ask = fail = allow = runs = bad_runs = subs = 0
+    credits = 0.0
+    approx = False
+    per: dict[str, list[float]] = {}
+    for e in _events(path):
+        n, a = e.get("name"), e["attrs"]
+        if n == "guard-decision":
+            deny += a.get("tier") == "deny"
+            ask += a.get("tier") == "ask"
+        elif n == "guard-failure":
+            fail += 1
+        elif n == "guard-allow-count" and isinstance(a.get("allow"), dict):
+            allow += int(sum(_num(v) for v in a["allow"].values()))
+        elif n == "run-commands":
+            runs += 1
+            bad_runs += a.get("exit") not in (0, None)
+        elif n == "sub-agent":
+            subs += 1
+            c = _num(a.get("delegated_credits"))
+            credits += c
+            approx = approx or bool(a.get("approximate"))
+            row = per.setdefault(_safe(a.get("agent")), [0, 0.0])
+            row[0] += 1
+            row[1] += c
+    lines = [f"## Trace summary ({workflow_id})", "",
+             f"- Guard decisions: deny {deny}, ask {ask}, allow {allow} (counted, not listed), guard failures {fail}",
+             f"- Command runs: {runs} ({bad_runs} with a non-zero exit)",
+             f"- Sub-agents: {subs}, delegated credits {credits:.2f}" + (" (approximate: some runs overlapped)" if approx else "")]
+    for name in sorted(per):
+        lines.append(f"  - {name}: {int(per[name][0])} run(s), {per[name][1]:.2f} credits")
+    lines += ["- Source: `trace.log` of this workflow. Sub-agent figures are as of the last `usage-log` run.", ""]
+    return "\n".join(lines) + "\n"
+
+
 def record_run_commands(base: Path, results: list[dict[str, Any]]) -> None:
     """One `run-commands` event per command: name, exit code, seconds, counts. Never raises."""
     if not enabled():

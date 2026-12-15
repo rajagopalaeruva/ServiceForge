@@ -443,6 +443,25 @@ def _git_head(root):
         return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
     except (OSError, subprocess.SubprocessError):
         return None
+def _trace_summary(root, folder, s):
+    """G: append one `## Trace summary` block to metrics.md when the workflow turns done (caller holds the lock). Never raises;
+    nothing is written when tracing is off, there is no trace.log, or the block is already there."""
+    try:
+        base = tr.state_dir(root)
+        tr.fold_allow(base, folder.name, s)  # the allowed calls since the last fold (the approval wait)
+        text = tr.trace_summary(base, folder.name)
+        path = folder / "metrics.md"
+        old = path.read_text(encoding="utf-8-sig") if path.is_file() else ""
+        if not text or f"## Trace summary ({folder.name})" in old:
+            return
+        with open(path, "a", encoding="utf-8", newline="\n") as fh:
+            if not old:
+                fh.write(st.METRICS_HEADER)
+            elif not old.endswith("\n\n"):
+                fh.write("\n" if old.endswith("\n") else "\n\n")
+            fh.write(text)
+    except Exception:
+        pass
 def _rework_cap(kit, workflow, stage):
     """KADR-007: the rework cap for a target stage. A stages: entry for (workflow, stage) wins, then defaults.max_rework,
     then 2 when the file or the key is missing or not an integer >= 0 (`policy --validate` reports that)."""
@@ -657,6 +676,7 @@ def cmd_state(args, kit):
         if c == "render":
             (folder / "state.md").write_text(st.render_md(s), encoding="utf-8", newline="\n")
             return 0
+        was_done, head = s["status"] == "done", None  # G: for the trace events and the trace summary
         with (contextlib.nullcontext() if args.dry_run else st.Lock(folder)):
             if c == "migrate-workflow":
                 before = {x["id"] for x in s["stages"]}
@@ -670,8 +690,9 @@ def cmd_state(args, kit):
                 s = json.loads(Path(args.file).read_text(encoding="utf-8"))
             else:
                 approved_stage = s["current_stage"]
+                head = args.commit or (None if c == "delivery" else _git_head(root))
                 s = st.apply(s, defn, c, at=args.at, stage=args.stage, by=args.by, note=args.note, step=args.step,
-                             commit=args.commit or (None if c == "delivery" else _git_head(root)),
+                             commit=head,
                              to=args.to,
                              delivery={"commit": args.commit, "branch": args.branch, "base": args.base,
                                        "pr_status": args.pr_status, "pr_url": args.pr_url},
@@ -691,6 +712,13 @@ def cmd_state(args, kit):
                     if warn:
                         print(warn)
                     tr.fold_allow(tr.state_dir(root), folder.name, s)  # G: count the allowed tool calls of the window (never raises)
+                if c in tr.STAGE_CMDS:  # G item 3 (and the commit of item 5): stage event with gate card hash and approval time
+                    tr.record_stage(tr.state_dir(root), folder.name, args.stage or (s["current_stage"] if c == "stage-start" else approved_stage),
+                                    c, args.at, s, head)
+                if c == "delivery":  # G item 5: commit, branch, base and PR status of the delivery record
+                    tr.record_delivery(tr.state_dir(root), folder.name, s)
+                if s["status"] == "done" and not was_done:  # G: trace summary, once, when the workflow turns done
+                    _trace_summary(root, folder, s)
                 if c == "approve":  # F5-16: the audit entry of the stage comes before the approve
                     warn = _audit_warning(folder, args.stage or approved_stage)
                     if warn:
