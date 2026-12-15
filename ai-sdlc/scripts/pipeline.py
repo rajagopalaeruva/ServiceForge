@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from pipeline_tools import adr_guard, gates, guard_protected, guard_selftest, guard_shell, paths_check, plan, push, resolver, run_summary, status, trace, traceability, usage_log  # noqa: E402
+from pipeline_tools import adr_guard, candidates, gates, guard_protected, guard_selftest, guard_shell, paths_check, plan, push, resolver, run_summary, status, trace, traceability, usage_log  # noqa: E402
 from pipeline_tools.common import repo_root, to_copilot  # noqa: E402
 
 
@@ -90,6 +90,9 @@ def main() -> int:
     rs.add_argument("--write", action="store_true", help="write sdlc-docs/state/runs/summaries/<date>-<label>.md")
     rs.add_argument("--force", action="store_true", help="report structural problems as warnings, exit 0")
 
+    add("candidates", "Write candidates.md in a workflow folder: signals from state, audit, metrics, gates and trace (recommend-only input)",
+        feature=False, json_flag=False).add_argument("workflow", help="workflow id, for example feature-004")
+
     ul = add("usage-log", "Write sdlc-docs/usage-log.md: credits per turn and per stage from Kiro's session files", feature=False, json_flag=False)
     ul.add_argument("--session", default="latest", help="session id or 'latest'")
     ul.add_argument("--hook", action="store_true", help="Stop hook mode: read the hook JSON on stdin, print nothing, always exit 0")
@@ -101,6 +104,10 @@ def main() -> int:
             return 0  # a Stop hook must never fail, even on a bad flag
         raise
 
+    if a.command == "candidates":
+        code, msg = candidates.run(repo_root(), a.workflow)
+        (sys.stdout if code == 0 else sys.stderr).write(msg + "\n")
+        return code
     if a.command == "usage-log":
         text = ""
         if a.hook:

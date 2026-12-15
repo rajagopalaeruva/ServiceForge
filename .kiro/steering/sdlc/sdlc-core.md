@@ -16,6 +16,7 @@ python ai-sdlc/scripts/pipeline.py gate --role Developer --feature N
 python ai-sdlc/scripts/pipeline.py plan --feature N
 python ai-sdlc/scripts/pipeline.py traceability --feature N [--strict] [--waive AC-1,AC-2]
 python ai-sdlc/scripts/pipeline.py push [--range R] [--strict]
+python ai-sdlc/scripts/pipeline.py candidates <workflow-id>   # writes candidates.md in the workflow folder: signals S1 to S9, input for ai-sdlc/prompts/improve-from-candidates.md (owner request only)
 python ai-sdlc/scripts/pipeline.py usage-log            # writes sdlc-docs/usage-log.md (credits per turn and stage); the Stop hook runs it with --hook
 python ai-sdlc/scripts/pipeline.py guard-adr            # hook helper: reads the hook JSON on stdin
 python ai-sdlc/scripts/pipeline.py guard-selftest       # ADR-008: checks the guard runs and its two hook files are enabled
