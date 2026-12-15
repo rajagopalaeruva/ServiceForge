@@ -6,6 +6,7 @@
   python ai-sdlc/scripts/aisdlc.py workflows --check | --record
   python ai-sdlc/scripts/aisdlc.py stages --check
   python ai-sdlc/scripts/aisdlc.py discovery check|status|scan|approve|baseline|impact|run-commands [--root DIR]   (KADR-002)
+       python ai-sdlc/scripts/aisdlc.py migration check-config [--root DIR]   (F5-9, F5-18, F5-23)
   python ai-sdlc/scripts/aisdlc.py state <command> [id] --root DIR   (ADR-015; commands in the ADR, D-6)
 
 Optional --kit DIR points at another ai-sdlc folder (used by the tests).
@@ -25,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from aisdlc_lib import state as st  # noqa: E402
 from aisdlc_lib import discovery as dc  # noqa: E402
 from aisdlc_lib import card as cd  # noqa: E402
+from aisdlc_lib import config_check as cc  # noqa: E402
 from aisdlc_lib.miniyaml import YamlError, loads  # noqa: E402
 from pipeline_tools import trace as tr  # noqa: E402  (trace of a run, fix loop 2 group G; standard library only)
 
@@ -801,12 +803,29 @@ def cmd_discovery(args, kit):
                 cn = x.get("counts")
                 print(f"{x['name']}: " + ("unavailable" if x["exit_code"] is None else f"exit {x['exit_code']}") + f" ({x['seconds']}s)"
                       + (f", tests {cn['tests']}, failures {cn['failures']}, skipped {cn['skipped']}" if cn else ""))
+            try:  # F5-9: warn, never block
+                for n in cc.quiet_without_count(dc.project_values(root).get("validation_commands")):
+                    print(f"warning: command {n} uses -q and has no `count` pattern; its totals line is hidden (F5-9)")
+            except dc.DiscoveryError:
+                pass
             print(f"results written to {args.out or dc.RESULTS}")
             return 0
     except dc.DiscoveryError as e:
         print(f"discovery {c}: {e}")
         return 1
     return 2
+def cmd_migration(args, kit):
+    """Migration product-config check (F5-9, F5-18, F5-23): read-only; errors exit 1, warnings exit 0."""
+    errs, warns = cc.check_config(Path(args.root).resolve())
+    for e in errs:
+        print("error: " + e)
+    for w in warns:
+        print("warning: " + w)
+    if not errs:
+        print("CONFIG OK" + (" (%d warning%s)" % (len(warns), "" if len(warns) == 1 else "s") if warns else ""))
+    return 1 if errs else 0
+
+
 def check_policy(pol, wfs):
     errs = []
     if not isinstance(pol, dict) or pol.get("version") != 1:
@@ -913,11 +932,14 @@ def main(argv=None):
     d.add_argument("--refresh", action="store_true")
     d.add_argument("--json", action="store_true")
     d.add_argument("--strict", action="store_true")
+    m = sub.add_parser("migration")
+    m.add_argument("command", choices=["check-config"])
+    m.add_argument("--root", default=".")
     args = ap.parse_args(argv)
     kit = Path(args.kit)
     return {"init": cmd_init, "policy": cmd_policy, "scopes": cmd_scopes,
             "workflows": cmd_workflows, "state": cmd_state, "stages": cmd_stages,
-            "discovery": cmd_discovery}[args.cmd](args, kit)
+            "discovery": cmd_discovery, "migration": cmd_migration}[args.cmd](args, kit)
 
 
 if __name__ == "__main__":
