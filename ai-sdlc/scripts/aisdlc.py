@@ -537,6 +537,30 @@ def _audit_warning(folder, stage):
             f"(the entry heading is the stage id).")
 
 
+def _memory_warning(root, s, run=None):
+    """PLAN 3b: a warning (never a failure) at `check` of a `done` workflow when the memory store differs from the sources
+    (`cli.mjs stale` exits 3). Silent when the workflow is not done, when node, the tool or the extracted store is missing,
+    or when the call fails or takes over 30 s. `run` is injectable for tests. Returns the text, or None."""
+    if s.get("status") != "done":
+        return None
+    base = Path(root)
+    tool = base / "ai-sdlc" / "tools" / "memory_pipeline" / "src" / "cli.mjs"
+    if not tool.is_file() or not (base / "sdlc-docs" / "memory" / "memory_store.extracted.json").is_file():
+        return None
+    import subprocess
+    run = run or subprocess.run
+    try:
+        r = run(["node", str(tool), "stale"], cwd=str(base), capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if r.returncode != 3:
+        return None
+    first = (r.stdout or "").strip().splitlines()[:1]
+    return ("WARNING: the memory store differs from the sources (" + (first[0] if first else "stale exit 3") + "). "
+            "If this is the right branch, run `node ai-sdlc/tools/memory_pipeline/src/cli.mjs sync`. If it lists records as "
+            "'source section gone' that belong to a migration, read step 6 of `stages/migration/cutover.md` before syncing.")
+
+
 def cmd_state(args, kit):
     root = Path(args.root)
     wdir = root / "sdlc-docs" / "state" / "workflows"
@@ -610,6 +634,9 @@ def cmd_state(args, kit):
         if c == "check":
             errs = st.validate(s, defn, folder.name) + st.consistency(s, folder, adr_dir) + st.hash_findings(s, root)
             print("\n".join(errs) if errs else f"STATE OK ({wid})")
+            mw = _memory_warning(root, s)  # memory store against the sources, once the workflow is done
+            if mw:
+                print(mw)
             for x in s.get("stages", []):  # F5-6: the last stage has no next stage-start, so `check` reports a missing block once the workflow is done
                 w = _metrics_warning(folder, s, "check", x.get("id")) if isinstance(x, dict) else None
                 if w:
