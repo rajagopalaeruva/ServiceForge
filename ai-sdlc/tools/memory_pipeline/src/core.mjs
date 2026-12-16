@@ -23,7 +23,7 @@ function line(rec, summary) {
  * store.query(filters, text, limit) -> [{ record, raw }]  (raw = the store's own relevance, higher is better)
  * store.minRelevance (optional, default 0): a candidate whose raw score is not above it is dropped (finding F-7).
  *
- * opts.disclosure: "full" (default; summary plus source, status and date) or "brief" (id plus first sentence; detail by `show`).
+ * opts.disclosure: "full" (library default; summary plus source, status and date) or "brief" (id plus first sentence; detail by `show`). The CLI (`query`, `golden`) passes "brief" unless `--full` is given.
  * Steps: query the store, re-check the hard filters, drop candidates below the relevance floor, scale relevance
  * by the best match, score, sort, then fill the token budget. Never exceeds `budget`.
  * Recency is linear over the date range of the candidates that pass the filters and the store limit (design 7.3, section 9).

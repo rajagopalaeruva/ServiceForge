@@ -59,6 +59,29 @@ describe("brief disclosure", () => {
   });
 });
 
+describe("cli query: brief is the default injection format", () => {
+  const CLI = path.join(PIPELINE_DIR, "src", "cli.mjs");
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), "memtest-default-"));
+  after(() => fs.rmSync(state, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(state, "memory_store.extracted.json"), JSON.stringify({ records: [rec("adr-a")] }));
+  const query = (...extra) => {
+    const r = spawnSync(process.execPath, [CLI, "query", "--text", "lock stock reservation", "--extracted", "--namespace", NS, "--as-of", "2026-12-15", "--features", "2", ...extra],
+      { env: { ...process.env, MEMORY_STATE_DIR: state }, encoding: "utf8", timeout: 30000 });
+    return { code: r.status, out: r.stdout, err: r.stderr };
+  };
+  it("no flag gives brief lines, --brief is the same, --full gives the whole summary with source, status and date", () => {
+    const def = query();
+    assert.equal(def.code, 0, def.err);
+    assert.match(def.out, /brief; detail: cli\.mjs show --id <id>/);
+    assert.match(def.out, /- \[adr-a\] Serialise stock changes with one lock\./);
+    assert.ok(!def.out.includes("(source: AGENTS.md"), "no source path in a brief line");
+    assert.equal(query("--brief").out.replace(/\d+\/\d+ estimated tokens.*/, ""), def.out.replace(/\d+\/\d+ estimated tokens.*/, ""));
+    const full = query("--full");
+    assert.equal(full.code, 0, full.err);
+    assert.doesNotMatch(full.out, /brief; detail/);
+    assert.match(full.out, /\(source: AGENTS\.md; current; 2026-11-17\)/);
+  });
+});
 describe("cli show", () => {
   const CLI = path.join(PIPELINE_DIR, "src", "cli.mjs");
   const state = fs.mkdtempSync(path.join(os.tmpdir(), "memtest-show-"));

@@ -5,7 +5,7 @@
 //   node src/cli.mjs stale [--sources <file>]              report new / changed / removed records without writing; exit 3 if any, 0 if in sync
 //   node src/cli.mjs design-check [--golden <file>] [--json]   check the extracted store against the B1/B2 design checklist; exit 5 on any FAIL
 //   node src/cli.mjs show --id <record id> [--namespace ns]   print one record in full (the detail fetch after a --brief query)
-//   query and golden also take [--brief] (id plus first sentence per record) and [--limit N] (store candidates, default 10)
+//   query and golden print brief lines by default (id plus first sentence per record); [--full] gives the whole summary with source, status and date ([--brief] is accepted and changes nothing). Both take [--limit N] (store candidates, default 10)
 //   node src/cli.mjs golden [--file <file>] [--json]       run the retrieval golden set on the extracted store (recall, must-not, ceiling); exit 6 if it fails
 //   node src/cli.mjs query --text "<task text>" [--as-of YYYY-MM-DD] [--namespace ns] [--features 1,all]   (default 1,all; use --features 1,2,3,4,5,all to include later features)
 //                          [--include-history] [--budget 500] [--json]
@@ -98,7 +98,7 @@ if (cmd === "extract") {
 } else if (cmd === "golden") {
   const golden = JSON.parse(fs.readFileSync(opts.file && opts.file !== true ? opts.file : GOLDEN_FILE, "utf8"));
   if (opts.split && opts.split !== true) golden.queries = golden.queries.filter(q => q.split === opts.split);   // tuning looks at tune only
-  if (opts.brief) golden.disclosure = "brief";
+  golden.disclosure = opts.full ? "full" : (golden.disclosure ?? "brief");   // brief is the default injection format; --full gives the old one
   if (opts.limit && opts.limit !== true) golden.limit = Number(opts.limit);
   const res = await runGolden(store, golden);
   console.log(opts.json ? JSON.stringify(res, null, 2) : formatGolden(res));
@@ -124,7 +124,7 @@ if (cmd === "extract") {
     includeHistory: Boolean(opts["include-history"]),
     budget,
     text: opts.text,
-    ...(opts.brief ? { disclosure: "brief" } : {}),
+    disclosure: opts.full ? "full" : "brief",   // brief is the default injection format (owner decision 2026-12-15); --full gives the old one
     ...(opts.limit && opts.limit !== true ? { limit: Number(opts.limit) } : {}),
   });
   // Retrieval log: which records a call returned. A write failure never fails the query.
