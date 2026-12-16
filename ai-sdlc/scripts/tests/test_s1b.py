@@ -180,6 +180,24 @@ class Drift(KitCase):
         self.assertEqual(doc["permissions"]["rules"][-1], {"capability": "fs_read", "match": ["./**"], "effect": "allow"})
         rev = json.loads((self.root / ".kiro/agents/reviewer-agent.json").read_text(encoding="utf-8"))
         self.assertEqual([r["match"] for r in rev["permissions"]["rules"] if r["capability"] == "fs_write"][0], ["./sdlc-docs/state/workflows/**"])
+    def test_kiro_search_maps_to_grep_search_and_file_search_and_only_for_agents_with_search(self):
+        import json
+        rev = json.loads((self.root / ".kiro/agents/reviewer-agent.json").read_text(encoding="utf-8"))
+        for t in ("read", "grep_search", "file_search"):
+            self.assertIn(t, rev["tools"])
+            self.assertIn(t, rev["allowedTools"])
+        self.assertNotIn("grep", rev["tools"])
+        self.assertNotIn("glob", rev["tools"])
+        base = {"id": "x-agent", "description": "d", "resources": {}}
+        out = Path(self.tmp)
+        def gen(tools):
+            return json.loads(aisdlc.kiro_agent(dict(base, tools=tools), out, out))
+        no_search = gen(["read", "write"])
+        self.assertEqual(no_search["tools"], ["read", "write"])
+        self.assertEqual(no_search["allowedTools"], ["read"])
+        self.assertEqual(gen(["search"])["tools"], ["read", "grep_search", "file_search"])
+        self.assertEqual(gen(["shell"])["tools"], ["shell"])
+        self.assertEqual(gen(["shell"])["allowedTools"], [])
     def test_claude_files_match_the_files_of_before_the_move(self):
         text = (self.root / ".claude/agents/reviewer-agent.md").read_text(encoding="utf-8")
         self.assertTrue(text.startswith("---\nname: reviewer-agent\ndescription: "))

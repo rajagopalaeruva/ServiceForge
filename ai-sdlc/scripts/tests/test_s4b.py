@@ -223,9 +223,125 @@ class TestScan(Repo):
         self.assertEqual(self.errs(), "")
         with self.assertRaises(D.DiscoveryError):
             D.scan_into_ledger(self.root)
+        before = (self.root / D.LEDGER).read_bytes()
         self.assertEqual(D.scan_into_ledger(self.root, refresh=True)[1], n)
-        ids = [json.loads(x)["id"] for x in (self.root / D.LEDGER).read_text(encoding="utf-8").splitlines()]
-        self.assertEqual(ids[0], "F-%04d" % (n + 1))  # ids are not reused
+        self.assertEqual((self.root / D.LEDGER).read_bytes(), before)  # unchanged tree: same ids, same records (F4-2)
+        self.assertFalse((self.root / D.HISTORY).exists() and list((self.root / D.HISTORY).glob("scan-*.jsonl")))
+    def refresh(self, **kw):
+        rep = {}
+        D.scan_into_ledger(self.root, refresh=True, at="2026-12-09T11:00:00Z", report=rep, **kw)
+        return rep
+    def rows(self):
+        return [json.loads(x) for x in (self.root / D.LEDGER).read_text(encoding="utf-8").splitlines()]
+    def test_refresh_changed_build_file_keeps_its_id(self):
+        D.scan_into_ledger(self.root, at="2026-12-09T10:00:00Z")
+        before = {r["source"]["path"]: r for r in self.rows()}
+        pid = before["server/pom.xml"]["id"]
+        self.jsonl(D.VERDICTS + "/a.jsonl", [{"fact": pid, "verdict": "validated", "method": "cross-check", "evidence": "e", "by": "validator-agent", "at": "2026-12-09"}])
+        derived = self.fact(900, status="Inferred", origin="maker", derived_from=[pid])
+        write(self.root, D.LEDGER, (self.root / D.LEDGER).read_text(encoding="utf-8") + json.dumps(derived) + "\n")
+        write(self.root, "server/pom.xml", POM.replace("17", "21"))
+        commit(self.root)
+        rep = self.refresh()
+        after = {r["source"]["path"]: r for r in self.rows() if "source" in r and r.get("origin") == "scan"}
+        self.assertEqual(after["server/pom.xml"]["id"], pid)
+        self.assertIn("Java 21", after["server/pom.xml"]["claim"])
+        self.assertEqual(rep["changed"], sorted([pid, before["."]["id"]]))  # the pom fact, and the repository fact (it names the commit)
+        self.assertEqual(rep["review"], ["F-0900"])
+        self.assertEqual(after["client/package.json"]["id"], before["client/package.json"]["id"])
+        self.assertIn(before["client/package.json"]["id"], rep["kept"])
+        self.assertEqual((self.root / D.VERDICTS / "a.jsonl").read_text(encoding="utf-8"), "")  # verdict archived
+        hist = list((self.root / D.HISTORY).glob("scan-*.jsonl"))
+        self.assertEqual(len(hist), 1)
+        self.assertIn(pid, hist[0].read_text(encoding="utf-8"))
+        self.assertEqual(self.errs(), "")
+    def test_f4_5_refresh_rewrites_only_files_that_change_and_keeps_their_line_ending(self):
+        D.scan_into_ledger(self.root, at="2026-12-09T10:00:00Z")
+        rows = self.rows()
+        pid = next(r["id"] for r in rows if r["source"]["path"] == "server/pom.xml")
+        kid = next(r["id"] for r in rows if r["source"]["path"] == "client/package.json")
+        v = lambda fid: json.dumps({"fact": fid, "verdict": "validated", "method": "cross-check", "evidence": "e", "by": "validator-agent", "at": "2026-12-09"})  # noqa: E731
+        a, b, ap = self.root / D.VERDICTS / "a.jsonl", self.root / D.VERDICTS / "b.jsonl", self.root / D.APPROVALS
+        a.parent.mkdir(parents=True, exist_ok=True)
+        a.write_bytes((v(pid) + "\r\n" + v(kid) + "\r\n").encode("utf-8"))  # CRLF, loses the pom row
+        b.write_bytes((v(kid) + "\r\n").encode("utf-8"))  # CRLF, loses nothing
+        ap.write_bytes(b'{"fact": "' + kid.encode() + b'", "by": "Owner", "at": "2026-12-09"}\r\n')  # CRLF, loses nothing
+        facts = self.root / D.LEDGER
+        facts.write_bytes(facts.read_bytes().replace(b"\n", b"\r\n"))  # a CRLF working copy, like autocrlf=true
+        commit(self.root)
+        self.refresh()  # the repository fact names the commit, so the facts file changes once; the verdict files keep their rows
+        keep = {p: p.read_bytes() for p in (a, b, ap, facts)}
+        self.refresh()  # nothing changed in the tree: no file is touched
+        self.assertEqual({p: p.read_bytes() for p in keep}, keep)
+        write(self.root, "server/pom.xml", POM.replace("17", "21"))
+        commit(self.root)
+        self.refresh()  # the pom fact changes: only a.jsonl loses a row, and the facts file is rebuilt
+        self.assertEqual(b.read_bytes(), keep[b])  # untouched
+        self.assertEqual(ap.read_bytes(), keep[ap])  # untouched
+        self.assertEqual(a.read_bytes(), (v(kid) + "\r\n").encode("utf-8"))  # CRLF kept
+        new_facts = facts.read_bytes()
+        self.assertIn(b"\r\n", new_facts)
+        self.assertNotIn(b"\n", new_facts.replace(b"\r\n", b""))  # no bare LF mixed in
+        self.assertEqual(self.errs(), "")
+
+    def test_refresh_deleted_folder_with_derived_fact_refuses(self):
+        D.scan_into_ledger(self.root, at="2026-12-09T10:00:00Z")
+        cid = next(r["id"] for r in self.rows() if r["source"]["path"] == "client")
+        derived = self.fact(900, status="Inferred", origin="maker", derived_from=[cid])
+        write(self.root, D.LEDGER, (self.root / D.LEDGER).read_text(encoding="utf-8") + json.dumps(derived) + "\n")
+        git(self.root, "rm", "-rq", "client")
+        commit(self.root)
+        with self.assertRaises(D.DiscoveryError):
+            D.scan_into_ledger(self.root, refresh=True)
+    def test_refresh_new_folder_gets_new_id_and_gone_folder_is_removed(self):
+        D.scan_into_ledger(self.root, at="2026-12-09T10:00:00Z")
+        top = max(int(r["id"][2:]) for r in self.rows())
+        write(self.root, "server/build.gradle", "plugins {}\n")
+        git(self.root, "rm", "-rq", "client")
+        commit(self.root)
+        rep = self.refresh()
+        self.assertEqual(rep["added"], ["F-%04d" % (top + 1)])
+        self.assertTrue(rep["removed"])
+        self.assertEqual(self.errs(), "")
+    def test_refresh_never_reuses_an_archived_id_and_keeps_live_rows_of_kept_facts(self):
+        D.scan_into_ledger(self.root, at="2026-12-09T10:00:00Z")
+        rows = self.rows()
+        by = {r["source"]["path"]: r["id"] for r in rows}
+        top_id = max(r["id"] for r in rows)
+        top_path = next(r["source"]["path"] for r in rows if r["id"] == top_id)
+        self.assertEqual(top_path, "server/pom.xml")  # the last build file, by ls-files order
+        keep_id = by["client/package.json"]
+        self.jsonl(D.VERDICTS + "/a.jsonl", [{"fact": top_id, "verdict": "validated", "method": "cross-check", "evidence": "e", "by": "validator-agent", "at": "2026-12-09"},
+                                             {"fact": keep_id, "verdict": "validated", "method": "cross-check", "evidence": "e", "by": "validator-agent", "at": "2026-12-09"}])
+        git(self.root, "rm", "-rq", top_path)  # the scan fact with the highest id disappears
+        commit(self.root)
+        rep = self.refresh()
+        self.assertIn(top_id, rep["removed"])
+        self.assertEqual(rep["added"], [])
+        write(self.root, "server/build.gradle", "plugins {}\n")  # a new fact now: it must not take the archived id
+        commit(self.root)
+        rep = self.refresh()
+        self.assertEqual(len(rep["added"]), 1)
+        self.assertGreater(rep["added"][0], top_id)
+        live = (self.root / D.VERDICTS / "a.jsonl").read_text(encoding="utf-8")
+        self.assertNotIn(top_id, live)  # archived with its fact
+        self.assertIn(keep_id, live)  # the kept fact keeps its verdict
+        self.assertEqual(self.errs(), "")
+    def test_refresh_when_derived_facts_hold_unchanged_scan_facts(self):
+        D.scan_into_ledger(self.root, at="2026-12-09T10:00:00Z")
+        ids = [r["id"] for r in self.rows()][:3]
+        derived = self.fact(900, status="Inferred", origin="maker", derived_from=ids)
+        write(self.root, D.LEDGER, (self.root / D.LEDGER).read_text(encoding="utf-8") + json.dumps(derived) + "\n")
+        rep = self.refresh()  # the old code refused here
+        self.assertEqual(rep["changed"], [])
+        self.assertEqual(rep["review"], [])
+        self.assertEqual(self.errs(), "")
+    def test_refresh_cli_prints_one_summary_line(self):
+        self.assertEqual(cli("discovery", "scan", "--root", str(self.root))[0], 0)
+        code, out = cli("discovery", "scan", "--refresh", "--root", str(self.root))
+        self.assertEqual(code, 0, out)
+        self.assertIn("scan: kept ", out)
+        self.assertIn("changed 0", out)
 
     def test_repo_name_from_a_windows_path_remote(self):
         git(self.root, "remote", "add", "origin", "C:\\work\\Shop.git")
@@ -234,6 +350,8 @@ class TestScan(Repo):
 
     def test_refresh_archives_verdicts_and_approvals(self):
         D.scan_into_ledger(self.root, at="2026-12-09T10:00:00Z")
+        write(self.root, "client/src/new.ts", "export const n = 2;\n")  # F-0001 (commit) and F-0002 (client file count) change
+        commit(self.root)
         self.jsonl(D.APPROVALS, [{"fact": "F-0001", "by": "Raja", "at": "2026-12-09"}])
         self.jsonl(D.VERDICTS + "/a.jsonl", [{"fact": "F-0002", "verdict": "validated", "method": "cross-check", "evidence": "e", "by": "validator-agent", "at": "2026-12-09"}])
         D.scan_into_ledger(self.root, refresh=True, at="2026-12-09T11:00:00Z")
@@ -302,6 +420,16 @@ class TestImpact(Repo):
         self.assertEqual(r["stale_facts"], {})
         self.assertEqual(r["stale_ratio"], 0.0)
 
+    def test_cli_without_to_defaults_to_head(self):
+        self.ledger([self.fact(1)])
+        base = commit(self.root)
+        write(self.root, "server/src/main/App.java", "class App {}\n")
+        commit(self.root)
+        a = cli("discovery", "impact", "--since", base, "--json", "--root", str(self.root))
+        b = cli("discovery", "impact", "--since", base, "--to", "HEAD", "--json", "--root", str(self.root))
+        self.assertEqual(a[0], 0, a[1])
+        self.assertEqual(a, b)
+        self.assertIn("F-0001", json.loads(a[1])["stale_facts"])
     def test_bad_ref(self):
         for bad in ("--output=x", "a b", ""):
             with self.assertRaises(D.DiscoveryError):
@@ -338,6 +466,71 @@ class TestRunCommands(Repo):
         self.assertIn("not clean", str(cm.exception))
 
 
+MAVEN_PATTERN = r"'Tests run: (?P<tests>\d+), Failures: (?P<failures>\d+), Errors: \d+, Skipped: (?P<skipped>\d+)$'"
+FAKE_MAVEN = ("print('Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1 s')\n"
+              "print('Tests run: 5, Failures: 1, Errors: 0, Skipped: 2')\n")
+
+
+class TestRunCommandsCounts(Repo):
+    """Loop 2 group A: `count` pattern and `--out` (F5-1, F5-3, F5-9)."""
+    def project(self, count=None, extra=""):
+        text = ("discovery_roots:\n  - server\ndiscovery_exclude:\n  - server/target\nvalidation_commands:\n"
+                "  - name: backend-tests\n    run: [\"python\", \"fake_maven.py\"]\n    cwd: server\n")
+        if count:
+            text += "    count: %s\n" % count
+        write(self.root, "server/fake_maven.py", FAKE_MAVEN)
+        write(self.root, D.PROJECT_FILE, text + extra)
+        commit(self.root)
+
+    def test_counts_use_the_last_match_from_a_real_maven_pattern(self):
+        self.project(MAVEN_PATTERN)
+        doc = D.run_commands(self.root)
+        self.assertEqual(doc["results"][0]["counts"], {"tests": 5, "failures": 1, "skipped": 2})
+
+    def test_no_pattern_no_counts_key(self):
+        self.project()
+        self.assertNotIn("counts", D.run_commands(self.root)["results"][0])
+
+    def test_no_match_or_a_missing_group_gives_no_counts_never_zeros(self):
+        self.project("'nothing like this'")
+        self.assertNotIn("counts", D.run_commands(self.root)["results"][0])
+        self.project(r"'Tests run: (?P<tests>\d+)'")
+        self.assertNotIn("counts", D.run_commands(self.root)["results"][0])
+
+    def test_invalid_pattern_names_the_command_and_runs_nothing(self):
+        self.project("'(unclosed'")
+        with self.assertRaises(D.DiscoveryError) as cm:
+            D.run_commands(self.root)
+        self.assertIn("backend-tests", str(cm.exception))
+        self.assertFalse((self.root / D.RESULTS).exists())
+
+    def test_out_writes_there_and_leaves_the_default_file_alone(self):
+        self.project(MAVEN_PATTERN)
+        doc = D.run_commands(self.root, out="sdlc-docs/state/workflows/migration-001/commands.json")
+        p = self.root / "sdlc-docs/state/workflows/migration-001/commands.json"
+        self.assertEqual(json.loads(p.read_text(encoding="utf-8"))["results"][0]["counts"]["tests"], 5)
+        self.assertFalse((self.root / D.RESULTS).exists())
+        self.assertEqual(doc["results"][0]["exit_code"], 0)
+
+    def test_out_path_rules(self):
+        self.project()
+        for bad in ("../x.json", "sdlc-docs/../x.json", "/abs/x.json", "C:/x.json", "C:\\x.json", "server/x.json", "x.json",
+                    "sdlc-docs", "sdlc-docs//x.json", "sdlc-docs/./x.json"):
+            with self.assertRaises(D.DiscoveryError, msg=bad):
+                D.run_commands(self.root, out=bad)
+        (self.root / "sdlc-docs/state/d").mkdir(parents=True)
+        with self.assertRaises(D.DiscoveryError):
+            D.run_commands(self.root, out="sdlc-docs/state/d")
+        self.assertFalse((self.root / D.RESULTS).exists())
+
+    def test_cli_out_option(self):
+        self.project(MAVEN_PATTERN)
+        code, text = cli("discovery", "run-commands", "--out", "sdlc-docs/state/commands.json", "--root", str(self.root))
+        self.assertEqual(code, 0, text)
+        self.assertIn("tests 5, failures 1, skipped 2", text)
+        self.assertIn("sdlc-docs/state/commands.json", text)
+
+
 class TestFramework(unittest.TestCase):
     def test_workflow_agent_guides(self):
         self.assertEqual(cli("workflows", "--check")[0], 0, cli("workflows", "--check")[1])
@@ -345,7 +538,7 @@ class TestFramework(unittest.TestCase):
         w = aisdlc.load_workflows(KIT)["discovery"]
         self.assertEqual(w["status"], "active")
         ids = [s["id"] for s in w["stages"]]
-        self.assertEqual(ids, ["repository-discovery", "code-analysis", "architecture-runtime", "build-test-deploy", "debt-risk", "validation", "baseline-approval"])
+        self.assertEqual(ids, ["repository-discovery", "code-analysis", "architecture-runtime", "build-test-deploy", "debt-risk", "validation", "baseline-approval", "commit", "push-review"])  # KADR-003 added the last two
         agents = aisdlc.load_agents(KIT)
         self.assertEqual(agents["validator-agent"]["kind"], "checker")
         self.assertEqual(w["stages"][5]["checker"], "validator-agent")
@@ -370,8 +563,8 @@ class TestFramework(unittest.TestCase):
         self.assertEqual(cli("discovery", "scan", "--root", str(tmp))[0], 1)  # second scan needs --refresh
         self.assertEqual(cli("discovery", "scan", "--refresh", "--root", str(tmp))[0], 0)
         self.assertEqual(cli("discovery", "check", "--root", str(tmp))[0], 0)
-        self.assertEqual(cli("discovery", "approve", "F-0004", "--by", "Raja", "--root", str(tmp))[0], 0)
-        self.assertEqual(cli("discovery", "approve", "F-0004", "--by", "x-agent", "--root", str(tmp))[0], 1)
+        self.assertEqual(cli("discovery", "approve", "F-0003", "--by", "Raja", "--root", str(tmp))[0], 0)
+        self.assertEqual(cli("discovery", "approve", "F-0003", "--by", "x-agent", "--root", str(tmp))[0], 1)
         code, out = cli("discovery", "status", "--json", "--root", str(tmp))
         self.assertEqual(code, 0)
         self.assertEqual(json.loads(out)["counts"]["Human Approved"], 1)

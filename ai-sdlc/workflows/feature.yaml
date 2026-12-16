@@ -1,8 +1,10 @@
 # Workflow: new feature. Derived from ai-sdlc/docs/phases.md (phases 1 to 7).
 # 0.2.0 (ADR-015): phase on every stage; outputs declare kind (file, section, adr, product).
 # 0.3.0 (KADR-001): stage guides (`guides:`), conditional stages (`conditional`, `criteria`), stages user-stories and workflow-planning.
+# 0.4.0 (KADR-003): delivery stages commit, push-review, pull-request after review.
+# 0.5.0 (loop 2, A1): stage key `findings:` names the files the gate card reads for review rows (folder-relative paths, or adr).
 id: feature
-version: 0.3.0
+version: 0.5.0
 status: active
 description: "New feature from intent to merged, tested change."
 stages:
@@ -12,6 +14,8 @@ stages:
     checker: reviewer-agent
     gate: "Intent given"
     approval: true
+    findings:
+      - spec.md
     guides:
       - planning/requirements-analysis.md
     outputs:
@@ -38,6 +42,8 @@ stages:
     checker: reviewer-agent
     gate: "requirements stage done"
     approval: true
+    findings:
+      - planning/workflow-plan.md
     guides:
       - planning/workflow-planning.md
     outputs:
@@ -61,6 +67,10 @@ stages:
     checker: null
     gate: "adr stage done"
     approval: true
+    findings:
+      - adr
+      - design/design-review.md
+      - design/adr-recheck.md
     outputs:
       - id: design-review-rows
         kind: section
@@ -71,6 +81,8 @@ stages:
     checker: reviewer-agent
     gate: "gate --role Planner"
     approval: true
+    findings:
+      - plan.md
     guides:
       - design/technical-design.md
     outputs:
@@ -87,6 +99,8 @@ stages:
     checker: reviewer-agent
     gate: "gate --role Developer"
     approval: false
+    findings:
+      - plan.md
     guides:
       - development/code-generation.md
     outputs:
@@ -112,7 +126,44 @@ stages:
     checker: null
     gate: "test stage done"
     approval: true
+    findings:
+      - review/code-review.md
     outputs:
       - id: review-findings
+        kind: section
+        in: plan.md
+  - id: commit
+    phase: delivery
+    maker: developer-agent
+    checker: null
+    gate: "review stage done"
+    approval: true
+    guides:
+      - delivery/commit.md
+    outputs:
+      - id: delivery-commit
+        kind: product
+  - id: push-review
+    phase: delivery
+    maker: git-push-review-agent
+    checker: null
+    gate: "commit stage done"
+    approval: false
+    guides:
+      - delivery/push-review.md
+    outputs:
+      - id: push-review-report
+        kind: section
+        in: audit.md
+  - id: pull-request
+    phase: delivery
+    maker: developer-agent
+    checker: null
+    gate: "push-review stage done"
+    approval: true
+    guides:
+      - delivery/pull-request.md
+    outputs:
+      - id: pull-request-text
         kind: section
         in: plan.md

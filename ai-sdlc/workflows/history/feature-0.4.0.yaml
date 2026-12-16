@@ -1,0 +1,154 @@
+# Workflow: new feature. Derived from ai-sdlc/docs/phases.md (phases 1 to 7).
+# 0.2.0 (ADR-015): phase on every stage; outputs declare kind (file, section, adr, product).
+# 0.3.0 (KADR-001): stage guides (`guides:`), conditional stages (`conditional`, `criteria`), stages user-stories and workflow-planning.
+# 0.4.0 (KADR-003): delivery stages commit, push-review, pull-request after review.
+id: feature
+version: 0.4.0
+status: active
+description: "New feature from intent to merged, tested change."
+stages:
+  - id: requirements
+    phase: planning
+    maker: ba-agent
+    checker: reviewer-agent
+    gate: "Intent given"
+    approval: true
+    guides:
+      - planning/requirements-analysis.md
+    outputs:
+      - id: spec
+        kind: file
+        file: spec.md
+  - id: user-stories
+    phase: planning
+    maker: ba-agent
+    checker: reviewer-agent
+    gate: "requirements stage done"
+    approval: false
+    conditional: true
+    criteria: "Execute for new or changed user-facing functionality, several user types, or complex business requirements. Skip for an internal refactor, an isolated bug fix, or an infrastructure or documentation change. When borderline, execute."
+    guides:
+      - planning/user-stories.md
+    outputs:
+      - id: stories
+        kind: file
+        file: planning/stories.md
+  - id: workflow-planning
+    phase: planning
+    maker: architect-agent
+    checker: reviewer-agent
+    gate: "requirements stage done"
+    approval: true
+    guides:
+      - planning/workflow-planning.md
+    outputs:
+      - id: workflow-plan
+        kind: file
+        file: planning/workflow-plan.md
+  - id: adr
+    phase: design
+    maker: architect-agent
+    checker: reviewer-agent
+    gate: "gate --role Architect"
+    approval: false
+    guides:
+      - design/solution-design.md
+    outputs:
+      - id: adr
+        kind: adr
+  - id: design-review
+    phase: design
+    maker: reviewer-agent
+    checker: null
+    gate: "adr stage done"
+    approval: true
+    outputs:
+      - id: design-review-rows
+        kind: section
+        in: adr
+  - id: plan
+    phase: planning
+    maker: architect-agent
+    checker: reviewer-agent
+    gate: "gate --role Planner"
+    approval: true
+    guides:
+      - design/technical-design.md
+    outputs:
+      - id: plan
+        kind: file
+        file: plan.md
+      - id: decisions
+        kind: file
+        file: decisions.md
+        optional: true
+  - id: build
+    phase: development
+    maker: developer-agent
+    checker: reviewer-agent
+    gate: "gate --role Developer"
+    approval: false
+    guides:
+      - development/code-generation.md
+    outputs:
+      - id: code
+        kind: product
+  - id: test
+    phase: testing
+    maker: tester-agent
+    checker: null
+    gate: "gate --role Tester"
+    approval: true
+    guides:
+      - testing/build-and-test.md
+    outputs:
+      - id: tests
+        kind: product
+      - id: test-evidence
+        kind: section
+        in: spec.md
+  - id: review
+    phase: review
+    maker: code-review-agent
+    checker: null
+    gate: "test stage done"
+    approval: true
+    outputs:
+      - id: review-findings
+        kind: section
+        in: plan.md
+  - id: commit
+    phase: delivery
+    maker: developer-agent
+    checker: null
+    gate: "review stage done"
+    approval: true
+    guides:
+      - delivery/commit.md
+    outputs:
+      - id: delivery-commit
+        kind: product
+  - id: push-review
+    phase: delivery
+    maker: git-push-review-agent
+    checker: null
+    gate: "commit stage done"
+    approval: false
+    guides:
+      - delivery/push-review.md
+    outputs:
+      - id: push-review-report
+        kind: section
+        in: audit.md
+  - id: pull-request
+    phase: delivery
+    maker: developer-agent
+    checker: null
+    gate: "push-review stage done"
+    approval: true
+    guides:
+      - delivery/pull-request.md
+    outputs:
+      - id: pull-request-text
+        kind: section
+        in: plan.md

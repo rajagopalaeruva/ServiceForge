@@ -8,6 +8,7 @@ Source: `ai-sdlc/steering/sdlc-core.md`. Installed to `.kiro/steering/sdlc/` by 
 Bug fixing is owned by the bug agent and follows the bug-fix route in `ai-sdlc/docs/orchestration.md`, with one record per bug from `ai-sdlc/templates/bug-template.md`. Requirement gaps go to the BA's feature route. Analysis-only or documentation-only requests do not authorize a code fix.
 
 ## Pipeline commands (from the repo root)
+All paths in these instructions are relative to the git root (the folder that holds `ai-sdlc/` and `.git`; in this repo `ServiceForge/`). `cd` there first: a parent folder such as `ServiceForge-AI-SDLC/` has no `ai-sdlc/` and no git. `status` prints the root it found.
 `python` must be a real interpreter on PATH (3.9 or newer, standard library only, nothing to install). The hook files call `python` too (ADR-014).
 ```
 python ai-sdlc/scripts/pipeline.py status --feature N
@@ -15,12 +16,15 @@ python ai-sdlc/scripts/pipeline.py gate --role Developer --feature N
 python ai-sdlc/scripts/pipeline.py plan --feature N
 python ai-sdlc/scripts/pipeline.py traceability --feature N [--strict] [--waive AC-1,AC-2]
 python ai-sdlc/scripts/pipeline.py push [--range R] [--strict]
+python ai-sdlc/scripts/pipeline.py memory-brief --role Architect --feature <n> --as-of YYYY-MM-DD   # prints the memory block for the architect prompt (brief format, query from the spec) and writes memory-block.md; only when the run plan says memory is on
+python ai-sdlc/scripts/pipeline.py candidates <workflow-id>   # writes candidates.md in the workflow folder: signals S1 to S9, input for ai-sdlc/prompts/improve-from-candidates.md (owner request only)
+python ai-sdlc/scripts/pipeline.py usage-log            # writes sdlc-docs/usage-log.md (credits per turn and stage); the Stop hook runs it with --hook
 python ai-sdlc/scripts/pipeline.py guard-adr            # hook helper: reads the hook JSON on stdin
 python ai-sdlc/scripts/pipeline.py guard-selftest       # ADR-008: checks the guard runs and its two hook files are enabled
 python ai-sdlc/scripts/aisdlc.py init --check           # installed agents, skills, hooks and steering equal their sources
 python -m unittest discover -s ai-sdlc/scripts/tests    # tests for the pipeline tools
 ```
-Every command except `guard-adr` also takes `--json`. A failing hook lets commands run, so run `guard-selftest` at session start.
+Every command except `guard-adr` also takes `--json`. A failing hook lets commands run, so run `guard-selftest` at session start. The guards also keep a local trace (written by the scripts, git-ignored `.log` files under `sdlc-docs/state/`: `trace.log` per workflow, `trace-unassigned.log`, `guard-allow.log`): one line per deny or ask (rule id, tier, tool name, command word, no arguments), a count of allowed calls per stage, and one line per `discovery run-commands` command. `AISDLC_TRACE=0` turns it off; `AISDLC_TRACE_DIR=<folder>` redirects it (tests and `guard-selftest` use these).
 
 ## Where framework things live
 | What | Where |

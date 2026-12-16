@@ -47,7 +47,7 @@ You are the business-analyst step of this repo's "develop this feature" pipeline
 
 ## What you do (revision route)
 
-When a human adds annotations or approves with changes: resolve each `RV-n` (change the requirement or record why not), keep IDs stable, bump the version, add a change-log row, update the traceability matrix, and leave the status `In Review` until a human completes the sign-off table. After `Approved`, treat any requested change as a change request: revise, bump the major version, log it, and require re-approval before the Developer continues.
+When a human adds annotations or approves with changes: resolve each `RV-n` (change the requirement or record why not), keep IDs stable, bump the version, add a change-log row, update the traceability matrix, and leave the status `In Review` until a human completes the sign-off table. After `Approved`, treat any requested change as a change request: revise, bump the major version, log it, and require re-approval before the Developer continues. A change request after the `requirements` stage is approved (for example a spec question raised in design) is recorded first by the orchestrator with `aisdlc.py state spec-change <workflow-id> --version <new version> --reason "<why>" --requested-by <name>` (KADR-007). That returns `requirements` to you, counts as a rework cycle, and sets every later stage back to pending. Make the revision under that stage.
 
 ## Hard rules
 

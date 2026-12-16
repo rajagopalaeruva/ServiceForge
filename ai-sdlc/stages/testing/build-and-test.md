@@ -23,6 +23,8 @@ Run the project's build/compile for the whole system. Resolve build errors.
 - Performance tests (if applicable).
 - Additional suites as warranted (contract, security, e2e).
 
+**Long runs (F2-11).** Start Maven (and any run that can take minutes) detached, with the output in a file, for example `Start-Process -FilePath mvn.cmd -ArgumentList '-B','test' -RedirectStandardOutput <file> -RedirectStandardError <file>.err -NoNewWindow`; never in the foreground and never with `Start-Sleep`. Read the file once when the run should be done, with at most 3 no-wait checks. Before a run that can take long, write what is already known (tests written, rows still "Not run") into the evidence file, so a timeout loses nothing. Never port 8080.
+
 ### Step 3: Produce instruction artifacts
 Create under `sdlc-docs/state/workflows/<workflow-id>/testing/`:
 - `build-instructions.md`

@@ -17,7 +17,8 @@ const cli = (args, env = {}) => {
   const r = spawnSync(process.execPath, [CLI, ...args], { env: { ...process.env, ...env }, encoding: "utf8", timeout: 60000 });
   return { code: r.status, out: r.stdout, err: r.stderr };
 };
-const query = (...extra) => cli(["query", "--text", "buffer between jobs", ...extra]);
+// Every query writes a retrieval log line, so the helper points the state folder at a temporary one.
+const query = (...extra) => cli(["query", "--text", "buffer between jobs", ...extra], { MEMORY_STATE_DIR: tmp() });
 
 describe("cli query: option validation (F-10)", () => {
   it("a good query exits 0", () => {
@@ -48,6 +49,49 @@ describe("cli query: option validation (F-10)", () => {
     const r = cli(["query"]);
     assert.equal(r.code, 1);
     assert.match(r.err, /--text is required/);
+  });
+});
+
+describe("cli query: retrieval log", () => {
+  const text = "buffer between jobs";
+  it("one line per call, ids and counts only, no query text", () => {
+    const dir = tmp();
+    const run = () => cli(["query", "--text", text, "--budget", "300", "--as-of", "2026-11-12", "--json"], { MEMORY_STATE_DIR: dir, MEMORY_CALLER: "architect-agent" });
+    const r = run();
+    assert.equal(r.code, 0, r.err);
+    run();
+    const raw = fs.readFileSync(path.join(dir, "retrieval.log"), "utf8");
+    const lines = raw.trimEnd().split("\n");
+    assert.equal(lines.length, 2);
+    const row = JSON.parse(lines[0]);
+    assert.deepEqual(Object.keys(row).sort(), ["at", "budget", "caller", "features", "ids", "namespace", "rejected", "skipped", "tokens"]);
+    assert.equal(row.caller, "architect-agent");
+    assert.equal(row.budget, 300);
+    assert.deepEqual(row.ids, JSON.parse(r.out).items.map(i => i.id));
+    assert.match(row.at, /^\d{4}-\d\d-\d\dT[\d:.]+Z$/);
+    assert.ok(!raw.includes(text), "the query text must not be logged");
+    assert.ok(!raw.includes("\r"), "LF only");
+  });
+
+  it("the caller defaults to cli", () => {
+    const dir = tmp();
+    assert.equal(cli(["query", "--text", text], { MEMORY_STATE_DIR: dir, MEMORY_CALLER: "" }).code, 0);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(dir, "retrieval.log"), "utf8")).caller, "cli");
+  });
+
+  it("a log that cannot be written does not change the exit code", () => {
+    const blocker = path.join(tmp(), "not-a-folder");
+    fs.writeFileSync(blocker, "x");
+    const r = cli(["query", "--text", text], { MEMORY_STATE_DIR: blocker });
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.err, /retrieval log not written/);
+    assert.match(r.out, /estimated tokens/);
+  });
+
+  it("a rejected option writes no line", () => {
+    const dir = tmp();
+    assert.equal(cli(["query", "--text", text, "--budget", "abc"], { MEMORY_STATE_DIR: dir }).code, 1);
+    assert.equal(fs.existsSync(path.join(dir, "retrieval.log")), false);
   });
 });
 

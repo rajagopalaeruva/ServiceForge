@@ -24,8 +24,9 @@ End the stage with this block (substitute the artifact path and the next stage):
 * Log the prompt in `audit.md` before asking and the human's raw reply after receiving it.
 * **Request Changes** loops back into the current stage (`aisdlc.py state reject --note "<what to change>"`, which counts one rework cycle).
 * **Approve & Continue** advances (`aisdlc.py state approve --by <name>`). Only the human's words approve; an agent never runs `approve` on its own judgment.
+* After the decision is recorded (`approve`, then the audit entry with the human's words), run `aisdlc.py state metrics <workflow-id> --stage <stage>`. `approve` prints a WARNING when `audit.md` has no `## <stage>` entry (exact stage id) and never warns about metrics; the metrics warning comes at `stage-done` of an ungated stage, at the next `stage-start` (for the stage before it) and at `state check` once the workflow is `done`. Gate order: audit, card, card-review, human's choice, approve, audit, metrics.
 * The only third option allowed: when a conditional stage was skipped and the human may want it back, add one line `📎 Add <Stage>`. Never a free-form menu.
-* Checker output (review or test findings) is shown to the human before the gate, as a short table. The checker never approves.
+* Before the gate, show the gate card (`aisdlc.py state card <workflow-id>`): script check results, open Blockers, Majors and Questions, the Minor count, the change since the last card and any waivers that need sign-off. It replaces the short checker table; the full review table stays in the artifact. Its result line is one of `ready for the owner to review`, `NOT READY FOR APPROVAL` (open Blockers or a failed check), `NOT READABLE` (rows it could not parse: the counts are incomplete) or `NOT CHECKED` (no review table found); only the first is a clean card. The checker never approves, and neither does the card.
 
 ## Completion announcement
 

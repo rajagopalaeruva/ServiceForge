@@ -33,6 +33,12 @@ export const EXTRACTED_COLLECTION = "memory_extracted";
 export const SYNC_LOG_FILE = path.join(STATE_DIR, "sync.log");
 export const SYNC_LOCK_FILE = path.join(STATE_DIR, ".sync.lock");
 export const SYNC_LOCK_MAX_AGE_MS = 120_000;
+// One line per `query` call (ids and counts only, never the query text or record text). Git-ignored.
+export const RETRIEVAL_LOG_FILE = path.join(STATE_DIR, "retrieval.log");
+// Deliberate departures from the B1 / B2 design, each with a reason; `design-check` shows them as DEVIATION, not FAIL.
+export const DEVIATIONS_FILE = path.join(PIPELINE_DIR, "design-deviations.json");
+// Retrieval golden set (product data, like the seed and the sources file).
+export const GOLDEN_FILE = path.resolve(REPO_ROOT, PROJECT.goldenFile ?? "sdlc-docs/memory/config/golden-set.json");
 
 // Minimum cosine similarity for the vector stores (Chroma, Qdrant): a hit at or below it is not relevant and is dropped (finding F-7).
 // 0.283 sits in the measured gap between the highest nonsense top hit (0.2798) and the lowest key-record score (0.2868);
@@ -43,6 +49,8 @@ export const MIN_COSINE = 0.283;
 export const BUDGET_TOKENS = 500;
 export const RESERVE_TOKENS = 100;
 export const WEIGHTS = { relevance: 0.60, recency: 0.25, importance: 0.15 };
+// Added to the score by type_tag. An episode (bug, audit) ranks below a rule or decision of equal relevance, recency and importance.
+export const TYPE_ADJUST = { episode: -0.10 };
 // "max" = divide by the best score (approved design, section 7.3). "minmax" = stretch best..worst to 1..0 (under trial).
 // MEMORY_SCALING lets the test suite and experiments try minmax without changing code.
 export const SCALING = process.env.MEMORY_SCALING ?? "max";

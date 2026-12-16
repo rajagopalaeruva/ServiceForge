@@ -1,5 +1,5 @@
 {
-  "_about": "Sources the extractor reads. defaultDate is used only where the source section gives no date; the record then carries a `note` saying so. Dates here match the hand-written replay seed. Source files are never edited.",
+  "_about": "Sources the extractor reads. defaultDate is used only where the source section gives no date; the record then carries a `note` saying so. Dates here match the hand-written replay seed. Source files are never edited. The audit-log kind reads every <dir>/<workflow-id>/audit.md and keeps the stage, the timestamp and the AI Response of each entry, never the User Input.",
   "namespace": "serviceforge:main:dev",
   "sources": [
     { "kind": "decision-log", "path": "sdlc-docs/state/workflows/feature-001/decisions.md", "feature": 1,
@@ -15,6 +15,8 @@
     { "kind": "rule", "path": "sdlc-docs/knowledge/development/api-error-contract.md",
       "defaultDate": "2026-11-17", "dateNote": "date BUG-003 was closed" },
     { "kind": "bug-dir", "dir": "sdlc-docs/state/workflows", "defaultDate": "2026-11-12",
-      "dateNote": "date BUG-002 to BUG-004 were reported" }
+      "dateNote": "date BUG-002 to BUG-004 were reported" },
+    { "kind": "audit-log", "dir": "sdlc-docs/state/workflows", "defaultDate": "2026-12-10",
+      "dateNote": "unused: every audit entry carries its own timestamp" }
   ]
 }

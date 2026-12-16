@@ -19,3 +19,6 @@ frontend/.angular/
 # S3a: the old pipeline/ folder keeps only derived files (memory_store.extracted.json, sync.log); delete it when convenient
 /pipeline/
 __pycache__/
+# Written by the usage-log Stop hook; changes every turn
+/sdlc-docs/usage-log.md
+/sdlc-docs/.usage-log-*.tmp

@@ -6,6 +6,7 @@
   python ai-sdlc/scripts/aisdlc.py workflows --check | --record
   python ai-sdlc/scripts/aisdlc.py stages --check
   python ai-sdlc/scripts/aisdlc.py discovery check|status|scan|approve|baseline|impact|run-commands [--root DIR]   (KADR-002)
+       python ai-sdlc/scripts/aisdlc.py migration check-config [--root DIR]   (F5-9, F5-18, F5-23)
   python ai-sdlc/scripts/aisdlc.py state <command> [id] --root DIR   (ADR-015; commands in the ADR, D-6)
 
 Optional --kit DIR points at another ai-sdlc folder (used by the tests).
@@ -24,7 +25,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from aisdlc_lib import state as st  # noqa: E402
 from aisdlc_lib import discovery as dc  # noqa: E402
+from aisdlc_lib import card as cd  # noqa: E402
+from aisdlc_lib import config_check as cc  # noqa: E402
 from aisdlc_lib.miniyaml import YamlError, loads  # noqa: E402
+from pipeline_tools import trace as tr  # noqa: E402  (trace of a run, fix loop 2 group G; standard library only)
 
 KIT = Path(__file__).resolve().parents[1]  # ai-sdlc/
 ROOT = Path(__file__).resolve().parents[2]  # repository root
@@ -120,6 +124,9 @@ def claude_agent(a, body):
     return (f"---\nname: {a['id']}\ndescription: {a['description']}\ntools: {', '.join(tools)}\nmodel: inherit\n---\n" + body)
 
 
+KIRO_SEARCH_TOOLS = ("grep_search", "file_search")  # read-only; file_search matches a path substring, not a glob
+
+
 def kiro_agent(a, out_dir, kit, checkers=(), project=None, trusted=()):
     """Kiro V3 agent file (installed to .kiro/agents/). Written in the V3 format so kiro-cli does not rewrite it
     (spike, Wave 1.5; re-checked at S3: a V3 file without `kiroUpgrade` loads and stays unchanged)."""
@@ -129,8 +136,12 @@ def kiro_agent(a, out_dir, kit, checkers=(), project=None, trusted=()):
         if x not in tools:
             tools.append(x)
     for t in a.get("tools") or []:
-        if t in ("read", "search"):
+        if t == "read":
             add("read")
+        elif t == "search":
+            add("read")
+            for s in KIRO_SEARCH_TOOLS:  # live check 2026-12-13 (kiro-cli v2): `grep`/`glob` are ignored, these load and run
+                add(s)
         elif t in ("write", "edit"):
             add("write")
         elif t == "shell":
@@ -142,7 +153,7 @@ def kiro_agent(a, out_dir, kit, checkers=(), project=None, trusted=()):
     resources += [f"skill://.kiro/skills/{s}/SKILL.md" for s in res.get("skills") or []]
     rel = os.path.relpath(kit / "agents" / f"{a['id']}.md", out_dir).replace("\\", "/")
     doc = {"name": a["id"], "description": a["description"], "prompt": f"file://{rel}", "tools": tools,
-           "allowedTools": [t for t in tools if t == "read"], "resources": resources}
+           "allowedTools": [t for t in tools if t == "read" or t in KIRO_SEARCH_TOOLS], "resources": resources}
     if "use_subagent" in tools:
         names = [c for c in checkers if c != a["id"]]
         tools += [f"subagent/{c}" for c in names]
@@ -355,7 +366,9 @@ STAGE_REQUIRED = ["README.md", "common/process-overview.md", "common/state-and-a
                   "design/solution-design.md", "design/technical-design.md", "development/code-generation.md",
                   "testing/build-and-test.md", "discovery/ledger-format.md", "discovery/repository-discovery.md", "discovery/code-analysis.md",
                   "discovery/architecture-runtime.md", "discovery/build-test-deploy.md", "discovery/debt-risk.md", "discovery/validation.md",
-                  "discovery/baseline-approval.md"]
+                  "discovery/baseline-approval.md", "migration/assessment.md", "migration/poc.md", "migration/transformation.md",
+                  "migration/validation.md", "migration/cutover.md", "migration/rollback.md", "migration/targets/java-21.md",
+                  "migration/targets/spring-boot-4.md", "migration/targets/react.md"]
 TEMPLATE_LEFTOVERS = re.compile(r"#\[\[file:|^inclusion:|sdlc-state\.md|sdlc-docs/(requirements|design|implementation|testing|deployment|maintenance)/", re.M)
 MD_LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
 
@@ -380,6 +393,12 @@ def check_stages(kit, wfs):
     for name, w in wfs.items():
         for s in w.get("stages") or []:
             where = f"workflow {name}: stage {s.get('id')}"
+            fnd = s.get("findings")  # loop 2 A1: files the gate card reads for review rows
+            if fnd is not None and (not isinstance(fnd, list) or not all(isinstance(x, str) and x for x in fnd)):
+                errs.append(f"{where}: findings must be a list of folder-relative paths or adr")
+            for x in fnd if isinstance(fnd, list) else []:
+                if x != "adr" and ("\\" in str(x) or ":" in str(x) or str(x).startswith("/") or ".." in str(x).split("/")):
+                    errs.append(f"{where}: findings path {x} must be relative, inside the workflow folder")
             g = s.get("guides")
             if g is not None and (not isinstance(g, list) or not all(isinstance(x, str) for x in g)):
                 errs.append(f"{where}: guides must be a list of paths")
@@ -426,6 +445,98 @@ def _git_head(root):
         return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
     except (OSError, subprocess.SubprocessError):
         return None
+def _trace_summary(root, folder, s):
+    """G: append one `## Trace summary` block to metrics.md when the workflow turns done (caller holds the lock). Never raises;
+    nothing is written when tracing is off, there is no trace.log, or the block is already there."""
+    try:
+        base = tr.state_dir(root)
+        tr.fold_allow(base, folder.name, s)  # the allowed calls since the last fold (the approval wait)
+        text = tr.trace_summary(base, folder.name)
+        path = folder / "metrics.md"
+        old = path.read_text(encoding="utf-8-sig") if path.is_file() else ""
+        if not text or f"## Trace summary ({folder.name})" in old:
+            return
+        with open(path, "a", encoding="utf-8", newline="\n") as fh:
+            if not old:
+                fh.write(st.METRICS_HEADER)
+            elif not old.endswith("\n\n"):
+                fh.write("\n" if old.endswith("\n") else "\n\n")
+            fh.write(text)
+    except Exception:
+        pass
+def _rework_cap(kit, workflow, stage):
+    """KADR-007: the rework cap for a target stage. A stages: entry for (workflow, stage) wins, then defaults.max_rework,
+    then 2 when the file or the key is missing or not an integer >= 0 (`policy --validate` reports that)."""
+    try:
+        pol = read_yaml(kit / "config" / "policies.yaml") or {}  # read_yaml exits on a missing or unreadable file
+    except (SystemExit, OSError, ValueError):
+        pol = {}
+    def ok(v):
+        return isinstance(v, int) and not isinstance(v, bool) and v >= 0
+    for o in pol.get("stages") or []:
+        if isinstance(o, dict) and o.get("workflow") == workflow and o.get("stage") == stage and ok(o.get("max_rework")):
+            return o["max_rework"]
+    v = (pol.get("defaults") or {}).get("max_rework") if isinstance(pol, dict) else None
+    return v if ok(v) else st.DEFAULT_MAX_REWORK
+
+
+def _touch_checkpoint(folder, defn, cmd, at):
+    """F1-3 (loop 2): caller holds the workflow lock. An auto checkpoint records audit and metrics writes."""
+    try:
+        s = st.touch_checkpoint(st.load(folder), cmd, at)
+        if s is not None:
+            st.write(folder, s, defn)
+    except (st.StateError, OSError) as e:  # the entry is already appended; the checkpoint is a convenience
+        print(f"WARNING: {cmd} entry written, checkpoint not refreshed ({e})")
+
+
+def _metrics_warning(folder, s, cmd, stage):
+    """F3-19, F5-6: a warning (never a failure) when `metrics.md` has no `## <stage>` block. The gate order is audit, card,
+    card-review, human choice, approve, audit, metrics, so the block follows `approve` and `approve` never warns.
+    `stage-done` warns for a stage without a human gate (no approve follows it). `stage-start` warns about the stage
+    immediately before the one started, when that stage is `done` (not `skipped`). `check` warns for a `done` stage once
+    the workflow is `done` (the last stage has no next `stage-start`). Returns the text, or None."""
+    stages = [x for x in s.get("stages", []) if isinstance(x, dict)]
+    if cmd == "stage-start":  # `stage` is the stage that was started; look at the one before it
+        i = next((n for n, x in enumerate(stages) if x.get("id") == stage), None)
+        if not i:
+            return None
+        stage = stages[i - 1].get("id")
+    sd = next((x for x in stages if x.get("id") == stage), None)
+    if sd is None or cmd == "approve":
+        return None
+    if cmd == "stage-done" and (sd.get("approval") or {}).get("state") != "not_required":
+        return None
+    if cmd in ("stage-start", "check") and sd.get("status") != "done":
+        return None
+    if cmd == "check" and s.get("status") != "done":
+        return None
+    try:
+        lines = (Path(folder) / "metrics.md").read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, ValueError):
+        lines = []
+    if any(ln.strip() == f"## {stage}" for ln in lines):
+        return None
+    wid = Path(folder).name
+    return (f"WARNING: no metrics block for stage {stage} in {wid}/metrics.md. Run "
+            f"`python ai-sdlc/scripts/aisdlc.py state metrics {wid} --stage {stage}` "
+            f"(gate order: audit, card, card-review, human choice, approve, audit, metrics).")
+
+
+def _audit_warning(folder, stage):
+    """F5-16: a warning (never a failure) at `approve` when `audit.md` has no `## <stage>` entry (exact stage id)."""
+    try:
+        lines = (Path(folder) / "audit.md").read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, ValueError):
+        lines = []
+    if any(ln.strip() == f"## {stage}" for ln in lines):
+        return None
+    wid = Path(folder).name
+    return (f"WARNING: no audit entry for stage {stage} in {wid}/audit.md. Run "
+            f"`python ai-sdlc/scripts/aisdlc.py state audit {wid} --stage {stage} ...` before the approve "
+            f"(the entry heading is the stage id).")
+
+
 def cmd_state(args, kit):
     root = Path(args.root)
     wdir = root / "sdlc-docs" / "state" / "workflows"
@@ -480,9 +591,29 @@ def cmd_state(args, kit):
         folder = wdir / wid
         s = st.load(folder)
         defn = st.definition(kit, s["workflow"]["id"], s["workflow"]["version"])
+        if c == "card":  # gate card (GATE-CARD-DESIGN.md): reads state, writes only under gates/
+            text = cd.card(args, kit, root, adr_dir, folder, s)
+            if hasattr(sys.stdout, "reconfigure"):
+                sys.stdout.reconfigure(encoding="utf-8")  # F2-10: a diff with non-ASCII text must not crash the console codec
+            print(text, end="")
+            return 0
+        if c == "card-review":
+            print(cd.review_done(args, kit, root, adr_dir, folder, s))
+            return 0
+        if c == "task":  # A2: set the Status cell of one plan task; nothing else in plan.md changes
+            if not args.task or not args.status:
+                raise st.StateError("task needs --task <id> and --status Todo|Doing|Built")
+            with st.Lock(folder):
+                old, new = st.set_task_status(folder / "plan.md", args.task, args.status)
+            print(f"task {args.task}: {old} -> {new} ({wid})")
+            return 0
         if c == "check":
             errs = st.validate(s, defn, folder.name) + st.consistency(s, folder, adr_dir) + st.hash_findings(s, root)
             print("\n".join(errs) if errs else f"STATE OK ({wid})")
+            for x in s.get("stages", []):  # F5-6: the last stage has no next stage-start, so `check` reports a missing block once the workflow is done
+                w = _metrics_warning(folder, s, "check", x.get("id")) if isinstance(x, dict) else None
+                if w:
+                    print(w)
             return 1 if errs else 0
         if args.dry_run and c in ("audit", "render"):
             print(f"{c} dry run: nothing written ({wid})")
@@ -496,31 +627,120 @@ def cmd_state(args, kit):
             entry = st.audit_entry(args.stage, text, args.response, args.context, args.at)
             with st.Lock(folder), open(folder / "audit.md", "a", encoding="utf-8", newline="\n") as fh:
                 fh.write(entry)
+                _touch_checkpoint(folder, defn, "audit", args.at)
             print(f"audit entry appended ({wid})")
             return 0
+        if c == "metrics":  # ST-6: append one block to metrics.md; unset values are written "unavailable"
+            if not args.stage:
+                raise st.StateError("metrics needs --stage")
+            vals = {"tokens_in": args.tokens_in, "tokens_out": args.tokens_out, "files_searched": args.files_searched,
+                    "files_opened": args.files_opened, "files_changed": args.files_changed,
+                    "index_status": args.index_status, "verify": args.verify}
+            credits = st.credits_from_usage_log(folder.parent.parent.parent / "usage-log.md", wid, args.stage)  # sdlc-docs/usage-log.md
+            if args.dry_run:
+                st.metrics_entry(s, args.stage, vals, args.at, credits)  # validates, writes nothing
+                print(f"metrics dry run: nothing written ({wid})")
+                return 0
+            path = folder / "metrics.md"
+            with st.Lock(folder):
+                entry = st.metrics_entry(st.load(folder), args.stage, vals, args.at, credits)  # reload under the lock
+                with open(path, "a", encoding="utf-8", newline="\n") as fh:
+                    if path.stat().st_size == 0:
+                        fh.write(st.METRICS_HEADER)
+                    fh.write(entry)
+                _touch_checkpoint(folder, defn, "metrics", args.at)
+            print(f"metrics entry appended ({wid})")
+            return 0
+        if c == "credits":  # F4-11: append a numbered "Credits (final, run N)" block to metrics.md from a fresh usage-log
+            log = folder.parent.parent.parent / "usage-log.md"  # sdlc-docs/usage-log.md
+            path = folder / "metrics.md"
+            if args.dry_run:
+                text, warn = st.credits_final_entry(s, log, 1, args.at)
+                print(f"credits dry run: nothing written ({wid})")
+                return 0
+            with st.Lock(folder):
+                s = st.load(folder)  # reload under the lock
+                old = path.read_text(encoding="utf-8-sig") if path.is_file() else ""
+                n = len(re.findall(r"^## Credits \(final, run [0-9]+\)$", old, re.M)) + 1
+                text, warn = st.credits_final_entry(s, log, n, args.at)
+                with open(path, "a", encoding="utf-8", newline="\n") as fh:
+                    if not old:
+                        fh.write(st.METRICS_HEADER)
+                    fh.write(text)
+                _touch_checkpoint(folder, defn, "metrics", args.at)
+            if warn:
+                print(warn)
+            print(f"credits block {n} appended ({wid})")
+            return 0
         if c == "resume":
-            print(st.resume_text(s))
+            print(st.resume_text(s, _rework_cap(kit, s["workflow"]["id"], s["current_stage"]) if s.get("current_stage") else None))
             return 0
         if c == "render":
             (folder / "state.md").write_text(st.render_md(s), encoding="utf-8", newline="\n")
             return 0
+        was_done, head = s["status"] == "done", None  # G: for the trace events and the trace summary
         with (contextlib.nullcontext() if args.dry_run else st.Lock(folder)):
             if c == "migrate-workflow":
+                before = {x["id"] for x in s["stages"]}
                 s, defn = st.migrate_workflow(s, kit, args.at)
+                for hint in st.migration_hints(s, before):
+                    print(hint)
             elif c == "set-plan":
                 units = None if args.units is None else [x.strip() for x in args.units.split(",") if x.strip()]
                 s = st.set_plan(s, args.project_type, args.depth, units, args.at)
             elif c == "import":
                 s = json.loads(Path(args.file).read_text(encoding="utf-8"))
             else:
+                approved_stage = s["current_stage"]
+                head = args.commit or (None if c == "delivery" else _git_head(root))
                 s = st.apply(s, defn, c, at=args.at, stage=args.stage, by=args.by, note=args.note, step=args.step,
-                             commit=args.commit or _git_head(root), to=args.to)
+                             commit=head,
+                             to=args.to,
+                             delivery={"commit": args.commit, "branch": args.branch, "base": args.base,
+                                       "pr_status": args.pr_status, "pr_url": args.pr_url},
+                             cap=(_rework_cap(kit, s["workflow"]["id"], args.to if c == "rework" else "requirements")
+                                  if c in ("rework", "spec-change") else None),
+                             override=args.override,
+                             spec={"version": args.version, "reason": args.reason, "requested_by": args.requested_by})
+
             if args.dry_run:
                 bad = st.validate(s, defn, folder.name)
                 if bad:
                     raise st.StateError("dry run: the result would be invalid: " + "; ".join(bad[:3]))
             else:
                 st.write(folder, s, defn)
+                if c in ("stage-done", "stage-start"):
+                    warn = _metrics_warning(folder, s, c, args.stage or (approved_stage if c == "stage-done" else s["current_stage"]))
+                    if warn:
+                        print(warn)
+                    tr.fold_allow(tr.state_dir(root), folder.name, s)  # G: count the allowed tool calls of the window (never raises)
+                if c in tr.STAGE_CMDS:  # G item 3 (and the commit of item 5): stage event with gate card hash and approval time
+                    tr.record_stage(tr.state_dir(root), folder.name, args.stage or (s["current_stage"] if c == "stage-start" else approved_stage),
+                                    c, args.at, s, head)
+                if c == "delivery":  # G item 5: commit, branch, base and PR status of the delivery record
+                    tr.record_delivery(tr.state_dir(root), folder.name, s)
+                if s["status"] == "done" and not was_done:  # G: trace summary, once, when the workflow turns done
+                    _trace_summary(root, folder, s)
+                if c == "approve":  # F5-16: the audit entry of the stage comes before the approve
+                    warn = _audit_warning(folder, args.stage or approved_stage)
+                    if warn:
+                        print(warn)
+                if c == "approve":  # A2: the owner's approval is the verification of that stage's built tasks
+                    appr = args.stage or approved_stage
+                    try:
+                        done_ids, open_ids = st.verify_tasks(folder / "plan.md", appr)
+                    except (st.StateError, OSError) as e:  # the approval is recorded; say so, do not report a failed approve
+                        print(f"WARNING: the approval is recorded, but the plan tasks of {appr} were not marked "
+                              f"Verified ({e}). Tell the owner; `state check` stays red until the Status cells are fixed.")
+                        done_ids, open_ids = [], []
+                    if done_ids:
+                        print(f"tasks Verified by this approval: {', '.join(done_ids)}")
+                    if open_ids:
+                        print(f"tasks of {appr} not Built, left as they are: {', '.join(open_ids)}")
+        if c in ("rework", "spec-change"):
+            tgt = args.to if c == "rework" else "requirements"
+            n = next(x["rework_cycles"] for x in s["stages"] if x["id"] == tgt)
+            print(f"cycle {n} of {_rework_cap(kit, s['workflow']['id'], tgt)} for stage {tgt}")
         print(f"{c} {'dry run ok, nothing written' if args.dry_run else 'ok'} ({wid}: {s['status']}, current stage {s['current_stage']})")
         return 0
     except (st.StateError, IndexError, ValueError, OSError, KeyError, TypeError) as e:
@@ -547,8 +767,14 @@ def cmd_discovery(args, kit):
                     print("ledger error:", e)
             return 1 if r["ledger_errors"] else 0
         if c == "scan":
-            n, old = dc.scan_into_ledger(root, args.refresh, args.at)
-            print(f"scan: {n} facts written" + (f", {old} earlier scan facts replaced" if old else ""))
+            rep = {}
+            n, old = dc.scan_into_ledger(root, args.refresh, args.at, rep)
+            if not old:
+                print(f"scan: {n} facts written")
+            else:
+                ids = lambda k: " (%s)" % ", ".join(rep[k]) if rep[k] else ""  # noqa: E731
+                print(f"scan: kept {len(rep['kept'])}, changed {len(rep['changed'])}{ids('changed')}, added {len(rep['added'])}{ids('added')}, "
+                      f"removed {len(rep['removed'])}{ids('removed')}" + ("; review derived facts: " + ", ".join(rep["review"]) if rep["review"] else ""))
             return 0
         if c == "approve":
             n = dc.approve(root, args.items, args.by, args.note, args.at)
@@ -561,7 +787,7 @@ def cmd_discovery(args, kit):
             print("baseline: version %d, commit %s, %d facts, written to %s" % (d["version"], d["commit"][:10], d["facts"], dc.VERSION))
             return 0
         if c == "impact":
-            r = dc.impact(root, args.since, args.to, args.threshold)
+            r = dc.impact(root, args.since, args.to or "HEAD", args.threshold)
             if args.json:
                 print(json.dumps(r, indent=2))
             else:
@@ -571,15 +797,35 @@ def cmd_discovery(args, kit):
                 print(f"files added with no fact: {r['unseen_total']}")
             return 0
         if c == "run-commands":
-            doc = dc.run_commands(root, args.at)
+            doc = dc.run_commands(root, args.at, args.out)
+            tr.record_run_commands(tr.state_dir(root), doc["results"])  # G: one event per command (never raises)
             for x in doc["results"]:
-                print(f"{x['name']}: " + ("unavailable" if x["exit_code"] is None else f"exit {x['exit_code']}") + f" ({x['seconds']}s)")
-            print(f"results written to {dc.RESULTS}")
+                cn = x.get("counts")
+                print(f"{x['name']}: " + ("unavailable" if x["exit_code"] is None else f"exit {x['exit_code']}") + f" ({x['seconds']}s)"
+                      + (f", tests {cn['tests']}, failures {cn['failures']}, skipped {cn['skipped']}" if cn else ""))
+            try:  # F5-9: warn, never block
+                for n in cc.quiet_without_count(dc.project_values(root).get("validation_commands")):
+                    print(f"warning: command {n} uses -q and has no `count` pattern; its totals line is hidden (F5-9)")
+            except dc.DiscoveryError:
+                pass
+            print(f"results written to {args.out or dc.RESULTS}")
             return 0
     except dc.DiscoveryError as e:
         print(f"discovery {c}: {e}")
         return 1
     return 2
+def cmd_migration(args, kit):
+    """Migration product-config check (F5-9, F5-18, F5-23): read-only; errors exit 1, warnings exit 0."""
+    errs, warns = cc.check_config(Path(args.root).resolve())
+    for e in errs:
+        print("error: " + e)
+    for w in warns:
+        print("warning: " + w)
+    if not errs:
+        print("CONFIG OK" + (" (%d warning%s)" % (len(warns), "" if len(warns) == 1 else "s") if warns else ""))
+    return 1 if errs else 0
+
+
 def check_policy(pol, wfs):
     errs = []
     if not isinstance(pol, dict) or pol.get("version") != 1:
@@ -588,12 +834,12 @@ def check_policy(pol, wfs):
         errs.append("policies: checker_independence must be true or false")
     d = pol.get("defaults") or {}
     def limits(where, o):
-        for k in ("max_retries", "max_iterations"):
+        for k in ("max_retries", "max_iterations", "max_rework"):
             if k in o and (not isinstance(o[k], int) or isinstance(o[k], bool) or o[k] < 0):
                 errs.append(f"{where}: {k} must be an integer >= 0")
         if "on_limit" in o and o["on_limit"] not in ("escalate", "stop"):
             errs.append(f"{where}: on_limit must be escalate or stop")
-    for k in ("max_retries", "max_iterations", "on_limit"):
+    for k in ("max_retries", "max_iterations", "max_rework", "on_limit"):
         if k not in d:
             errs.append(f"policies defaults: {k} missing")
     limits("policies defaults", d)
@@ -655,11 +901,23 @@ def main(argv=None):
     z = sub.add_parser("state")
     z.add_argument("command", choices=["init", "stage-start", "stage-done", "approve", "reject", "skip", "fail",
                                        "block", "unblock", "rework", "defer", "undefer", "abandon", "checkpoint",
-                                       "migrate-workflow", "import", "check", "render", "resume", "schema", "set-plan", "audit"])
+                                       "migrate-workflow", "import", "check", "render", "resume", "schema", "set-plan", "audit", "delivery", "spec-change", "metrics", "credits",
+                                       "card", "card-review", "task"])
     z.add_argument("items", nargs="*")
     z.add_argument("--root", default=".")
     for o in ("slug", "title", "stage", "by", "note", "step", "commit", "to", "at", "file"):
         z.add_argument(f"--{o}")
+    for o in ("branch", "base", "pr-status", "pr-url"):  # delivery (KADR-003)
+        z.add_argument(f"--{o}")
+    for o in ("version", "reason", "requested-by"):  # spec-change (KADR-007)
+        z.add_argument(f"--{o}")
+    for o in ("tokens-in", "tokens-out", "files-searched", "files-opened", "files-changed", "index-status"):  # metrics (ST-6)
+        z.add_argument(f"--{o}")
+    z.add_argument("--verify", action="append")  # metrics: "command = result", repeatable
+    z.add_argument("--task")  # task: the plan task id, for example T-3
+    z.add_argument("--status")  # task: Todo, Doing or Built
+    z.add_argument("--waive", action="append")  # card: ids the owner waives (traceability), comma list, repeatable
+    z.add_argument("--override", action="store_true")  # rework and spec-change at the cap (KADR-007)
     for o in ("project-type", "depth", "units", "user-input", "user-input-file", "response", "context"):  # set-plan and audit (KADR-001)
         z.add_argument(f"--{o}")
     z.add_argument("--dry-run", action="store_true")
@@ -668,17 +926,20 @@ def main(argv=None):
     d.add_argument("command", choices=["check", "status", "scan", "approve", "baseline", "impact", "run-commands"])
     d.add_argument("items", nargs="*")
     d.add_argument("--root", default=".")
-    for o in ("since", "to", "by", "note", "at"):
+    for o in ("since", "to", "by", "note", "at", "out"):
         d.add_argument(f"--{o}")
     d.add_argument("--threshold", type=float, default=0.30)
     d.add_argument("--refresh", action="store_true")
     d.add_argument("--json", action="store_true")
     d.add_argument("--strict", action="store_true")
+    m = sub.add_parser("migration")
+    m.add_argument("command", choices=["check-config"])
+    m.add_argument("--root", default=".")
     args = ap.parse_args(argv)
     kit = Path(args.kit)
     return {"init": cmd_init, "policy": cmd_policy, "scopes": cmd_scopes,
             "workflows": cmd_workflows, "state": cmd_state, "stages": cmd_stages,
-            "discovery": cmd_discovery}[args.cmd](args, kit)
+            "discovery": cmd_discovery, "migration": cmd_migration}[args.cmd](args, kit)
 
 
 if __name__ == "__main__":

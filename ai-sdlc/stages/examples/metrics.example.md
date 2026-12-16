@@ -7,6 +7,16 @@ Never treat these sample values as benchmark evidence. Replace with measurements
 | example-run / discovery | fresh | 3 | 1 | 5 | 0 | 4m | unavailable | unavailable | unavailable | 0 | n/a |
 | example-run / implementation | fresh | 2 | 0 | 4 | 3 | 18m | unavailable | unavailable | unavailable | 0 | `npm test`: PASS (example only) |
 
+## Block written by `aisdlc.py state metrics` (illustrative, credits line only)
+```
+## requirements
+...
+- Files changed: 0
+- Credits: 3.42 (from usage-log at 2026-12-12 15:31:00 UTC, 4 sessions)
+- Index status: fresh
+```
+The `Credits` line is read from `sdlc-docs/usage-log.md` when the block is written and can be stale (later turns, rework). It is `unavailable` when there is no log or no row for the stage. Run `python ai-sdlc/scripts/pipeline.py usage-log` by hand first for a fresh number.
+
 ## Measurement rules
 
 - Capture model/client, repo commit, task scope, date, and token-reporting source in each real run.

@@ -12,7 +12,7 @@ That one line is the only input. The **Orchestrator** (`.claude/agents/orchestra
 
 ## The phases
 
-`Requirements → ADR → Design review → Work plan (with agent blueprint) → Build → Test → Review and merge`
+`Requirements → ADR → Design review → Work plan (with agent blueprint) → Build → Test → Review and merge → Delivery (commit, push review, pull request)`
 
 | # | Phase | Maker | Reviewer (agent) | Output | Human approves |
 |---|---|---|---|---|---|
@@ -82,7 +82,7 @@ Changes after `Approved` are change requests: the BA revises the spec, bumps the
 - **What it does:** writes `sdlc-docs/state/workflows/feature-NNN/plan.md`: small tasks (`T-n`), each with the requirements and ADRs it covers, its dependencies, owner, inputs, output and a done check; a verification task for every ADR claim that is not yet proved; and the agent blueprint (which role or sub-agent does which task, what it may read, write and must not see, and where a human must approve).
 - **Coverage rule:** every `Must` functional requirement and every accepted ADR is covered by a task; every task has an owner and a done check; no dependency cycle. `python ai-sdlc/scripts/pipeline.py plan --feature N` checks it.
 - **Review:** the Reviewer agent (plan mode) records `RV-n` items in the plan; the human approves with the sign-off table. The Architect never sets `Approved`.
-- **Plan lifecycle:** `Draft → In Review → Approved → In Progress → Done`. The human sets `Approved`; the Developer sets `In Progress`; the Tester sets `Done`. Task statuses: Todo, Doing, Built (Developer), Verified (Tester).
+- **Plan lifecycle:** `Draft → In Review → Approved → In Progress → Done`. The human sets `Approved`; the Developer sets `In Progress`; the Tester sets `Done`. Task statuses: Todo, Doing, Built (set by `aisdlc.py state task` when the Developer or Tester reports it), Verified (set by the owner's `state approve` of the task's stage).
 
 ### 5 — Build (Developer)
 
@@ -103,8 +103,13 @@ Changes after `Approved` are change requests: the BA revises the spec, bumps the
 
 ### 7 — Review and merge
 
+- **Entry gate:** there is no `pipeline.py gate` role for review. `aisdlc.py state stage-start <id> --stage review` is the gate: like every stage, it refuses to start while an earlier stage is not `done` or `skipped` (F1-10), so `test` must be finished.
 - **What it does:** the Developer prepares a short change summary (what changed, tests run, anything not verified). The Reviewer agent (code mode) checks the diff against the plan task, the spec and the ADRs and records `RV-n` items in the plan's review table.
-- **Human decision:** the human approves the merge. Nothing merges on a failed gate or an open Blocker.
+- **Human decision:** the human approves the review result. Nothing merges on a failed gate or an open Blocker. Agents never merge: the human does, after the delivery stages below.
+
+### Delivery (KADR-003, feature 0.4.0, bug 0.3.0, tech-debt 0.2.0, migration 0.3.0, discovery 0.3.0)
+
+After review the workflow has three stages, each with a guide in `ai-sdlc/stages/delivery/`: `commit` (developer-agent, human approval), `push-review` (git-push-review-agent, read-only; the human then pushes) and `pull-request` (developer-agent, human approval of the review result and the pull request text; the human opens it). Discovery has `commit` and `push-review` only. The commit hash, branch, base and pull request are recorded in `state.json` under `delivery` by `aisdlc.py state delivery <id> ... --root .`. The workflow is `done` when its last stage is done, which for feature, bug and tech-debt means after `pull-request`. The migration workflow (0.3.0, one instance per migration, guides in `ai-sdlc/stages/migration/`) has one more stage, `cutover` (a tag and a migration record, no merge), after `pull-request`.
 
 ## Automated checks
 
@@ -141,6 +146,8 @@ Where the tool supports sub-agents, these steps are delegated to keep each role'
 | Any phase: review | The Reviewer agent in the mode for that phase | The artifact and the files it is checked against. Returns review items only. |
 
 The role that delegates stays responsible for the result: it reviews what comes back, runs the suite itself, and records the evidence.
+
+**Time limit and timeout (F2-11).** Every sub-agent brief states a time limit (20 minutes by default; the orchestrator may raise it for a known slow suite) and tells the sub-agent to run Maven detached with the output in a file and a bounded wait. If a sub-agent times out or is aborted: (1) run `git status` and list the side effects (new files, edited plan cells, leftover probe classes); (2) read any partial evidence; (3) re-dispatch once with a narrower brief that names only the open rows; (4) if that also fails, the delegating role does the remaining rows itself; (5) record the timeout, the side effects and the outcome in `audit.md`.
 
 ## Safe recovery
 

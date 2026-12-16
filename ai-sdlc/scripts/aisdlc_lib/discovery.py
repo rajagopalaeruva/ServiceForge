@@ -149,10 +149,22 @@ def _clean(o):
     return {k: v for k, v in o.items() if not k.startswith("_")}
 
 
-def _write_facts(root, facts):
-    p = Path(root) / LEDGER
+def _write_rows(p, lines):
+    """Write one JSON line per entry with the line ending the file already has (LF for a new file) and do not touch the
+    file when the bytes would not change (F4-5: a refresh must not rewrite files whose rows are the same)."""
+    p = Path(p)
+    old = p.read_bytes() if p.is_file() else None
+    nl = "\r\n" if old is not None and b"\r\n" in old else "\n"
+    new = "".join(ln + nl for ln in lines).encode("utf-8")
+    if old == new:
+        return False
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_bytes("".join(json.dumps(_clean(f), ensure_ascii=False, separators=(", ", ": ")) + "\n" for f in facts).encode("utf-8"))
+    p.write_bytes(new)
+    return True
+
+
+def _write_facts(root, facts):
+    _write_rows(Path(root) / LEDGER, [json.dumps(_clean(f), ensure_ascii=False, separators=(", ", ": ")) for f in facts])
 
 
 def next_id(*lists):
@@ -580,37 +592,93 @@ def scan(root, at=None, roots=None, excl=None):
     return out
 
 
-def scan_into_ledger(root, refresh=False, at=None):
+def _scan_key(f):
+    """Key of a scan fact across refreshes: its source path, else the first word of the claim (the unreadable package.json fact has no source)."""
+    return (f.get("source") or {}).get("path") or str(f.get("claim", "")).split(" ")[0]
+
+
+def _history_next_id(root):
+    """One above the highest fact id named in history/scan-*.jsonl (facts: id, verdicts and approvals: fact)."""
+    top = 0
+    hd = Path(root) / HISTORY
+    for f in sorted(hd.glob("scan-*.jsonl")) if hd.is_dir() else []:
+        for ln in f.read_text(encoding="utf-8").splitlines():
+            try:
+                r = json.loads(ln)
+            except ValueError:
+                continue
+            m = re.match(r"^F-(\d+)$", str(r.get("id") if r.get("kind") == "fact" else r.get("fact", "")))
+            top = max(top, int(m.group(1))) if m else top
+    return top + 1
+
+
+def scan_into_ledger(root, refresh=False, at=None, report=None):
     root = Path(root)
     facts, verdicts, approvals, errs = load(root)
     if errs:
         raise DiscoveryError("the ledger has errors; run `discovery check` first: %s" % errs[0])
     old = [f for f in facts if f.get("origin") == "scan"]
     if old and not refresh:
-        raise DiscoveryError("the ledger already has %d scan facts; use --refresh to replace them" % len(old))
+        raise DiscoveryError("the ledger already has %d scan facts; use --refresh to update them (unchanged facts keep their ids)" % len(old))
     keep = [f for f in facts if f.get("origin") != "scan"]
+    new = scan(root, at)
+    # Match each new scan fact to an old one by key (source.path, else the first word of the claim): same claim keeps the
+    # old record untouched, a different claim keeps the id with the new content, no match gets a new id (F4-2).
+    by_key = {}
+    for f in old:
+        by_key.setdefault(_scan_key(f), []).append(f)
+    matched = {}  # old id -> the record that replaces it
+    added = []
+    changed = []
+    for nf in new:
+        cands = by_key.get(_scan_key(nf)) or []
+        if not cands:
+            added.append(nf)
+            continue
+        of = cands.pop(0)
+        if of.get("claim") == nf.get("claim"):
+            matched[of["id"]] = of
+        else:
+            matched[of["id"]] = {"id": of["id"], **nf}
+            changed.append(of["id"])
+    removed = sorted(f["id"] for f in old if f["id"] not in matched)
     used = {d for f in keep for d in (f.get("derived_from") or [])}
-    held = sorted(f["id"] for f in old if f["id"] in used)
+    held = sorted(i for i in removed if i in used)
     if held:
         raise DiscoveryError("scan facts %s are used by derived_from of other facts; restate those first" % held)
-    gone = {f["id"] for f in old}
-    new = scan(root, at)
-    archive = [{"kind": "fact", **_clean(f)} for f in old] + [{"kind": "verdict", **_clean(v)} for v in verdicts if v.get("fact") in gone] \
+    gone = set(changed) | set(removed)
+    old_by_id = {f["id"]: f for f in old}
+    archive = [{"kind": "fact", **_clean(old_by_id[i])} for i in sorted(gone)] + [{"kind": "verdict", **_clean(v)} for v in verdicts if v.get("fact") in gone] \
         + [{"kind": "approval", **_clean(a)} for a in approvals if a.get("fact") in gone]
-    if old:  # the replaced scan facts and the verdicts and approvals about them are kept in history/, not deleted
+    if gone:  # the replaced scan facts and the verdicts and approvals about them are kept in history/, not deleted
         hp = root / HISTORY / ("scan-%s.jsonl" % (at or now()).replace(":", "").replace("-", ""))
         hp.parent.mkdir(parents=True, exist_ok=True)
-        hp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in archive), encoding="utf-8", newline="\n")
+        with open(hp, "a", encoding="utf-8", newline="\n") as fh:  # append: two refreshes in the same second must not overwrite the first archive
+            fh.write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in archive))
         vd = root / VERDICTS
         for f in sorted(vd.glob("*.jsonl")) if vd.is_dir() else []:
+            if not any(v.get("_file") == f.name and v.get("fact") in gone for v in verdicts):
+                continue  # F4-5: a verdict file that loses no row is left exactly as it is
             rows = [v for v in verdicts if v.get("_file") == f.name and v.get("fact") not in gone]
-            f.write_text("".join(json.dumps(_clean(v), ensure_ascii=False) + "\n" for v in rows), encoding="utf-8", newline="\n")
-        if (root / APPROVALS).is_file():
-            (root / APPROVALS).write_text("".join(json.dumps(_clean(a), ensure_ascii=False) + "\n" for a in approvals if a.get("fact") not in gone), encoding="utf-8", newline="\n")
-    n = next_id(facts, verdicts, approvals)
-    ordered = [{"id": "F-%04d" % (n + i), **f} for i, f in enumerate(new)]
-    _write_facts(root, keep + ordered)
-    return len(ordered), len(old)
+            _write_rows(f, [json.dumps(_clean(v), ensure_ascii=False) for v in rows])
+        if (root / APPROVALS).is_file() and any(a.get("fact") in gone for a in approvals):
+            _write_rows(root / APPROVALS, [json.dumps(_clean(a), ensure_ascii=False) for a in approvals if a.get("fact") not in gone])
+    n = max(next_id(facts, verdicts, approvals), _history_next_id(root))  # an archived id is never given to a new fact
+    new_ids = []
+    out = []
+    for f in facts:  # the ledger keeps its order: scan facts stay where they were, new ones go last
+        if f.get("origin") != "scan":
+            out.append(f)
+        elif f["id"] in matched:
+            out.append(matched[f["id"]])
+    for i, f in enumerate(added):
+        out.append({"id": "F-%04d" % (n + i), **f})
+        new_ids.append("F-%04d" % (n + i))
+    _write_facts(root, out)
+    if report is not None:
+        review = sorted(f["id"] for f in keep if set(f.get("derived_from") or []) & set(changed))
+        report.update(kept=sorted(i for i in matched if i not in changed), changed=sorted(changed), added=new_ids, removed=removed, review=review)
+    return len(new), len(old)
 
 
 # ---------- impact ----------
@@ -662,8 +730,40 @@ def impact(root, since, to="HEAD", threshold=0.30):
 
 
 # ---------- run-commands ----------
-def run_commands(root, at=None):
+COUNT_GROUPS = ("tests", "failures", "skipped")
+
+
+def _out_path(root, out):
+    """`--out` (F5-1): a relative file path under sdlc-docs/, no `..`, no drive or leading slash, not a directory."""
+    if out is None:
+        return Path(root) / RESULTS
+    s = str(out).replace("\\", "/")
+    parts = s.split("/")
+    if (not s or s.startswith("/") or re.match(r"^[A-Za-z]:", s) or ".." in parts or "" in parts or "." in parts
+            or parts[0] != "sdlc-docs" or len(parts) < 2 or any("\x00" in x for x in parts)):
+        raise DiscoveryError("--out must be a relative file path under sdlc-docs/ (no '..', no drive), got %r" % (out,))
+    p = Path(root) / s
+    if p.is_dir():
+        raise DiscoveryError("--out %r is a directory" % (out,))
+    return p
+
+
+def _counts(pattern, text):
+    """Counts from the LAST match of the command's `count` regex; None when there is no match or a group is missing (never zeros)."""
+    last = None
+    for m in pattern.finditer(text):
+        last = m
+    if last is None:
+        return None
+    d = last.groupdict()
+    if any(d.get(g) is None or not str(d[g]).isdigit() for g in COUNT_GROUPS):
+        return None
+    return {g: int(d[g]) for g in COUNT_GROUPS}
+
+
+def run_commands(root, at=None, out=None):
     root = Path(root)
+    target = _out_path(root, out)  # checked before any command runs
     head = git(root, "rev-parse", "HEAD").stdout.strip()
     blob = read_blobs(root, [spec(head, PROJECT_FILE)]).get(spec(head, PROJECT_FILE))
     if not blob:
@@ -679,6 +779,15 @@ def run_commands(root, at=None):
     if dirty:
         raise DiscoveryError("the working tree is not clean outside sdlc-docs/ (%s ...); commit or stash first" % dirty[0].strip())
     res = []
+    patterns = {}
+    for c in cmds:  # an invalid `count` regex is an error that names the command, before anything runs
+        if isinstance(c, dict) and c.get("count") is not None:
+            try:
+                if not isinstance(c["count"], str):
+                    raise ValueError("not a string")
+                patterns[c.get("name")] = re.compile(c["count"], re.M)
+            except (re.error, ValueError) as e:
+                raise DiscoveryError("validation command %s: invalid count pattern (%s)" % (c.get("name"), e))
     for c in cmds:
         if not isinstance(c, dict) or not isinstance(c.get("run"), list) or not c["run"] or not all(isinstance(x, str) for x in c["run"]) or not c.get("name"):
             raise DiscoveryError("each validation command needs name and run (a list of words), got %r" % (c,))
@@ -695,14 +804,18 @@ def run_commands(root, at=None):
                 raise FileNotFoundError(exe)
             p = subprocess.run([found] + c["run"][1:], cwd=str(root / cwd), capture_output=True, text=True, encoding="utf-8", errors="replace",
                                stdin=subprocess.DEVNULL, timeout=int(c.get("timeout", 900)))
-            res.append({"name": c["name"], "command": c["run"], "cwd": cwd, "exit_code": p.returncode, "seconds": round(time.time() - t0, 1),
-                        "tail": (p.stdout + p.stderr).strip().splitlines()[-20:]})
+            row = {"name": c["name"], "command": c["run"], "cwd": cwd, "exit_code": p.returncode, "seconds": round(time.time() - t0, 1),
+                   "tail": (p.stdout + p.stderr).strip().splitlines()[-20:]}
+            if c["name"] in patterns:
+                counts = _counts(patterns[c["name"]], p.stdout + "\n" + p.stderr)
+                if counts is not None:
+                    row["counts"] = counts
+            res.append(row)
         except (OSError, subprocess.TimeoutExpired) as e:
             res.append({"name": c["name"], "command": c["run"], "cwd": cwd, "exit_code": None, "seconds": round(time.time() - t0, 1),
                         "tail": ["unavailable: %s" % type(e).__name__], "unavailable": True})
     doc = {"commit": head, "at": at or now(), "results": res}
-    p = root / RESULTS
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
     return doc
 
