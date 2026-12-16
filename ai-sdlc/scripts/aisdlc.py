@@ -6,6 +6,7 @@
   python ai-sdlc/scripts/aisdlc.py workflows --check | --record
   python ai-sdlc/scripts/aisdlc.py stages --check
   python ai-sdlc/scripts/aisdlc.py discovery check|status|scan|approve|baseline|impact|run-commands [--root DIR]   (KADR-002)
+       python ai-sdlc/scripts/aisdlc.py migration check-config [--root DIR]   (F5-9, F5-18, F5-23)
   python ai-sdlc/scripts/aisdlc.py state <command> [id] --root DIR   (ADR-015; commands in the ADR, D-6)
 
 Optional --kit DIR points at another ai-sdlc folder (used by the tests).
@@ -25,7 +26,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from aisdlc_lib import state as st  # noqa: E402
 from aisdlc_lib import discovery as dc  # noqa: E402
 from aisdlc_lib import card as cd  # noqa: E402
+from aisdlc_lib import config_check as cc  # noqa: E402
 from aisdlc_lib.miniyaml import YamlError, loads  # noqa: E402
+from pipeline_tools import trace as tr  # noqa: E402  (trace of a run, fix loop 2 group G; standard library only)
 
 KIT = Path(__file__).resolve().parents[1]  # ai-sdlc/
 ROOT = Path(__file__).resolve().parents[2]  # repository root
@@ -442,6 +445,25 @@ def _git_head(root):
         return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else None
     except (OSError, subprocess.SubprocessError):
         return None
+def _trace_summary(root, folder, s):
+    """G: append one `## Trace summary` block to metrics.md when the workflow turns done (caller holds the lock). Never raises;
+    nothing is written when tracing is off, there is no trace.log, or the block is already there."""
+    try:
+        base = tr.state_dir(root)
+        tr.fold_allow(base, folder.name, s)  # the allowed calls since the last fold (the approval wait)
+        text = tr.trace_summary(base, folder.name)
+        path = folder / "metrics.md"
+        old = path.read_text(encoding="utf-8-sig") if path.is_file() else ""
+        if not text or f"## Trace summary ({folder.name})" in old:
+            return
+        with open(path, "a", encoding="utf-8", newline="\n") as fh:
+            if not old:
+                fh.write(st.METRICS_HEADER)
+            elif not old.endswith("\n\n"):
+                fh.write("\n" if old.endswith("\n") else "\n\n")
+            fh.write(text)
+    except Exception:
+        pass
 def _rework_cap(kit, workflow, stage):
     """KADR-007: the rework cap for a target stage. A stages: entry for (workflow, stage) wins, then defaults.max_rework,
     then 2 when the file or the key is missing or not an integer >= 0 (`policy --validate` reports that)."""
@@ -469,13 +491,25 @@ def _touch_checkpoint(folder, defn, cmd, at):
 
 
 def _metrics_warning(folder, s, cmd, stage):
-    """F3-19: a warning (never a failure) when `metrics.md` has no `## <stage>` block. `approve` always warns: the gate
-    order is approve, then `state metrics`. `stage-done` warns only for a stage without a human gate, because no
-    approve follows it. Returns the text, or None."""
-    sd = next((x for x in s.get("stages", []) if isinstance(x, dict) and x.get("id") == stage), None)
-    if sd is None:
+    """F3-19, F5-6: a warning (never a failure) when `metrics.md` has no `## <stage>` block. The gate order is audit, card,
+    card-review, human choice, approve, audit, metrics, so the block follows `approve` and `approve` never warns.
+    `stage-done` warns for a stage without a human gate (no approve follows it). `stage-start` warns about the stage
+    immediately before the one started, when that stage is `done` (not `skipped`). `check` warns for a `done` stage once
+    the workflow is `done` (the last stage has no next `stage-start`). Returns the text, or None."""
+    stages = [x for x in s.get("stages", []) if isinstance(x, dict)]
+    if cmd == "stage-start":  # `stage` is the stage that was started; look at the one before it
+        i = next((n for n, x in enumerate(stages) if x.get("id") == stage), None)
+        if not i:
+            return None
+        stage = stages[i - 1].get("id")
+    sd = next((x for x in stages if x.get("id") == stage), None)
+    if sd is None or cmd == "approve":
         return None
     if cmd == "stage-done" and (sd.get("approval") or {}).get("state") != "not_required":
+        return None
+    if cmd in ("stage-start", "check") and sd.get("status") != "done":
+        return None
+    if cmd == "check" and s.get("status") != "done":
         return None
     try:
         lines = (Path(folder) / "metrics.md").read_text(encoding="utf-8-sig").splitlines()
@@ -486,7 +520,45 @@ def _metrics_warning(folder, s, cmd, stage):
     wid = Path(folder).name
     return (f"WARNING: no metrics block for stage {stage} in {wid}/metrics.md. Run "
             f"`python ai-sdlc/scripts/aisdlc.py state metrics {wid} --stage {stage}` "
-            f"(gate order: audit, card, card-review, approve, metrics).")
+            f"(gate order: audit, card, card-review, human choice, approve, audit, metrics).")
+
+
+def _audit_warning(folder, stage):
+    """F5-16: a warning (never a failure) at `approve` when `audit.md` has no `## <stage>` entry (exact stage id)."""
+    try:
+        lines = (Path(folder) / "audit.md").read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, ValueError):
+        lines = []
+    if any(ln.strip() == f"## {stage}" for ln in lines):
+        return None
+    wid = Path(folder).name
+    return (f"WARNING: no audit entry for stage {stage} in {wid}/audit.md. Run "
+            f"`python ai-sdlc/scripts/aisdlc.py state audit {wid} --stage {stage} ...` before the approve "
+            f"(the entry heading is the stage id).")
+
+
+def _memory_warning(root, s, run=None):
+    """PLAN 3b: a warning (never a failure) at `check` of a `done` workflow when the memory store differs from the sources
+    (`cli.mjs stale` exits 3). Silent when the workflow is not done, when node, the tool or the extracted store is missing,
+    or when the call fails or takes over 30 s. `run` is injectable for tests. Returns the text, or None."""
+    if s.get("status") != "done":
+        return None
+    base = Path(root)
+    tool = base / "ai-sdlc" / "tools" / "memory_pipeline" / "src" / "cli.mjs"
+    if not tool.is_file() or not (base / "sdlc-docs" / "memory" / "memory_store.extracted.json").is_file():
+        return None
+    import subprocess
+    run = run or subprocess.run
+    try:
+        r = run(["node", str(tool), "stale"], cwd=str(base), capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if r.returncode != 3:
+        return None
+    first = (r.stdout or "").strip().splitlines()[:1]
+    return ("WARNING: the memory store differs from the sources (" + (first[0] if first else "stale exit 3") + "). "
+            "If this is the right branch, run `node ai-sdlc/tools/memory_pipeline/src/cli.mjs sync`. If it lists records as "
+            "'source section gone' that belong to a migration, read step 6 of `stages/migration/cutover.md` before syncing.")
 
 
 def cmd_state(args, kit):
@@ -562,6 +634,13 @@ def cmd_state(args, kit):
         if c == "check":
             errs = st.validate(s, defn, folder.name) + st.consistency(s, folder, adr_dir) + st.hash_findings(s, root)
             print("\n".join(errs) if errs else f"STATE OK ({wid})")
+            mw = _memory_warning(root, s)  # memory store against the sources, once the workflow is done
+            if mw:
+                print(mw)
+            for x in s.get("stages", []):  # F5-6: the last stage has no next stage-start, so `check` reports a missing block once the workflow is done
+                w = _metrics_warning(folder, s, "check", x.get("id")) if isinstance(x, dict) else None
+                if w:
+                    print(w)
             return 1 if errs else 0
         if args.dry_run and c in ("audit", "render"):
             print(f"{c} dry run: nothing written ({wid})")
@@ -599,12 +678,34 @@ def cmd_state(args, kit):
                 _touch_checkpoint(folder, defn, "metrics", args.at)
             print(f"metrics entry appended ({wid})")
             return 0
+        if c == "credits":  # F4-11: append a numbered "Credits (final, run N)" block to metrics.md from a fresh usage-log
+            log = folder.parent.parent.parent / "usage-log.md"  # sdlc-docs/usage-log.md
+            path = folder / "metrics.md"
+            if args.dry_run:
+                text, warn = st.credits_final_entry(s, log, 1, args.at)
+                print(f"credits dry run: nothing written ({wid})")
+                return 0
+            with st.Lock(folder):
+                s = st.load(folder)  # reload under the lock
+                old = path.read_text(encoding="utf-8-sig") if path.is_file() else ""
+                n = len(re.findall(r"^## Credits \(final, run [0-9]+\)$", old, re.M)) + 1
+                text, warn = st.credits_final_entry(s, log, n, args.at)
+                with open(path, "a", encoding="utf-8", newline="\n") as fh:
+                    if not old:
+                        fh.write(st.METRICS_HEADER)
+                    fh.write(text)
+                _touch_checkpoint(folder, defn, "metrics", args.at)
+            if warn:
+                print(warn)
+            print(f"credits block {n} appended ({wid})")
+            return 0
         if c == "resume":
             print(st.resume_text(s, _rework_cap(kit, s["workflow"]["id"], s["current_stage"]) if s.get("current_stage") else None))
             return 0
         if c == "render":
             (folder / "state.md").write_text(st.render_md(s), encoding="utf-8", newline="\n")
             return 0
+        was_done, head = s["status"] == "done", None  # G: for the trace events and the trace summary
         with (contextlib.nullcontext() if args.dry_run else st.Lock(folder)):
             if c == "migrate-workflow":
                 before = {x["id"] for x in s["stages"]}
@@ -618,8 +719,9 @@ def cmd_state(args, kit):
                 s = json.loads(Path(args.file).read_text(encoding="utf-8"))
             else:
                 approved_stage = s["current_stage"]
+                head = args.commit or (None if c == "delivery" else _git_head(root))
                 s = st.apply(s, defn, c, at=args.at, stage=args.stage, by=args.by, note=args.note, step=args.step,
-                             commit=args.commit or (None if c == "delivery" else _git_head(root)),
+                             commit=head,
                              to=args.to,
                              delivery={"commit": args.commit, "branch": args.branch, "base": args.base,
                                        "pr_status": args.pr_status, "pr_url": args.pr_url},
@@ -634,8 +736,20 @@ def cmd_state(args, kit):
                     raise st.StateError("dry run: the result would be invalid: " + "; ".join(bad[:3]))
             else:
                 st.write(folder, s, defn)
-                if c in ("approve", "stage-done"):
-                    warn = _metrics_warning(folder, s, c, args.stage or approved_stage)
+                if c in ("stage-done", "stage-start"):
+                    warn = _metrics_warning(folder, s, c, args.stage or (approved_stage if c == "stage-done" else s["current_stage"]))
+                    if warn:
+                        print(warn)
+                    tr.fold_allow(tr.state_dir(root), folder.name, s)  # G: count the allowed tool calls of the window (never raises)
+                if c in tr.STAGE_CMDS:  # G item 3 (and the commit of item 5): stage event with gate card hash and approval time
+                    tr.record_stage(tr.state_dir(root), folder.name, args.stage or (s["current_stage"] if c == "stage-start" else approved_stage),
+                                    c, args.at, s, head)
+                if c == "delivery":  # G item 5: commit, branch, base and PR status of the delivery record
+                    tr.record_delivery(tr.state_dir(root), folder.name, s)
+                if s["status"] == "done" and not was_done:  # G: trace summary, once, when the workflow turns done
+                    _trace_summary(root, folder, s)
+                if c == "approve":  # F5-16: the audit entry of the stage comes before the approve
+                    warn = _audit_warning(folder, args.stage or approved_stage)
                     if warn:
                         print(warn)
                 if c == "approve":  # A2: the owner's approval is the verification of that stage's built tasks
@@ -710,15 +824,35 @@ def cmd_discovery(args, kit):
                 print(f"files added with no fact: {r['unseen_total']}")
             return 0
         if c == "run-commands":
-            doc = dc.run_commands(root, args.at)
+            doc = dc.run_commands(root, args.at, args.out)
+            tr.record_run_commands(tr.state_dir(root), doc["results"])  # G: one event per command (never raises)
             for x in doc["results"]:
-                print(f"{x['name']}: " + ("unavailable" if x["exit_code"] is None else f"exit {x['exit_code']}") + f" ({x['seconds']}s)")
-            print(f"results written to {dc.RESULTS}")
+                cn = x.get("counts")
+                print(f"{x['name']}: " + ("unavailable" if x["exit_code"] is None else f"exit {x['exit_code']}") + f" ({x['seconds']}s)"
+                      + (f", tests {cn['tests']}, failures {cn['failures']}, skipped {cn['skipped']}" if cn else ""))
+            try:  # F5-9: warn, never block
+                for n in cc.quiet_without_count(dc.project_values(root).get("validation_commands")):
+                    print(f"warning: command {n} uses -q and has no `count` pattern; its totals line is hidden (F5-9)")
+            except dc.DiscoveryError:
+                pass
+            print(f"results written to {args.out or dc.RESULTS}")
             return 0
     except dc.DiscoveryError as e:
         print(f"discovery {c}: {e}")
         return 1
     return 2
+def cmd_migration(args, kit):
+    """Migration product-config check (F5-9, F5-18, F5-23): read-only; errors exit 1, warnings exit 0."""
+    errs, warns = cc.check_config(Path(args.root).resolve())
+    for e in errs:
+        print("error: " + e)
+    for w in warns:
+        print("warning: " + w)
+    if not errs:
+        print("CONFIG OK" + (" (%d warning%s)" % (len(warns), "" if len(warns) == 1 else "s") if warns else ""))
+    return 1 if errs else 0
+
+
 def check_policy(pol, wfs):
     errs = []
     if not isinstance(pol, dict) or pol.get("version") != 1:
@@ -794,7 +928,7 @@ def main(argv=None):
     z = sub.add_parser("state")
     z.add_argument("command", choices=["init", "stage-start", "stage-done", "approve", "reject", "skip", "fail",
                                        "block", "unblock", "rework", "defer", "undefer", "abandon", "checkpoint",
-                                       "migrate-workflow", "import", "check", "render", "resume", "schema", "set-plan", "audit", "delivery", "spec-change", "metrics",
+                                       "migrate-workflow", "import", "check", "render", "resume", "schema", "set-plan", "audit", "delivery", "spec-change", "metrics", "credits",
                                        "card", "card-review", "task"])
     z.add_argument("items", nargs="*")
     z.add_argument("--root", default=".")
@@ -819,17 +953,20 @@ def main(argv=None):
     d.add_argument("command", choices=["check", "status", "scan", "approve", "baseline", "impact", "run-commands"])
     d.add_argument("items", nargs="*")
     d.add_argument("--root", default=".")
-    for o in ("since", "to", "by", "note", "at"):
+    for o in ("since", "to", "by", "note", "at", "out"):
         d.add_argument(f"--{o}")
     d.add_argument("--threshold", type=float, default=0.30)
     d.add_argument("--refresh", action="store_true")
     d.add_argument("--json", action="store_true")
     d.add_argument("--strict", action="store_true")
+    m = sub.add_parser("migration")
+    m.add_argument("command", choices=["check-config"])
+    m.add_argument("--root", default=".")
     args = ap.parse_args(argv)
     kit = Path(args.kit)
     return {"init": cmd_init, "policy": cmd_policy, "scopes": cmd_scopes,
             "workflows": cmd_workflows, "state": cmd_state, "stages": cmd_stages,
-            "discovery": cmd_discovery}[args.cmd](args, kit)
+            "discovery": cmd_discovery, "migration": cmd_migration}[args.cmd](args, kit)
 
 
 if __name__ == "__main__":

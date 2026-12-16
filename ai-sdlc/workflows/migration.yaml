@@ -1,9 +1,10 @@
 # Workflow: migration (flow 3). One workflow instance per migration (migration-001 Java 21, -002 Spring Boot 4, -003 React), run in that order.
 # 0.2.0 (KADR-003): delivery stages commit, push-review, pull-request between validation and cutover.
 # 0.3.0: active. Phases, guides in stages/migration/, outputs as maps. Rollback is a procedure (stages/migration/rollback.md) and an output of poc, not a stage.
+# 0.3.1: active. The transformation stage names `transformation-notes.md` in `findings:`, so the gate card reads its review rows (F5-22).
 # Cutover is a git tag plus a migration record; the merge into main stays with the owner (FLOW3-DESIGN-A).
 id: migration
-version: 0.3.0
+version: 0.3.1
 status: active
 description: "Assessment, PoC, incremental transformation, validation, cutover and rollback."
 stages:
@@ -46,6 +47,8 @@ stages:
     approval: false
     guides:
       - migration/transformation.md
+    findings:
+      - transformation-notes.md
     outputs:
       - id: code
         kind: product

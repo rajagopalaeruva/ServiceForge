@@ -97,6 +97,13 @@ class FindingsAndVersions(CardBase):
         self.assertIn("RV-2", out)
         self.assertNotIn("RV-3", out)
 
+    def test_resolved_awaiting_owner_answer_stays_open_f5_12(self):
+        self.spec(HEAD + row("RV-1", "Major", "Resolved, awaiting owner answer") + row("RV-2", "Major", "Resolved"))
+        _, out = self.card("requirements")
+        self.assertIn("Open Majors (1):", out)
+        self.assertIn("RV-1", out)
+        self.assertNotIn("RV-2", out)
+
     def test_no_review_table_is_not_checked_and_never_zero_findings(self):
         self.spec("# Spec\nNo table here.\n")
         _, out = self.card("requirements")

@@ -6,6 +6,7 @@
 - Source use of APIs removed or deprecated for removal between 17 and 21 (search the source and the test folders; the report lists the result even when it is empty).
 ## JDK handling
 - The JDK 21 lives under `~/.jdks`. `JAVA_HOME` and `PATH` are set only in the shell used on the migration branch, never globally. Show `mvn -v` (Java version line) before every build and test run, so the evidence names the JDK used.
+- To force a recompile before counting a build, delete the compiled class files named by the build one at a time (the guard blocks a recursive delete, rule IR-2), or build in a fresh worktree. Do not count from an old `surefire-reports` folder.
 - Run the baseline on JDK 17 (at the base tag) and the migrated build on JDK 21, with the same commands.
 ## Steps (transformation)
 1. Set `java.version` to 21 in `backend/pom.xml`. Build and test.

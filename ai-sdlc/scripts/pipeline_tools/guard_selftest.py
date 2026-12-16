@@ -8,8 +8,11 @@ It cannot show that Kiro calls the hooks; a live check (one denied command) cove
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
+import tempfile
+import time
 from pathlib import Path
 from typing import Any
 
@@ -33,9 +36,12 @@ def _strip_launcher(command: Any) -> str | None:
     return rest.strip() if head in LAUNCHERS else None
 
 
-def _call(command: str, payload: dict[str, Any], *extra: str) -> tuple[int, str, str]:
+TRACE_BUDGET = 0.2   # seconds: the most a trace write may add to a decision (trace.BUDGET)
+TRACE_MARGIN = 0.5   # process start-up noise allowed on top of the budget in the timing check
+def _call(command: str, payload: dict[str, Any], *extra: str, env: dict[str, str] | None = None) -> tuple[int, str, str]:
+    # The self-test never writes into a real workflow: tracing is off unless a case gives its own folder.
     p = subprocess.run([sys.executable, str(PIPELINE_PY), command, *extra], input=json.dumps(payload).encode("utf-8"),
-                       capture_output=True, timeout=30)
+                       capture_output=True, timeout=30, env=env or {**os.environ, "AISDLC_TRACE": "0"})
     return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
 
 
@@ -96,6 +102,20 @@ def run_selftest(root: Path | None = None) -> dict[str, Any]:
     except Exception as e:
         add("guard-shell --format copilot denies git push as JSON (exit 0)", False, f"{type(e).__name__}")
 
+    try:   # trace write budget: a deny with the trace on (into a temporary folder) is not slower than one with it off by more than the budget
+        t0 = time.time()
+        off = _call("guard-shell", _shell("git push origin main"))
+        t_off = time.time() - t0
+        with tempfile.TemporaryDirectory() as tmp:
+            t0 = time.time()
+            on = _call("guard-shell", _shell("git push origin main"), env={**os.environ, "AISDLC_TRACE": "1", "AISDLC_TRACE_DIR": tmp})
+            t_on = time.time() - t0
+            wrote = (Path(tmp) / "trace-unassigned.log").is_file()
+        add("guard-shell deny with the trace on gives the same decision, writes one line and adds at most the write budget",
+            on == off and on[0] == 2 and wrote and t_on - t_off <= TRACE_BUDGET + TRACE_MARGIN,
+            f"exit {on[0]}, trace written {wrote}, +{t_on - t_off:.2f}s")
+    except Exception as e:
+        add("guard-shell deny with the trace on gives the same decision, writes one line and adds at most the write budget", False, f"{type(e).__name__}")
     copilot_commands = {"guard-shell": "scripts/pipeline.py guard-shell --format copilot",
                         "guard-protected": "scripts/pipeline.py guard-protected --format copilot",
                         "guard-adr": "scripts/pipeline.py guard-adr --format copilot"}

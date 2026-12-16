@@ -11,12 +11,13 @@
 """
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from pipeline_tools import adr_guard, gates, guard_protected, guard_selftest, guard_shell, paths_check, plan, push, resolver, run_summary, status, traceability, usage_log  # noqa: E402
+from pipeline_tools import adr_guard, candidates, gates, guard_protected, guard_selftest, guard_shell, memory_brief, paths_check, plan, push, resolver, run_summary, status, trace, traceability, usage_log  # noqa: E402
 from pipeline_tools.common import repo_root, to_copilot  # noqa: E402
 
 
@@ -27,6 +28,21 @@ def role_arg(value: str) -> str:
     raise argparse.ArgumentTypeError(f"invalid role {value!r} (choose from {choices})")
 
 
+def trace_after(kind: str, raw: str, code: int, out: str, err: str, decision_code=None) -> int:
+    """Group G: record a guard decision AFTER its stdout, stderr and exit code are written and flushed, so a stalled or
+    failing trace write cannot change or delay it. The write gets a 0.2 s budget in a daemon thread; when it is still
+    running the process leaves at once with the decision's exit code. Returns the exit code."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.flush()
+        except Exception:
+            pass
+    try:
+        if trace.after_decision(repo_root(), kind, raw, code if decision_code is None else decision_code, out, err):
+            os._exit(code)
+    except Exception:
+        pass
+    return code
 def emit(obj, text: str, as_json: bool) -> None:
     print(json.dumps(obj, indent=2) if as_json else text)
 
@@ -74,6 +90,13 @@ def main() -> int:
     rs.add_argument("--write", action="store_true", help="write sdlc-docs/state/runs/summaries/<date>-<label>.md")
     rs.add_argument("--force", action="store_true", help="report structural problems as warnings, exit 0")
 
+    add("candidates", "Write candidates.md in a workflow folder: signals from state, audit, metrics, gates and trace (recommend-only input)",
+        feature=False, json_flag=False).add_argument("workflow", help="workflow id, for example feature-004")
+
+    mb = add("memory-brief", "Print the memory block for a stage (query built from the spec, brief format) and write memory-block.md; the orchestrator pastes it into the architect prompt", json_flag=False)
+    mb.add_argument("--role", default="Architect", help="only Architect is supported")
+    mb.add_argument("--as-of", required=True, help="YYYY-MM-DD: records after this date are left out (the spec approval date)")
+    mb.add_argument("--features", default=None, help="feature filter for the query; default: every other feature folder, plus all")
     ul = add("usage-log", "Write sdlc-docs/usage-log.md: credits per turn and per stage from Kiro's session files", feature=False, json_flag=False)
     ul.add_argument("--session", default="latest", help="session id or 'latest'")
     ul.add_argument("--hook", action="store_true", help="Stop hook mode: read the hook JSON on stdin, print nothing, always exit 0")
@@ -85,6 +108,14 @@ def main() -> int:
             return 0  # a Stop hook must never fail, even on a bad flag
         raise
 
+    if a.command == "candidates":
+        code, msg = candidates.run(repo_root(), a.workflow)
+        (sys.stdout if code == 0 else sys.stderr).write(msg + "\n")
+        return code
+    if a.command == "memory-brief":
+        code, msg = memory_brief.run(repo_root(), a.role, a.feature, a.as_of, a.features)
+        (sys.stdout if code == 0 else sys.stderr).write(msg + "\n")
+        return code
     if a.command == "usage-log":
         text = ""
         if a.hook:
@@ -119,15 +150,18 @@ def main() -> int:
         return push.exit_code(r)
     if a.command == "guard-adr":
         # Hook helper: never fail. Decode stdin as UTF-8 regardless of the console code page.
+        raw, kiro_out = "", ""
         try:
-            out = adr_guard.guard(sys.stdin.buffer.read().decode("utf-8-sig", errors="replace"))
+            raw = sys.stdin.buffer.read().decode("utf-8-sig", errors="replace")
+            out = adr_guard.guard(raw)
             if out:
+                kiro_out = out
                 if a.format == "copilot":
                     out = to_copilot(0, out + "\n", "")[1].strip()
                 sys.stdout.write(out + "\n")
         except Exception:
             pass
-        return 0
+        return trace_after("guard-adr", raw, 0, kiro_out, "")
     if a.command == "run-summary":
         try:
             if a.write and not a.label:
@@ -155,14 +189,16 @@ def main() -> int:
     if a.command in ("guard-shell", "guard-protected"):
         # ADR-008 hook helpers. Exit 2 denies; JSON on stdout asks. Decode stdin as UTF-8.
         mod = guard_shell if a.command == "guard-shell" else guard_protected
-        code, out, err = mod.run(sys.stdin.buffer.read().decode("utf-8-sig", errors="replace"))
+        raw = sys.stdin.buffer.read().decode("utf-8-sig", errors="replace")
+        code, out, err = mod.run(raw)
+        kiro = (code, out, err)  # the decision in the Kiro format, for the trace
         if a.format == "copilot":
             code, out, err = to_copilot(code, out, err)
         if out:
             sys.stdout.write(out)
         if err:
             sys.stderr.write(err)
-        return code
+        return trace_after(a.command, raw, code, *kiro[1:], decision_code=kiro[0])
     return 2
 
 

@@ -15,7 +15,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import re
 from . import run_summary
+from . import trace as tr
 from .common import repo_root
 from .run_summary import SESSION_RE, SummaryError, _parse_time, _safe, read_turns
 
@@ -225,7 +227,11 @@ def render(session: str, data: dict[str, Any] | None, reason: str | None, window
             "repository add the turns that start inside a workflow's date range.", ""]
     if windows:
         lo, hi = min(w[0] for w in windows), max(w[1] for w in windows)
-        out += [f"Sessions read: {1 + others_read} (range {_ts(lo)} to {_ts(hi)} UTC)", ""]
+        # F4-12: "Sessions read" counts the sessions that have at least one turn in range; the files opened from disk are
+        # a second figure (by hand the floor is the earliest start of any workflow, in hook mode the start of the open one).
+        in_range = {t.get("session") for t in (other_turns or [])} | ({session} if any(in_ranges(t, windows) for t in turns) else set())
+        out += [f"Sessions read: {len(in_range)} (range {_ts(lo)} to {_ts(hi)} UTC); files opened: {1 + others_read}",
+                "In hook mode only sessions that overlap an open workflow are opened, so the rows of finished workflows can be lower than in a by-hand run.", ""]
     out += ["| Workflow | Stage | Sessions | Turns | Credits | Agent time (s) | Tool calls |", "|---|---|---:|---:|---:|---:|---:|"]
     acc = attribute([dict(t, session=session) for t in turns] + list(other_turns or []), windows)
     for (wf, stage), r in sorted(acc.items(), key=lambda kv: (kv[0][1] == OUTSIDE, kv[0])):
@@ -240,6 +246,98 @@ def render(session: str, data: dict[str, Any] | None, reason: str | None, window
         running += t["credits"]
         out.append(f"| {i} | {_ts(t['end'])} | {t['credits']:.2f} | {running:.2f} | {t['elapsed_ms'] / 1000:.0f} | {t['tools']} | {t['status']} |")
     return "\n".join(out) + "\n"
+
+
+SUB_ID_RE = re.compile(r"[0-9a-fA-F-]{8,40}")
+
+
+def _iso(t: datetime) -> str:
+    return t.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def read_sub_agents(msgs: Path) -> list[dict[str, Any]]:
+    """Finished sub-agent runs of one session file: agent name, status, start, end and delegated credits. Kiro puts no
+    credits on `sub_agent_start` or `sub_agent_complete`; the cost is the growth of the cumulative `creditSplit.delegated`
+    between the two times. `approximate` is set when another run overlaps (the growth is then shared). Prompt and
+    response text are never read into the result."""
+    starts: dict[str, tuple[datetime, str]] = {}
+    ends: dict[str, tuple[datetime, str]] = {}
+    hist: list[tuple[datetime, float]] = []
+    try:
+        with open(msgs, "r", encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                if '"sub_agent_' not in line and '"creditSplit"' not in line:
+                    continue
+                try:
+                    rec = json.loads(line)
+                    p = rec["payload"]
+                except (ValueError, KeyError, TypeError):
+                    continue
+                if not isinstance(p, dict):
+                    continue
+                t = _parse_time(rec.get("timestamp"))
+                if t is None:
+                    continue
+                typ = p.get("type")
+                sid = str(p.get("subSessionId") or "")
+                if typ == "session_metadata" and p.get("key") == "creditSplit" and isinstance(p.get("value"), dict):
+                    v = p["value"].get("delegated")
+                    if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0:
+                        hist.append((t, float(v)))
+                elif typ == "sub_agent_start" and SUB_ID_RE.fullmatch(sid):
+                    starts[sid] = (t, _safe(p.get("subAgentName")))
+                elif typ == "sub_agent_complete" and SUB_ID_RE.fullmatch(sid):
+                    ends[sid] = (t, _safe(p.get("status")))
+    except OSError:
+        return []
+    hist.sort(key=lambda h: h[0])
+
+    def at(t: datetime) -> float:
+        best = 0.0
+        for ts, v in hist:
+            if ts > t:
+                break
+            best = v
+        return best
+
+    runs = []
+    for sid, (t0, name) in starts.items():
+        if sid in ends and ends[sid][0] >= t0:
+            t1, status = ends[sid]
+            runs.append({"sub": sid, "agent": name, "status": status, "start": t0, "end": t1,
+                         "credits": max(0.0, at(t1) - at(t0))})
+    for r in runs:
+        r["approximate"] = any(o is not r and o["start"] < r["end"] and r["start"] < o["end"] for o in runs)
+    return sorted(runs, key=lambda r: r["start"])
+
+
+def record_sub_agents(root: Path, folder: Path, windows) -> int:
+    """Write one `sub-agent` event per finished run into the trace of the stage it started in (`trace-unassigned.log`
+    when none), skipping runs already written. Returns the number written. Never raises."""
+    try:
+        if not tr.enabled():
+            return 0
+        base = tr.state_dir(root)
+        runs = read_sub_agents(folder / "messages.jsonl")
+        n = 0
+        for r in runs:
+            hit = [w for w in windows if w[0] <= r["start"] <= w[1]]
+            wf, stage = (max(hit, key=lambda w: w[0])[2:] if hit else ("-", "-"))
+            path = base / "workflows" / wf / "trace.log" if hit else base / "trace-unassigned.log"
+            try:
+                if f'"sub":"{r["sub"]}"' in path.read_text(encoding="utf-8", errors="replace"):
+                    continue
+            except OSError:
+                pass
+            attrs = {"sub": r["sub"], "agent": r["agent"], "status": r["status"], "start": _iso(r["start"]), "end": _iso(r["end"]),
+                     "seconds": round((r["end"] - r["start"]).total_seconds(), 1), "delegated_credits": round(r["credits"], 4)}
+            if r["approximate"]:
+                attrs["approximate"] = True
+            tr.append_event_line(path, tr.sub_agent_event(wf, stage, attrs, _iso(r["end"])))
+            n += 1
+        return n
+    except Exception:
+        return 0
 
 
 def write_log(root: Path, text: str) -> Path:
@@ -306,6 +404,8 @@ def _run(root: Path, session: str, hook: bool, stdin_text: str, kiro_home: Path 
             if (Path(root) / LOG_REL).is_file():  # keep the last good log instead of replacing it with a status page
                 return 0, f"usage-log: kept {LOG_REL.as_posix()} (too many sessions for a hook run)"
             data, reason, windows, others, others_read = None, "large", [], [], 0
+    if data and folder is not None:
+        record_sub_agents(root, folder, windows)  # G item 4 (never raises)
     text = render(label, data, reason, windows, now, others, others_read)
     write_log(root, text)
     n = len(data["turns"]) if data else 0

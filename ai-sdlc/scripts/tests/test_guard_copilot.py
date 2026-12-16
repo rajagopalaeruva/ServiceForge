@@ -1,5 +1,6 @@
 """ADR-010: guard output for Copilot CLI (--format copilot) and unchanged Kiro output."""
 import json
+import os
 import subprocess
 import sys
 import unittest
@@ -10,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from pipeline_tools.common import to_copilot  # noqa: E402
 
 PIPELINE_PY = Path(__file__).resolve().parents[1] / "pipeline.py"
+os.environ["AISDLC_TRACE"] = "0"  # group G: the guard tests never write into a real workflow's trace
 
 
 def _run(command, fmt, cmd):
