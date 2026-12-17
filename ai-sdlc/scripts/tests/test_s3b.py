@@ -141,7 +141,7 @@ class ProjectValues(Root):
 class MovedText(unittest.TestCase):
     """The project files hold the stack facts that left the framework skills."""
     PHRASES = {
-        "stack-conventions.md": ["package by layer", "No `@Autowired` on fields", "ApiExceptionHandler", "environment.apiBaseUrl",
+        "stack-conventions.md": ["package by layer", "No `@Autowired` on fields", "ApiExceptionHandler", ("environment.apiBaseUrl", "VITE_API_BASE_URL"),
                                  "mvn -B test", "MockDataStore", "Never use port 8080"],
         "data-model-conventions.md": ["MockDataStore", "no database", "priority"],
     }
@@ -150,7 +150,8 @@ class MovedText(unittest.TestCase):
         for name, phrases in self.PHRASES.items():
             text = (REPO / DEV / name).read_text(encoding="utf-8")
             for ph in phrases:
-                self.assertIn(ph, text, name)
+                alts = (ph,) if isinstance(ph, str) else ph  # a tuple lists the wordings of different stacks (Angular, React): one must be present
+                self.assertTrue(any(a in text for a in alts), "%s: none of %s" % (name, alts))
 
     def test_framework_skills_do_not_carry_them(self):
         for rel in ("skills/build-code-skill/SKILL.md", "skills/migration-safety-skill/SKILL.md"):
