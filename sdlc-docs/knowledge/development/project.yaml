@@ -21,7 +21,7 @@ discovery_exclude:
 validation_commands:
   - name: backend-tests
     cwd: backend
-    run: ["mvn", "-q", "-B", "test"]
+    run: ["mvn", "-B", "test"]
     timeout: 1200
   - name: frontend-build
     cwd: frontend
