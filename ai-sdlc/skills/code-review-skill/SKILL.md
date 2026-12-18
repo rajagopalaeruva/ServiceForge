@@ -73,3 +73,5 @@ Not checked: <anything skipped, e.g. tests not run>
 ```
 
 Verdict is BLOCK if any Blocker exists, CHANGES REQUESTED if any Major exists, otherwise NO ISSUES FOUND (list Minors). NO ISSUES FOUND requires every AC marked Met and the spec read; for feature work without a spec, the verdict cannot be better than CHANGES REQUESTED and the missing spec goes under "Not checked". For non-feature diffs (docs, tooling, skills, refactors), Checklist D is "not applicable" and the verdict follows the findings.
+
+For a feature workflow, the findings saved as `review/code-review.md` for the gate card use the seven-column table of the review-skill with ids `RV-n` (continue the numbering of the plan's review table). The card counts only `RV-n` and `DR-n` rows; rows with other ids (`CR-1`, `F-1`) are not counted, and the card prints a note naming them (F6-6).

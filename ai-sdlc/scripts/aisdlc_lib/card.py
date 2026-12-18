@@ -245,6 +245,34 @@ def parse_findings(findings, optional=()):
     return rows, problems, found_table, no_status
 
 
+FOREIGN_ID = re.compile(r"^\|\s*([A-Za-z]{1,6}-\d+)\s*\|")
+
+
+def _foreign_id_notes(findings, optional=()):
+    """F6-6: a review table (ID and Severity columns) whose rows carry ids other than RV-n or DR-n (for example CR-1) is not
+    counted by the card. Return one note per file naming those ids, so a silent count of 0 cannot pass for 'no findings'."""
+    notes = []
+    for label, p in findings.items():
+        if not Path(p).is_file():
+            continue
+        in_table, ids = False, []
+        for line in _text(p).split("\n"):
+            if not line.lstrip().startswith("|"):
+                in_table = False
+                continue
+            if _header(_cells(line)):
+                in_table = True
+                continue
+            m = FOREIGN_ID.match(line)
+            if in_table and m and not ROW.match(line):
+                ids.append(m.group(1))
+        if ids:
+            shown = ", ".join(ids[:5]) + (f" and {len(ids) - 5} more" if len(ids) > 5 else "")
+            notes.append(f"{label}: {len(ids)} review row(s) with ids other than RV-n or DR-n ({shown}) are NOT counted; "
+                         "rename them to RV-n")
+    return notes
+
+
 def _short(text, n=110):
     t = re.sub(r"\s+", " ", text.replace("\\|", "|")).strip()
     return t if len(t) <= n else t[: n - 3] + "..."
@@ -340,6 +368,7 @@ def _card(args, kit, root, adr_dir, folder, s):
         ver, new, key, head_ver = None, False, f"a{entry['attempts']}", "not tracked"
     rows, problems, found_table, no_status = parse_findings(findings, optional)
     notes = notes + [f"no Status column in {x}: status read from the start of the Comment" for x in no_status]
+    notes = notes + _foreign_id_notes(findings, optional)
     openrows = [r for r in rows if r["open"]]
     count = {k: sum(1 for r in openrows if r["severity"] == k) for k in SEVERITIES}
     carried = sum(1 for r in rows if r["carried"])

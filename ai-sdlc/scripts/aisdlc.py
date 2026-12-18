@@ -537,6 +537,42 @@ def _audit_warning(folder, stage):
             f"(the entry heading is the stage id).")
 
 
+def _spec_status_warning(folder, stage):
+    """F6-1: a warning (never a failure) after the approve of `requirements` or `plan` when the Status row of spec.md or
+    plan.md is not yet an approved value; `state check` fails on it until a human sets it. Returns the text, or None."""
+    spec = {"requirements": ("spec.md", st.SPEC_WORDS, st.SPEC_OK), "plan": ("plan.md", ("In Progress", "Approved", "Done", "Draft", "In Review"), st.PLAN_OK)}
+    if stage not in spec:
+        return None
+    name, words, ok = spec[stage]
+    cell = st._status_cell(Path(folder) / name)
+    w = st._word(cell, words)
+    if w in ok:
+        return None
+    return (f"WARNING: {stage} is approved but {name} Status is {w!r}. `state check` fails until the human sets it "
+            f"(Status Approved and the sign-off row in {name}); the agent that made the file never sets it itself.")
+
+
+def _not_ready_check(args, kit, root, adr_dir, folder, s):
+    """F6-5: `approve` is refused when a fresh gate card for the stage says NOT READY FOR APPROVAL, unless the owner's reason
+    is given with `--accept-not-ready` (at least 15 characters; it is written to audit.md). The card is built in memory
+    (dry run, nothing written). A card that cannot be built does not block the approve. Returns (refusal text, accepted
+    Result line); one of them is None."""
+    one = copy.copy(args)
+    one.dry_run = True
+    one.stage = args.stage or s.get("current_stage")
+    try:
+        text = cd.card(one, kit, root, adr_dir, folder, s)
+    except Exception:  # noqa: BLE001
+        return None, None
+    line = next((x for x in text.splitlines() if x.startswith("Result: NOT READY")), None)
+    if line is None:
+        return None, None
+    if len((args.accept_not_ready or "").strip()) >= 15:
+        return None, line
+    return (f"the gate card of stage {one.stage} says NOT READY ({line[len('Result: '):]}). Fix the cause and run the card again, "
+            f"or approve with --accept-not-ready \"<the owner's reason, at least 15 characters>\" (written to audit.md)."), None
+
+
 def _memory_warning(root, s, run=None):
     """PLAN 3b: a warning (never a failure) at `check` of a `done` workflow when the memory store differs from the sources
     (`cli.mjs stale` exits 3). Silent when the workflow is not done, when node, the tool or the extracted store is missing,
@@ -719,6 +755,11 @@ def cmd_state(args, kit):
                 s = json.loads(Path(args.file).read_text(encoding="utf-8"))
             else:
                 approved_stage = s["current_stage"]
+                accepted_card = None
+                if c == "approve" and not args.dry_run:  # F6-5: a NOT READY gate card is refused unless the owner's reason is given
+                    refusal, accepted_card = _not_ready_check(args, kit, root, adr_dir, folder, s)
+                    if refusal:
+                        raise st.StateError(refusal)
                 head = args.commit or (None if c == "delivery" else _git_head(root))
                 s = st.apply(s, defn, c, at=args.at, stage=args.stage, by=args.by, note=args.note, step=args.step,
                              commit=head,
@@ -752,6 +793,18 @@ def cmd_state(args, kit):
                     warn = _audit_warning(folder, args.stage or approved_stage)
                     if warn:
                         print(warn)
+                if c == "approve" and accepted_card:  # F6-5: the accepted NOT READY card is written to audit.md at once
+                    appr = args.stage or approved_stage
+                    entry = st.audit_entry(appr, args.accept_not_ready.strip(),
+                                           f"approve recorded although the gate card said NOT READY (accepted by {args.by or 'the owner'})",
+                                           accepted_card, args.at)
+                    with open(folder / "audit.md", "a", encoding="utf-8", newline="\n") as fh:
+                        fh.write(entry)
+                    print(f"WARNING: approved with a NOT READY gate card; the reason is in {wid}/audit.md ({accepted_card})")
+                if c == "approve":  # F6-1: the approve of requirements does not set the spec Status; say so
+                    sw = _spec_status_warning(folder, args.stage or approved_stage)
+                    if sw:
+                        print(sw)
                 if c == "approve":  # A2: the owner's approval is the verification of that stage's built tasks
                     appr = args.stage or approved_stage
                     try:
@@ -763,7 +816,9 @@ def cmd_state(args, kit):
                     if done_ids:
                         print(f"tasks Verified by this approval: {', '.join(done_ids)}")
                     if open_ids:
-                        print(f"tasks of {appr} not Built, left as they are: {', '.join(open_ids)}")
+                        print(f"tasks of {appr} not Built, left as they are: {', '.join(open_ids)}. `state check` fails while a task of "
+                              f"a done stage is not Built or Verified: set it with `state task {wid} --task <id> --status Built` "
+                              f"(it stays Built; only an approve sets Verified).")
         if c in ("rework", "spec-change"):
             tgt = args.to if c == "rework" else "requirements"
             n = next(x["rework_cycles"] for x in s["stages"] if x["id"] == tgt)
@@ -941,8 +996,9 @@ def main(argv=None):
     for o in ("tokens-in", "tokens-out", "files-searched", "files-opened", "files-changed", "index-status"):  # metrics (ST-6)
         z.add_argument(f"--{o}")
     z.add_argument("--verify", action="append")  # metrics: "command = result", repeatable
-    z.add_argument("--task")  # task: the plan task id, for example T-3
-    z.add_argument("--status")  # task: Todo, Doing or Built
+    z.add_argument("--task", help="task: the plan task id, for example T-3 (a flag, not a positional: `state task <workflow> --task T-3 --status Built`)")
+    z.add_argument("--status", help="task: Todo, Doing or Built (Verified is set only by `state approve`)")
+    z.add_argument("--accept-not-ready", dest="accept_not_ready")  # approve: the owner's reason to approve a NOT READY gate card (F6-5)
     z.add_argument("--waive", action="append")  # card: ids the owner waives (traceability), comma list, repeatable
     z.add_argument("--override", action="store_true")  # rework and spec-change at the cap (KADR-007)
     for o in ("project-type", "depth", "units", "user-input", "user-input-file", "response", "context"):  # set-plan and audit (KADR-001)
