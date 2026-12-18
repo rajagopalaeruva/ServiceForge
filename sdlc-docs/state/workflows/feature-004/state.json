@@ -8,10 +8,10 @@
     "id": "feature",
     "version": "0.5.0"
   },
-  "status": "in_progress",
+  "status": "done",
   "created": "2026-12-18T06:04:05Z",
-  "updated": "2026-12-18T11:17:05Z",
-  "current_stage": "push-review",
+  "updated": "2026-12-18T11:31:47Z",
+  "current_stage": null,
   "stages": [
     {
       "id": "requirements",
@@ -169,35 +169,39 @@
     {
       "id": "push-review",
       "phase": "delivery",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "rework_cycles": 0,
       "approval": {
         "state": "not_required"
       },
       "note": "",
-      "completed": null,
-      "started": null
+      "completed": "2026-12-18T11:26:53Z",
+      "started": "2026-12-18T11:21:30Z",
+      "first_started": "2026-12-18T11:21:30Z"
     },
     {
       "id": "pull-request",
       "phase": "delivery",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "rework_cycles": 0,
       "approval": {
-        "state": "pending"
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-18T11:31:47Z"
       },
       "note": "",
-      "completed": null,
-      "started": null
+      "completed": "2026-12-18T11:31:47Z",
+      "started": "2026-12-18T11:27:32Z",
+      "first_started": "2026-12-18T11:27:32Z"
     }
   ],
   "checkpoint": {
-    "stage": "push-review",
-    "step": "auto: after metrics",
-    "at": "2026-12-18T11:17:25Z",
-    "commit": "e2b9da1"
+    "stage": "pull-request",
+    "step": "auto: after stage-done",
+    "at": "2026-12-18T11:31:20Z",
+    "commit": "3c9bebe"
   },
   "migrated_from": null,
   "project_type": "brownfield",
@@ -223,7 +227,12 @@
     }
   ],
   "delivery": {
-    "commit": "e2b9da1",
-    "branch": "final/sla-react"
+    "commit": "3c9bebe",
+    "branch": "final/sla-react",
+    "base": "main",
+    "pr": {
+      "status": "opened",
+      "url": "https://github.com/rajagopalaeruva/ServiceForge/pull/9"
+    }
   }
 }

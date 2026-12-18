@@ -159,3 +159,31 @@
 **AI Response**: "delivery commit e2b9da1, stage-done, approve (by Rajagopal Aeruva)."
 **Context**: commit gate
 ---
+
+## push-review
+**Timestamp**: 2026-12-18T11:26:52Z
+**User Input**: "done"
+**AI Response**: "Owner pushed final/sla-react; ls-remote shows 3c9bebe = HEAD. Strict scan origin/main..HEAD: 1 WARN (allow file changed, a787cda, owner-reviewed 2026-12-16); 1340eb2..HEAD PASS; pre-push hook PASS (7 commits). stage-done push-review."
+**Context**: push-review
+---
+
+## pull-request
+**Timestamp**: 2026-12-18T11:30:12Z
+**User Input**: "approve, share the command as taking content from file for the pr body"
+**AI Response**: "PR title and body approved; body written to a temp file outside the repo; gh pr create command given to the owner (base main, head final/sla-react)."
+**Context**: pull-request
+---
+
+## pull-request
+**Timestamp**: 2026-12-18T11:31:20Z
+**User Input**: "Creating pull request for final/sla-react into main ... https://github.com/rajagopalaeruva/ServiceForge/pull/9"
+**AI Response**: "delivery recorded: base main, pr-status opened, PR #9; stage-done pull-request; approval waits for owner word."
+**Context**: pull-request
+---
+
+## pull-request
+**Timestamp**: 2026-12-18T11:31:56Z
+**User Input**: "approve"
+**AI Response**: "pull-request approved (by Rajagopal Aeruva); feature-004 done."
+**Context**: pull-request gate
+---

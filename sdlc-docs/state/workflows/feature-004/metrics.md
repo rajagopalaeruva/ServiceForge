@@ -283,3 +283,74 @@ The `Credits` line is read from `sdlc-docs/usage-log.md` when the block is writt
 - Index status: unavailable
 - Verification: unavailable
 - Gate decision: approved by Rajagopal Aeruva
+
+## push-review
+- Recorded: 2026-12-18T11:27:05Z
+- Started: 2026-12-18T11:21:30Z
+- Completed: 2026-12-18T11:26:53Z
+- First started: 2026-12-18T11:21:30Z
+- Elapsed (last attempt): 0h 5m 23s
+- Elapsed (since first start): 0h 5m 23s
+- Input tokens: unavailable
+- Output tokens: unavailable
+- Total tokens: unavailable
+- Attempts: 1
+- Rework cycles: 0
+- Files searched: unavailable
+- Files opened: unavailable
+- Files changed: unavailable
+- Credits: unavailable
+- Index status: unavailable
+- Verification: unavailable
+- Gate decision: not_required
+
+## Trace summary (feature-004)
+
+- Guard decisions: deny 0, ask 0, allow 0 (counted, not listed), guard failures 0
+- Command runs: 0 (0 with a non-zero exit)
+- Sub-agents: 12, delegated credits 53.27
+  - general-task-execution: 12 run(s), 53.27 credits
+- Source: `trace.log` of this workflow. Sub-agent figures are as of the last `usage-log` run.
+
+
+## pull-request
+- Recorded: 2026-12-18T11:31:56Z
+- Started: 2026-12-18T11:27:32Z
+- Completed: 2026-12-18T11:31:47Z
+- First started: 2026-12-18T11:27:32Z
+- Elapsed (last attempt): 0h 4m 15s
+- Elapsed (since first start): 0h 4m 15s
+- Input tokens: unavailable
+- Output tokens: unavailable
+- Total tokens: unavailable
+- Attempts: 1
+- Rework cycles: 0
+- Files searched: unavailable
+- Files opened: unavailable
+- Files changed: unavailable
+- Credits: unavailable
+- Index status: unavailable
+- Verification: unavailable
+- Gate decision: approved by Rajagopal Aeruva
+
+## Credits (final, run 1)
+- Recorded: 2026-12-18T11:32:05Z
+- Source: usage-log at 2026-12-18 11:32:05 UTC
+- Stages with no usage-log row are `unavailable`. Turns after the last stage completion are not in any stage row, so the last stage can be lower than a by-hand count.
+
+| Stage | Sessions | Credits |
+|---|---:|---:|
+| requirements | 1 | 16.95 |
+| user-stories | unavailable | unavailable |
+| workflow-planning | 2 | 4.64 |
+| adr | 1 | 30.48 |
+| design-review | 1 | 16.25 |
+| plan | 2 | 28.36 |
+| build | 1 | 18.27 |
+| test | 2 | 7.07 |
+| review | 1 | 1.53 |
+| commit | 1 | 1.56 |
+| push-review | 1 | 2.47 |
+| pull-request | 1 | 0.77 |
+
+- Total: 128.35
