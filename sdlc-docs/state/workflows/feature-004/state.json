@@ -10,8 +10,8 @@
   },
   "status": "in_progress",
   "created": "2026-12-18T06:04:05Z",
-  "updated": "2026-12-18T11:15:26Z",
-  "current_stage": "commit",
+  "updated": "2026-12-18T11:17:05Z",
+  "current_stage": "push-review",
   "stages": [
     {
       "id": "requirements",
@@ -153,14 +153,16 @@
     {
       "id": "commit",
       "phase": "delivery",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "rework_cycles": 0,
       "approval": {
-        "state": "pending"
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-18T11:17:05Z"
       },
       "note": "",
-      "completed": null,
+      "completed": "2026-12-18T11:17:05Z",
       "started": "2026-12-18T11:15:26Z",
       "first_started": "2026-12-18T11:15:26Z"
     },
@@ -192,10 +194,10 @@
     }
   ],
   "checkpoint": {
-    "stage": "commit",
-    "step": "auto: after audit",
-    "at": "2026-12-18T11:15:26Z",
-    "commit": "1340eb2"
+    "stage": "push-review",
+    "step": "auto: after metrics",
+    "at": "2026-12-18T11:17:25Z",
+    "commit": "e2b9da1"
   },
   "migrated_from": null,
   "project_type": "brownfield",
@@ -219,5 +221,9 @@
       "from_stage": "build",
       "cycle": 1
     }
-  ]
+  ],
+  "delivery": {
+    "commit": "e2b9da1",
+    "branch": "final/sla-react"
+  }
 }
