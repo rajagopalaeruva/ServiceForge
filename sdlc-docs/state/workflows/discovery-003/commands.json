@@ -1,0 +1,118 @@
+{
+  "commit": "1434933c2f331fafdbbf54d05ca6c1669e0e2894",
+  "at": "2026-12-18T14:46:51Z",
+  "results": [
+    {
+      "name": "backend-tests",
+      "command": [
+        "mvn",
+        "-B",
+        "test"
+      ],
+      "cwd": "backend",
+      "exit_code": 0,
+      "seconds": 47.2,
+      "tail": [
+        "[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.020 s -- in com.serviceforge.service.PartsReservationServiceStatusChangeTest",
+        "[INFO] Running com.serviceforge.service.PartsReservationServiceTest",
+        "[INFO] Tests run: 26, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.031 s -- in com.serviceforge.service.PartsReservationServiceTest",
+        "[INFO] Running com.serviceforge.service.ReserveReadsStatusUnderLockTest",
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in com.serviceforge.service.ReserveReadsStatusUnderLockTest",
+        "[INFO] Running com.serviceforge.service.StatusChangeAndReserveSerialisedTest",
+        "[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.214 s -- in com.serviceforge.service.StatusChangeAndReserveSerialisedTest",
+        "[INFO] Running com.serviceforge.service.TechnicianAvailabilityServiceTest",
+        "[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.serviceforge.service.TechnicianAvailabilityServiceTest",
+        "[INFO] ",
+        "[INFO] Results:",
+        "[INFO] ",
+        "[INFO] Tests run: 352, Failures: 0, Errors: 0, Skipped: 0",
+        "[INFO] ",
+        "[INFO] ------------------------------------------------------------------------",
+        "[INFO] BUILD SUCCESS",
+        "[INFO] ------------------------------------------------------------------------",
+        "[INFO] Total time:  44.769 s",
+        "[INFO] Finished at: 2026-12-18T20:15:54+05:30",
+        "[INFO] ------------------------------------------------------------------------"
+      ]
+    },
+    {
+      "name": "frontend-build",
+      "command": [
+        "npm",
+        "run",
+        "build"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "seconds": 1.9,
+      "tail": [
+        "> serviceforge-frontend@0.0.0 build",
+        "> tsc --noEmit && vite build",
+        "",
+        "\u001b[36mvite v8.4.2 \u001b[32mbuilding client environment for production...\u001b[36m\u001b[39m",
+        "transforming...",
+        "\u2713 29 modules transformed.",
+        "rendering chunks...",
+        "computing gzip size...",
+        "dist/index.html                   0.40 kB \u2502 gzip:  0.27 kB",
+        "dist/assets/index-CF4bWF4C.css    1.29 kB \u2502 gzip:  0.55 kB",
+        "dist/assets/index-LFgofDNg.js   229.14 kB \u2502 gzip: 71.54 kB",
+        "",
+        "\u001b[32m\u2713 built in 204ms\u001b[39m"
+      ]
+    },
+    {
+      "name": "frontend-unit-tests",
+      "command": [
+        "npx",
+        "vitest",
+        "run"
+      ],
+      "cwd": "frontend",
+      "exit_code": 0,
+      "seconds": 9.2,
+      "tail": [
+        "RUN  v5.1.2 C:/Users/RajagopalAeruva/RajaHome/workspace/AINativeEng/final-pass/ServiceForge/frontend",
+        "",
+        "",
+        " Test Files  7 passed (7)",
+        "      Tests  46 passed (46)",
+        "   Start at  20:15:58",
+        "   Duration  7.42s (environment 61%, tests 23%, setup 12%, import 3%, transform 1%)"
+      ]
+    },
+    {
+      "name": "e2e-playwright",
+      "command": [
+        "npx",
+        "playwright",
+        "test"
+      ],
+      "cwd": "e2e",
+      "exit_code": 0,
+      "seconds": 45.3,
+      "tail": [
+        "[8080] F2 first technician jobs: page requests to :8080: 0",
+        "  \u2713   7 load.spec.ts:47:1 \u203a F2 first technician jobs (312ms)",
+        "[8080] F3 switch technician: page requests to :8080: 0",
+        "  \u2713   8 load.spec.ts:64:1 \u203a F3 switch technician (422ms)",
+        "[restart] backend restarted in 6537 ms",
+        "[8080] F7 reserve parts happy path: page requests to :8080: 0",
+        "  \u2713   9 reserve.spec.ts:9:1 \u203a F7 reserve parts happy path (736ms)",
+        "[8080] F8 reserve needs part and quantity: page requests to :8080: 0",
+        "  \u2713  10 reserve.spec.ts:27:1 \u203a F8 reserve needs part and quantity (510ms)",
+        "[8080] F9 reserve insufficient stock: page requests to :8080: 0",
+        "  \u2713  11 reserve.spec.ts:41:1 \u203a F9 reserve insufficient stock (550ms)",
+        "[8080] F10 reserve form lines, back and cancel: page requests to :8080: 0",
+        "  \u2713  12 reserve.spec.ts:61:1 \u203a F10 reserve form lines, back and cancel (585ms)",
+        "[restart] backend restarted in 6548 ms",
+        "[8080] F11 refresh stock: page requests to :8080: 0",
+        "  \u2713  13 stock.spec.ts:8:1 \u203a F11 refresh stock (501ms)",
+        "[8080] F12 stock load failure: page requests to :8080: 0",
+        "  \u2713  14 stock.spec.ts:35:1 \u203a F12 stock load failure (329ms)",
+        "",
+        "  14 passed (44.2s)"
+      ]
+    }
+  ]
+}

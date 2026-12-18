@@ -1,42 +1,43 @@
-<!-- discovery: discovery-001 -->
+<!-- discovery: discovery-003 -->
 # Test execution
 
-Commit read: b640c4983bc7a080f54db18f1e83fb267d0aa1a6 (product code identical to 08c07df) for the test files described; the validation results are from 60f38fe [F-0220]; the test-file count is from 79d4ec08 [F-0207]. Facts are cited as [F-nnnn].
+Repository ServiceForge, branch final/discovery-003, commit 1434933c2f331fafdbbf54d05ca6c1669e0e2894. Facts are cited as [F-nnnn]. This replaces the earlier version, which listed only a backend run and an Angular build.
 
 ## Commands
 
-The validated form comes from the validation run. The rule forms (`mvn -B test`, `-Dtest=ClassName`, the port 8089 start) are project rules in `sdlc-docs/knowledge/development/stack-conventions.md`, not content of `pom.xml`, the README or `package.json`.
-
 | Purpose | Directory | Command | Source |
 |---|---|---|---|
-| All backend tests (validated form) | `backend/` | `mvn -q -B test` | [F-0218]; earlier run [F-0140] |
-| All backend tests (rule form) | `backend/` | `mvn -B test` | [F-0135] |
+| All backend tests | `backend/` | `mvn -B test` | [F-0135], [F-0330] |
 | One backend test class | `backend/` | `mvn -B test "-Dtest=ClassName"` | [F-0136] |
-| Frontend compile check (there are no frontend tests) | `frontend/` | `npm run build` | [F-0219], [F-0148]; earlier run [F-0141] |
+| Frontend type check and build | `frontend/` | `npm run build` | [F-0239], [F-0331] |
+| Frontend unit tests | `frontend/` | `npm test` (runs `vitest run`) | [F-0239], [F-0332] |
+| End-to-end tests | `e2e/` | `npx playwright test` | [F-0335], [F-0333] |
 
-There is no frontend test command [F-0037], [F-0146], [F-0147]. There is no CI that runs these commands [F-0134].
+The backend forms are project rules in `stack-conventions.md` [F-0135], [F-0136]. There is no CI that runs these commands [F-0336].
 
 ## Last recorded results
 
-Run by the orchestrator at commit 60f38fe on 2026-12-13 (recorded at 16:14:51Z); results in `sdlc-docs/knowledge/discovery/validation-commands.json` [F-0220]:
+Run by the orchestrator at commit 1434933c2f33, recorded at 2026-12-18T14:46:51Z, in `sdlc-docs/state/workflows/discovery-003/commands.json` [F-0334]:
 
-| Command | Exit code | Time | Notes |
+| Command | Exit code | Time | Result |
 |---|---|---|---|
-| `mvn -q -B test` (`backend/`) | 0 | 49.9 s | The recorded output tail has no test summary, so the number of tests run and their outcomes are Unknown [F-0218], [F-0221]. |
-| `npm run build` (`frontend/`) | 0 | 8.7 s | 2.48 MB initial bundle; no warning or error lines in the recorded tail [F-0219], [F-0222]. Development build, as `ng build` defaults to development [F-0142]. |
+| `mvn -B test` (`backend/`) | 0 | 47.2 s | 352 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS [F-0330] |
+| `npm run build` (`frontend/`) | 0 | 1.9 s | 29 modules; no warning or error line in the tail [F-0331] |
+| `npx vitest run` (`frontend/`) | 0 | 9.2 s | 7 files, 46 tests passed [F-0332] |
+| `npx playwright test` (`e2e/`) | 0 | 45.3 s | 14 passed [F-0333] |
 
-The exit code is 0. The number of tests run and their individual outcomes are Unknown [F-0221]. The earlier run at 08c07df (45.0 s and 5.5 s) is replaced as the latest record [F-0140], [F-0141].
+The 35 backend test files, 7 frontend test files and 5 e2e spec files are the scan and listing counts [F-0007], [F-0299], [F-0231]. The results file was not committed when this was written, so the facts citing it depend on the owner committing it.
 
 ## Running safely
 
-- Never use port 8080 for live checks; start the backend on a free port with `mvn -q spring-boot:run "-Dspring-boot.run.arguments=--server.port=<port>"`, wait for `GET /api/technicians` to answer, then stop the process and confirm the port is closed [F-0139], [F-0137].
+- Never use port 8080 for live checks. Use a free port, wait for `GET /api/technicians` to answer, then stop the process and confirm the port is closed [F-0139], [F-0137].
 - Do not run `mvn clean` while a dev server runs from `backend/target/classes` [F-0138].
-- The tests that start a server pick a random port (`server.port=0` or `RANDOM_PORT`), so they do not clash with a server on 8080 [F-0151], [F-0152].
-- The suite includes concurrency tests and a timed test (95th percentile under 500 ms), so a heavily loaded machine can slow it or make the timed test fail [F-0150], [F-0154], [F-0158].
-- Several tests start a fresh Spring context per test method [F-0150], [F-0151]. The 49.9 s is the whole `mvn -q -B test` run, including Maven start-up and compilation [F-0218]. What takes the time is Unknown.
+- The e2e config sets its own ports: backend 18080, frontend 4200, with `reuseExistingServer` false, so port 4200 must be free when it starts [F-0273].
+- The e2e suite is written for Windows and PowerShell [F-0274].
 
 ## Unknown
 
-- Number of test cases, and per-test outcomes, in the validation run [F-0143], [F-0221]. The scan counts 25 test files at 79d4ec08 [F-0007]. The run was at 60f38fe; `git diff 79d4ec0 60f38fe` on `backend/src/test` and `frontend/src` is empty (reported by the orchestrator), so the test tree at the run commit equals the counted tree.
-- Coverage [F-0159].
-- Maven, JDK, Node and npm versions used [F-0164].
+- Coverage: no coverage tool is configured and no report exists [F-0269], [F-0270].
+- JDK, Maven, Node and npm versions used in the run [F-0271], [F-0334].
+- The first six e2e test names and results: the recorded tail shows only tests 7 to 14 and the total of 14 [F-0333].
+- How the backend jar for the e2e run was built [F-0278].

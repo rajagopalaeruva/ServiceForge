@@ -1,102 +1,93 @@
-<!-- discovery: discovery-002 -->
+<!-- discovery: discovery-003 -->
 # Component diagram
 
-Commit 79d4ec08c53aad517333c698db7573699118e639 (rescan; the first pass was at 3bf67833, and the frontend parts below are unchanged since). Each node and edge is followed by a citation comment. All edges are Inferred unless the cited fact says Discovered; see [current-architecture.md](current-architecture.md).
+As built at commit 1434933c2f331fafdbbf54d05ca6c1669e0e2894. Components and edges are **Inferred** from imports and calls; each node and edge carries a fact id. No code was run.
 
-## Runtime (two processes)
+## System level
 ```mermaid
 flowchart LR
-  Browser["Browser running the Angular app (port 4200)"]
-  %% [F-0115][F-0013]
-  Backend["Spring Boot backend (port 8080)"]
-  %% [F-0115][F-0018]
-  Browser -->|"HTTP JSON, /api/**"| Backend
-  %% [F-0115][F-0033][F-0017]
+  Browser["Browser page, origin :4200 [F-0239]"]
+  Vite["Vite dev server, port 4200 [F-0239]"]
+  FE["React app: App, components, hooks, services [F-0242][F-0258]"]
+  BE["Spring Boot 4 backend, port 8080 [F-0009][F-0018]"]
+  Store["MockDataStore, in memory [F-0024][F-0235]"]
+  E2E["Playwright e2e, backend on 18080 [F-0273]"]
+  Vite -->|"serves, F-0263"| Browser
+  Browser -->|"runs, F-0242"| FE
+  FE -->|"HTTP JSON to apiBaseUrl, F-0246 F-0264"| BE
+  BE -->|"reads and writes, F-0085"| Store
+  E2E -->|"starts jar, F-0273"| BE
+  E2E -->|"starts npm run dev, F-0273"| Vite
 ```
-
-## Backend components
-```mermaid
-flowchart TB
-  TC["TechnicianController"]
-  %% [F-0212][F-0021]
-  JC["JobController"]
-  %% [F-0212][F-0022]
-  PC["PartsController"]
-  %% [F-0212][F-0023]
-  JSC["JobStatusController (PATCH /api/jobs/{jobId}/status)"]
-  %% [F-0212][F-0206]
-  AEH["ApiExceptionHandler"]
-  %% [F-0029][F-0212]
-  TAS["TechnicianAvailabilityService"]
-  %% [F-0104][F-0064]
-  PRS["PartsReservationService (ReentrantLock)"]
-  %% [F-0104][F-0027]
-  MDS["MockDataStore (in-memory)"]
-  %% [F-0105][F-0092]
-  TC --> TAS
-  %% [F-0046]
-  JC --> TAS
-  %% [F-0046]
-  PC --> PRS
-  %% [F-0047]
-  JSC --> PRS
-  %% [F-0213][F-0206]
-  TAS --> MDS
-  %% [F-0046]
-  PRS --> MDS
-  %% [F-0047]
-  PRS -. "reads jobs via findJob; changeJobStatus sets Job.status under the lock" .-> MDS
-  %% [F-0126][F-0210]
-  AEH -. "maps NotFound, Conflict, InvalidRequest, validation errors (all controllers)" .-> PC
-  %% [F-0122][F-0058][F-0029]
-  AEH -.-> JSC
-  %% [F-0206][F-0029]
-  AEH -.-> JC
-  %% [F-0029][F-0052]
-  AEH -.-> TC
-  %% [F-0029]
-  APPCLS["ServiceForgeApplication (entry point, CORS config for /api/**)"]
-  %% [F-0016][F-0017][F-0116]
-  APPCLS -. "CORS policy" .-> TC
-  %% [F-0017]
-  APPCLS -. "CORS policy" .-> JC
-  %% [F-0017]
-  APPCLS -. "CORS policy" .-> PC
-  %% [F-0017]
-  APPCLS -. "CORS policy (method list omits PATCH)" .-> JSC
-  %% [F-0017][F-0216]
-```
-Notes: `model`, `dto` (six types [F-0211]) and `exception` types are used by the layers above and have no component of their own [F-0109]. `JobStatusController` catches no exception itself; its 400, 404 and 409 come from `ApiExceptionHandler` [F-0206]. No frontend component calls it [F-0214]. ApiExceptionHandler is a global `@RestControllerAdvice`: it also produces the 400 for POST /api/jobs (bean validation, unreadable body, and InvalidRequestException from `bookJob`) and the type-mismatch 400 on `/api/technicians/{id}` [F-0029][F-0052]. JobController and TechnicianController build some 404 and 409 responses themselves, so ApiExceptionHandler is not the only error path [F-0063].
+| Element | Fact |
+|---|---|
+| Browser, Vite dev server | [F-0239][F-0263] |
+| React app | [F-0242][F-0258] |
+| Backend and store | [F-0009][F-0018][F-0024][F-0235] |
+| FE to BE edge (cross-origin, no proxy) | [F-0246][F-0264] |
+| e2e edges | [F-0273] |
 
 ## Frontend components
 ```mermaid
-flowchart TB
-  APP["AppComponent"]
-  %% [F-0031][F-0039]
-  CAL["TechnicianCalendarComponent"]
-  %% [F-0110]
-  STK["StockViewComponent"]
-  %% [F-0111]
-  TS["TechnicianService"]
-  %% [F-0080][F-0034]
-  PS["PartsService"]
-  %% [F-0080][F-0035]
-  APP --> CAL
-  %% [F-0031]
-  APP --> STK
-  %% [F-0031]
-  CAL -- "reserved event" --> APP
-  %% [F-0039]
-  APP -- "stockView.loadParts()" --> STK
-  %% [F-0039]
-  CAL --> TS
-  %% [F-0082][F-0117]
-  CAL --> PS
-  %% [F-0082][F-0117]
-  STK --> PS
-  %% [F-0082][F-0117]
-  TS -->|"HttpClient"| BE["Backend /api"]
-  %% [F-0034][F-0115]
-  PS -->|"HttpClient"| BE
-  %% [F-0035][F-0115]
+flowchart TD
+  App["App [F-0243]"]
+  TC["TechnicianCalendar [F-0258]"]
+  RF["ReserveForm [F-0305]"]
+  SB["SlaBadge [F-0256]"]
+  SV["StockView [F-0254]"]
+  HC["useTechnicianCalendar [F-0253]"]
+  HS["useStock [F-0254]"]
+  JB["lib/jobs [F-0257]"]
+  TS["technicianService [F-0250]"]
+  PS["partsService [F-0251]"]
+  HT["services/http request [F-0247]"]
+  CF["config apiBaseUrl [F-0246]"]
+  App -->|F-0243| TC
+  App -->|F-0243| SV
+  TC -->|F-0258| HC
+  TC -->|F-0258| RF
+  TC -->|F-0258| SB
+  SV -->|F-0258| HS
+  HC -->|F-0258| JB
+  HC -->|F-0258| TS
+  HC -->|F-0258| PS
+  HS -->|F-0258| PS
+  TS -->|F-0258| HT
+  PS -->|F-0258| HT
+  HT -->|F-0258| CF
 ```
+`ReserveForm` is listed as a file in the components folder [F-0305] and used by `TechnicianCalendar` [F-0258]; its content was not read [F-0258].
+
+## Backend components
+```mermaid
+flowchart TD
+  APP["ServiceForgeApplication, CORS bean [F-0016][F-0017]"]
+  CLK["ClockConfig, Clock bean [F-0286]"]
+  TCtl["TechnicianController [F-0316][F-0280]"]
+  JCtl["JobController [F-0279]"]
+  SCtl["JobStatusController [F-0312]"]
+  PCtl["PartsController [F-0054][F-0053]"]
+  EH["ApiExceptionHandler [F-0029]"]
+  TAS["TechnicianAvailabilityService [F-0319]"]
+  PRS["PartsReservationService [F-0313][F-0027]"]
+  MAP["SlaJobMapper [F-0284]"]
+  CALC["SlaCalculator, model [F-0282][F-0283]"]
+  DS["MockDataStore [F-0024]"]
+  TCtl -->|F-0046| TAS
+  JCtl -->|F-0046| TAS
+  PCtl -->|F-0047| PRS
+  SCtl -->|F-0312| PRS
+  TCtl -->|F-0285| MAP
+  JCtl -->|F-0285| MAP
+  SCtl -->|F-0312| MAP
+  MAP -->|F-0284| CALC
+  TAS -->|F-0319| CALC
+  CLK -->|F-0328| CALC
+  TAS -->|F-0046| DS
+  PRS -->|F-0047| DS
+  TAS -.->|"Clock, F-0321"| CLK
+  PRS -.->|"Clock, F-0321"| CLK
+  MAP -.->|"Clock, F-0321"| CLK
+  EH -.->|"maps exceptions, F-0029"| TCtl
+```
+The dotted edge from `ApiExceptionHandler` means it is a controller advice that applies to every controller [F-0029]. The Clock edges are constructor injection of the one bean [F-0321][F-0306]. Passive types: ten model types [F-0287], six dto types [F-0211], three exception types [F-0108].

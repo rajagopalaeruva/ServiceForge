@@ -1,112 +1,41 @@
-<!-- discovery: discovery-002 -->
+<!-- discovery: discovery-003 -->
 # Data flow
 
-Commit 79d4ec08c53aad517333c698db7573699118e639 (rescan; first pass at 3bf67833, flows other than the status change are carried over). Flows are traced from code reading only; nothing was run (Inferred) [F-0128].
+As built at commit 1434933c2f331fafdbbf54d05ca6c1669e0e2894. Flows are **Inferred** from reading; none was run. Runtime behaviour that only a run would show is Unknown.
 
-Citations: in the three sequence diagrams the participants are covered by the cited messages that name them; each flowchart node is covered by the comment under its edge.
+## Storage
+All data lives in `MockDataStore`: technicians and jobs in lists, part names and availability in two sorted maps, reservations in a map keyed by job id [F-0092][F-0096]. It is lost on restart and not shared between instances [F-0125]. Relations are by id and checked in service code [F-0203]. Job ids come from a counter that starts at 1 [F-0093]. After startup, job data changes only through `bookJob` (adds) and `changeJobStatus` (status and `closedAt`); stock changes only by `applyReservation` [F-0327].
 
 ## Startup
+Spring Boot starts `ServiceForgeApplication`, creates `MockDataStore`, and its `@PostConstruct` `seed()` loads three technicians, three jobs and the five-part catalogue; reservations start empty [F-0121]. Each seeded job has priority P3, `createdAt` one day before its start, the P3 due time, and `closedAt` null [F-0323][F-0309]. `ClockConfig` provides the one `Clock` [F-0286]. Seeded job dates are the day the app starts [F-0100].
+
+## Booking (POST /api/jobs)
 ```mermaid
 flowchart LR
-  A["ServiceForgeApplication starts"] --> B["MockDataStore created"]
-  %% [F-0016][F-0024]
-  B --> C["seed(): seedParts() (5 parts) first, then 3 technicians and 3 jobs"]
-  %% [F-0121][F-0025][F-0026]
+  A["useTechnicianCalendar.bookJob [F-0259]"] -->|"F-0250"| B["technicianService POST /jobs"]
+  B -->|"F-0279"| C["JobController.bookJob"]
+  C -->|"F-0319"| D["TechnicianAvailabilityService.bookJob"]
+  D -->|"F-0319"| E["MockDataStore.save"]
+  C -->|"F-0285"| F["SlaJobMapper.toView"]
 ```
-Data is rebuilt on each start; seeded job times use the start date [F-0121][F-0100]. Job ids continue from 4 [F-0093]. Reservations start empty [F-0121][F-0088].
+The controller reads priority (missing gives P3; only exact `P1`, `P2`, `P3`) [F-0279]. The service checks technician, then time range, then conflict with the 45-minute buffer, then sets `createdAt` from the clock, `slaDueAt` from `SlaCalculator.dueAt`, status SCHEDULED, `closedAt` null, and saves [F-0319][F-0065][F-0064][F-0282]. Response is 201 with the job including `slaState`, or an `ApiError` for 400, 404 or 409 [F-0279][F-0284]. On success the hook clears the form and reloads the technician's jobs [F-0259]. No lock covers booking [F-0066].
 
-## Book a job (POST /api/jobs)
-```mermaid
-sequenceDiagram
-  participant U as TechnicianCalendarComponent
-  participant T as TechnicianService
-  participant C as JobController
-  participant S as TechnicianAvailabilityService
-  participant D as MockDataStore
-  U->>T: bookJob
-  %% [F-0110]
-  T->>C: POST /api/jobs
-  %% [F-0034][F-0052]
-  C->>S: bookJob
-  %% [F-0046]
-  S->>S: technician exists, then time range, then conflict (+45 min)
-  %% [F-0065][F-0064]
-  S->>D: save
-  %% [F-0046]
-  C-->>T: 201 Job, or ApiError 400 / 404 / 409
-  %% [F-0052][F-0118]
-```
-Booking is not guarded by a lock [F-0066].
+## Reservation (POST /api/jobs/{jobId}/reservations)
+`useTechnicianCalendar.confirmReservation`, then `partsService.reserveParts`, then `PartsController.reserve`, then `PartsReservationService.reserve` under its `ReentrantLock` (validate in a fixed order), then one `MockDataStore.applyReservation` that lowers stock; on success the hook calls `onReserved`, `App` raises `stockReload` and `StockView` reloads the parts [F-0260][F-0086][F-0089][F-0243]. Response is 201 with a `ReservationResult` [F-0054]; failures are 400, 404 or 409 [F-0055].
 
-## Reserve parts (POST /api/jobs/{jobId}/reservations)
-```mermaid
-sequenceDiagram
-  participant U as TechnicianCalendarComponent
-  participant P as PartsService
-  participant C as PartsController
-  participant S as PartsReservationService
-  participant D as MockDataStore
-  participant A as AppComponent
-  participant K as StockViewComponent
-  U->>P: getParts (startReserve, fills the part dropdown)
-  %% [F-0110][F-0130]
-  P->>C: GET /api/parts
-  %% [F-0053][F-0130]
-  U->>P: confirmReservation
-  %% [F-0110][F-0119]
-  P->>C: POST /api/jobs/{jobId}/reservations
-  %% [F-0035][F-0054]
-  C->>S: reserve
-  %% [F-0047]
-  S->>S: take lock, validate in fixed order
-  %% [F-0027][F-0086]
-  S->>D: applyReservation (once)
-  %% [F-0089][F-0088]
-  C-->>P: 201 ReservationResult, or ApiError 400 / 404 / 409
-  %% [F-0054][F-0055]
-  U->>A: reserved event
-  %% [F-0039]
-  A->>K: loadParts
-  %% [F-0039]
-  K->>P: GET /api/parts
-  %% [F-0111][F-0053]
-```
+## Job status change (PATCH /api/jobs/{jobId}/status)
+`JobStatusController.changeStatus` accepts only `COMPLETED` or `CANCELLED` [F-0312], calls `PartsReservationService.changeJobStatus` under the same lock, which rejects an unknown job (404) and a job that is not SCHEDULED (409), sets `closedAt` from the clock, then the status [F-0313]. The job is returned through `SlaJobMapper`, so the body has `slaState` [F-0312]. A closed job cannot be reopened [F-0314]. No frontend source calls this endpoint [F-0252]. Whether a browser at `http://localhost:4200` could send it is Unknown [F-0229].
 
-## Change a job's status (PATCH /api/jobs/{jobId}/status)
-```mermaid
-sequenceDiagram
-  participant X as Any HTTP client (no frontend caller)
-  participant C as JobStatusController
-  participant S as PartsReservationService
-  participant D as MockDataStore
-  X->>C: PATCH /api/jobs/{jobId}/status
-  %% [F-0206][F-0214]
-  C->>C: parseTarget: only the text COMPLETED or CANCELLED, else 400
-  %% [F-0206]
-  C->>S: changeJobStatus(jobId, target)
-  %% [F-0213]
-  S->>S: take lock, job must exist (404), job must be SCHEDULED (409)
-  %% [F-0210]
-  S->>D: findJob
-  %% [F-0210]
-  S->>S: Job.setStatus(target) on the found Job object
-  %% [F-0210][F-0213]
-  C-->>X: 200 Job, or ApiError 400 / 404 / 409 from ApiExceptionHandler
-  %% [F-0206]
-```
-In the backend main code, by a text search of `setStatus`, a job leaves `SCHEDULED` only through this call; seeding was not re-read (see Data at rest) [F-0213]. It cannot return to `SCHEDULED`, because a job that is not `SCHEDULED` is rejected with 409. Parts and reservations are not touched [F-0210][F-0213]. A non-numeric `jobId` or an unreadable body gives 400 first, before `parseTarget` runs [F-0058]. Then the status value is checked before the job is looked up, so a bad value on an unknown job gives 400 [F-0206]. No frontend source calls the endpoint [F-0214]. The CORS method list omits PATCH, so what a browser at `http://localhost:4200` would get is Unknown; nothing was run [F-0216].
+## SLA calculation
+Due time depends on priority: P1 plus 4 hours, P2 8 business hours, P3 3 business days; holidays are not considered [F-0282]. `slaState` is derived on read, from the clock for a SCHEDULED job and from `closedAt` for a closed job; CANCELLED gives NOT_APPLICABLE [F-0283][F-0284]. `SlaJobMapper` writes nothing and takes no lock [F-0284]. The frontend shows it in `SlaBadge` [F-0256].
 
-## Read flows
-| Flow | Path | Facts |
-|---|---|---|
-| Technicians | TechnicianCalendarComponent, TechnicianService, GET /api/technicians, TechnicianController, TechnicianAvailabilityService, MockDataStore | [F-0049][F-0130] |
-| A technician's jobs | same chain, GET /api/technicians/{id}/jobs | [F-0051][F-0130] |
-| Parts stock (stock view) | StockViewComponent, PartsService, GET /api/parts, PartsReservationService.listStock, a copy of store data | [F-0053][F-0087][F-0130] |
-| Parts list for the reserve form | TechnicianCalendarComponent.startReserve, PartsService.getParts, GET /api/parts, same chain as above | [F-0110][F-0130] |
-| No frontend caller | GET /api/technicians/{id}, GET /api/jobs/{jobId}/reservations | [F-0057] |
+## Reads
+Technician list and a technician's jobs go from `useTechnicianCalendar` through `technicianService` and `TechnicianController` to `TechnicianAvailabilityService` and `MockDataStore`; jobs pass through `SlaJobMapper` and the list is not paged [F-0261][F-0280]. `GET /api/parts` has two callers, `useStock` and the hook's `startReserve`, and is served by `PartsController.listParts` from a store snapshot [F-0261][F-0053][F-0087]. `GET /api/technicians/{id}` and `GET /api/jobs/{jobId}/reservations` have no frontend caller [F-0252].
 
 ## Errors
-Services throw NotFoundException, ConflictException or InvalidRequestException; ApiExceptionHandler maps them to 404, 409 and 400 with an ApiError. `JobStatusController` catches nothing and relies on this mapping [F-0206]. Feature 1 controllers map some 404 and 409 themselves [F-0122][F-0063]. The components show `err.error.message` [F-0081]. For 405, 415 and unknown routes the body is Unknown [F-0102][F-0059]. Two more failures have no handler: the defensive IllegalArgumentException in `PartsReservationService.reserve` and the IllegalStateException from `MockDataStore.applyReservation`. By the code read their response is not an ApiError; the actual body is Unknown, and both are expected to be unreachable after validation passes [F-0132][F-0061][F-0089][F-0102].
+A service throws `NotFoundException`, `ConflictException` or `InvalidRequestException`; `ApiExceptionHandler` returns 404, 409 or 400 with an `ApiError`; `JobController` and `TechnicianController` still build their own 404 and 409 [F-0262][F-0063]. In the frontend `request()` throws `ApiRequestError` for a non-2xx answer and the hooks show `errorMessageOf(err, fallback)`; a failed jobs or technician load shows nothing [F-0262][F-0247][F-0248]. Two failures have no handler (`IllegalArgumentException` in `reserve`, `IllegalStateException` in `applyReservation`); both are expected to be unreachable when validation passes, and the actual body is Unknown [F-0132][F-0102]. Wrong method, wrong media type and unknown route are not handled by the advice [F-0059].
 
-## Data at rest
-All data stays in process memory: technicians and jobs in lists, parts in two maps, reservations in a map keyed by job id [F-0092]. Nothing is written elsewhere [F-0124]. Stored relations are by id. Service code checks them; the store itself checks only that each reserved part exists, and does not check technician or job ids [F-0203]. A job's status does change after booking: `changeJobStatus` sets `COMPLETED` or `CANCELLED` on a `SCHEDULED` job [F-0210][F-0213]; this answers the first pass's unknown F-0101. Whether seeding sets any other status was not re-read [F-0213].
+## Unknown
+* Latency, throughput and behaviour under contention or concurrent bookings [F-0128].
+* JSON text of the date-time fields in responses [F-0324].
+* Whether the e2e flows exercise the status change [F-0329].

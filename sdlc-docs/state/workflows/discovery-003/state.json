@@ -1,0 +1,133 @@
+{
+  "schema_version": 2,
+  "id": "discovery-003",
+  "type": "discovery",
+  "number": 3,
+  "slug": "refresh",
+  "workflow": {
+    "id": "discovery",
+    "version": "0.3.0"
+  },
+  "status": "in_progress",
+  "created": "2026-12-18T13:57:31Z",
+  "updated": "2026-12-18T14:43:23Z",
+  "current_stage": "build-test-deploy",
+  "stages": [
+    {
+      "id": "repository-discovery",
+      "phase": "discovery",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "started": "2026-12-18T13:57:31Z",
+      "first_started": "2026-12-18T13:57:31Z",
+      "completed": "2026-12-18T14:28:08Z"
+    },
+    {
+      "id": "code-analysis",
+      "phase": "discovery",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "started": "2026-12-18T14:28:40Z",
+      "first_started": "2026-12-18T14:28:40Z",
+      "completed": "2026-12-18T14:38:50Z"
+    },
+    {
+      "id": "architecture-runtime",
+      "phase": "discovery",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "started": "2026-12-18T14:39:40Z",
+      "first_started": "2026-12-18T14:39:40Z",
+      "completed": "2026-12-18T14:43:23Z"
+    },
+    {
+      "id": "build-test-deploy",
+      "phase": "discovery",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": ""
+    },
+    {
+      "id": "debt-risk",
+      "phase": "discovery",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": ""
+    },
+    {
+      "id": "validation",
+      "phase": "validation",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": ""
+    },
+    {
+      "id": "baseline-approval",
+      "phase": "approval",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "pending"
+      },
+      "note": ""
+    },
+    {
+      "id": "commit",
+      "phase": "delivery",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "pending"
+      },
+      "note": ""
+    },
+    {
+      "id": "push-review",
+      "phase": "delivery",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": ""
+    }
+  ],
+  "checkpoint": {
+    "stage": "build-test-deploy",
+    "step": "auto: after metrics",
+    "at": "2026-12-18T14:43:23Z",
+    "commit": "1434933"
+  },
+  "migrated_from": null,
+  "title": "Discovery refresh on React and SLA"
+}

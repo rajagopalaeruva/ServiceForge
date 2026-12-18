@@ -1,0 +1,65 @@
+# Metrics
+
+One block per recorded stage. A value that was not measured is `unavailable`; nothing is estimated.
+
+The `Credits` line is read from `sdlc-docs/usage-log.md` when the block is written and can be stale: turns after that moment (the approval turn, rework, a stage that is redone) can belong to the stage. Run `python ai-sdlc/scripts/pipeline.py usage-log` by hand before `state metrics` for a fresh number.
+
+## repository-discovery
+- Recorded: 2026-12-18T14:28:14Z
+- Started: 2026-12-18T13:57:31Z
+- Completed: 2026-12-18T14:28:08Z
+- First started: 2026-12-18T13:57:31Z
+- Elapsed (last attempt): 0h 30m 37s
+- Elapsed (since first start): 0h 30m 37s
+- Input tokens: unavailable
+- Output tokens: unavailable
+- Total tokens: unavailable
+- Attempts: 1
+- Rework cycles: 0
+- Files searched: unavailable
+- Files opened: unavailable
+- Files changed: unavailable
+- Credits: 0.20 (from usage-log at 2026-12-18 14:27:29 UTC, 1 session)
+- Index status: unavailable
+- Verification: unavailable
+- Gate decision: not_required
+
+## code-analysis
+- Recorded: 2026-12-18T14:38:51Z
+- Started: 2026-12-18T14:28:40Z
+- Completed: 2026-12-18T14:38:50Z
+- First started: 2026-12-18T14:28:40Z
+- Elapsed (last attempt): 0h 10m 10s
+- Elapsed (since first start): 0h 10m 10s
+- Input tokens: unavailable
+- Output tokens: unavailable
+- Total tokens: unavailable
+- Attempts: 1
+- Rework cycles: 0
+- Files searched: unavailable
+- Files opened: unavailable
+- Files changed: unavailable
+- Credits: unavailable
+- Index status: unavailable
+- Verification: unavailable
+- Gate decision: not_required
+
+## architecture-runtime
+- Recorded: 2026-12-18T14:43:23Z
+- Started: 2026-12-18T14:39:40Z
+- Completed: 2026-12-18T14:43:23Z
+- First started: 2026-12-18T14:39:40Z
+- Elapsed (last attempt): 0h 3m 43s
+- Elapsed (since first start): 0h 3m 43s
+- Input tokens: unavailable
+- Output tokens: unavailable
+- Total tokens: unavailable
+- Attempts: 1
+- Rework cycles: 0
+- Files searched: unavailable
+- Files opened: unavailable
+- Files changed: unavailable
+- Credits: unavailable
+- Index status: unavailable
+- Verification: unavailable
+- Gate decision: not_required
