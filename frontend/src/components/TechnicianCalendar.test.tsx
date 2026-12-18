@@ -98,6 +98,7 @@ describe('booking', () => {
     expect(techApi.bookJob).toHaveBeenCalledWith({
       technicianId: 1, customerName: 'E2E Customer',
       startTime: '2026-07-11T10:00', endTime: '2026-07-11T11:00',
+      priority: 'P3',
     });
     expect((screen.getByLabelText('Customer name') as HTMLInputElement).value).toBe('');
     expect((screen.getByLabelText('Start time') as HTMLInputElement).value).toBe('');

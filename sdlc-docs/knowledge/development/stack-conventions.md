@@ -5,6 +5,7 @@ Project rules read by the framework's `build-code-skill` and `test-verification-
 **Package layout — package by layer, not by feature:**
 ```
 com.serviceforge.model        - plain data classes (Technician, Job, JobStatus, ...)
+                                 (may also hold a pure, stateless rule class such as SlaCalculator: no Spring, no I/O)
 com.serviceforge.data         - in-memory mock data stores
 com.serviceforge.service      - business logic
 com.serviceforge.controller   - REST endpoints

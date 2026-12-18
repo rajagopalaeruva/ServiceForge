@@ -3,7 +3,7 @@ import { canReserve, jobLabel, sortJobsByStart } from '../lib/jobs';
 import { getParts, reserveParts } from '../services/partsService';
 import { errorMessageOf } from '../services/http';
 import { bookJob as postJob, getJobsForTechnician, getTechnicians } from '../services/technicianService';
-import type { Job, Part, ReservationFormLine, Technician } from '../types';
+import type { Job, Part, Priority, ReservationFormLine, Technician } from '../types';
 
 const EMPTY_LINE: ReservationFormLine = { partId: null, quantity: null };
 
@@ -15,6 +15,7 @@ export function useTechnicianCalendar(onReserved: () => void) {
   const [newCustomerName, setNewCustomerName] = useState('');
   const [newStartTime, setNewStartTime] = useState('');
   const [newEndTime, setNewEndTime] = useState('');
+  const [newPriority, setNewPriority] = useState<Priority>('P3');
   const [errorMessage, setErrorMessage] = useState('');
   const [parts, setParts] = useState<Part[]>([]);
   const [reservingJob, setReservingJob] = useState<Job | null>(null);
@@ -79,6 +80,7 @@ export function useTechnicianCalendar(onReserved: () => void) {
       customerName: newCustomerName,
       startTime: newStartTime,
       endTime: newEndTime,
+      priority: newPriority,
     })
       .then(() => {
         setNewCustomerName('');
@@ -87,7 +89,7 @@ export function useTechnicianCalendar(onReserved: () => void) {
         loadJobs(selectedTechnicianId);
       })
       .catch(err => setErrorMessage(errorMessageOf(err, 'Could not book this job.')));
-  }, [selectedTechnicianId, newCustomerName, newStartTime, newEndTime, loadJobs]);
+  }, [selectedTechnicianId, newCustomerName, newStartTime, newEndTime, newPriority, loadJobs]);
 
   const startReserve = useCallback((job: Job) => {
     if (!canReserve(job)) return;
@@ -154,8 +156,8 @@ export function useTechnicianCalendar(onReserved: () => void) {
 
   return {
     technicians, selectedTechnicianId, jobs, parts,
-    newCustomerName, newStartTime, newEndTime, errorMessage,
-    setNewCustomerName, setNewStartTime, setNewEndTime,
+    newCustomerName, newStartTime, newEndTime, newPriority, errorMessage,
+    setNewCustomerName, setNewStartTime, setNewEndTime, setNewPriority,
     reservingJob, reserveLines, confirming, reserveErrorMessage, reserveSuccessMessage,
     selectTechnician, bookJob, startReserve, addLine, removeLine, updateLine,
     cancelReserve, backToEdit, submitReserve, partName,

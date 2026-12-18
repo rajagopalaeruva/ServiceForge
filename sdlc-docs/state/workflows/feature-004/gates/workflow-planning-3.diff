@@ -1,0 +1,7 @@
+--- v2/planning/workflow-plan.md
++++ now/planning/workflow-plan.md
+@@ -70,3 +70,3 @@
+ | WR-1 | Business-hour arithmetic at 09:00, 17:00 and weekend edges (AC-7 to AC-11, AC-33). | `adr`, `test` |
+-| WR-2 | The 25 percent threshold is a number in spec, ADR, plan and tests; a change to it must reach all four. | `adr`, `plan`, `test` |
++| WR-2 | The AT_RISK threshold (50 percent since spec 1.1) is a number in spec, ADR, plan and tests; a change to it must reach all four. | `adr`, `plan`, `test` |
+ | WR-3 | Whole-body assertions of booking, listing and status-change responses in the Feature 1 to 3 suites (backend and frontend) may be updated for the new fields (AC-28); no other existing assertion may change. | `build`, `review` |

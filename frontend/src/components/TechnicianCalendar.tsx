@@ -1,6 +1,8 @@
 import { canReserve, jobLabel } from '../lib/jobs';
 import { useTechnicianCalendar } from '../hooks/useTechnicianCalendar';
 import ReserveForm from './ReserveForm';
+import SlaBadge from './SlaBadge';
+import type { Priority } from '../types';
 import './TechnicianCalendar.css';
 
 interface Props {
@@ -35,7 +37,7 @@ export default function TechnicianCalendar({ onReserved }: Props) {
           {c.jobs.length > 0 && (
             <table>
               <thead>
-                <tr><th>Customer</th><th>Start</th><th>End</th><th>Status</th><th>Parts</th></tr>
+                <tr><th>Customer</th><th>Start</th><th>End</th><th>Status</th><th>SLA</th><th>Parts</th></tr>
               </thead>
               <tbody>
                 {c.jobs.map(job => (
@@ -44,6 +46,7 @@ export default function TechnicianCalendar({ onReserved }: Props) {
                     <td>{job.startTime}</td>
                     <td>{job.endTime}</td>
                     <td>{job.status}</td>
+                    <td><SlaBadge job={job} /></td>
                     <td>
                       {canReserve(job) && (
                         <button type="button" onClick={() => c.startReserve(job)}
@@ -94,6 +97,15 @@ export default function TechnicianCalendar({ onReserved }: Props) {
             End time
             <input type="datetime-local" name="endTime" value={c.newEndTime}
                    onChange={e => c.setNewEndTime(e.target.value)} />
+          </label>
+          <label>
+            Priority
+            <select name="priority" value={c.newPriority}
+                    onChange={e => c.setNewPriority(e.target.value as Priority)}>
+              <option value="P1">P1</option>
+              <option value="P2">P2</option>
+              <option value="P3">P3</option>
+            </select>
           </label>
           <button type="button" onClick={c.bookJob}>Book job</button>
           {c.errorMessage && <p className="error">{c.errorMessage}</p>}

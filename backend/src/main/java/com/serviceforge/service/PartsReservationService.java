@@ -10,7 +10,10 @@ import com.serviceforge.model.JobStatus;
 import com.serviceforge.model.Part;
 import com.serviceforge.model.Reservation;
 import com.serviceforge.model.ReservationResult;
+import com.serviceforge.model.SlaCalculator;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import java.time.Clock;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,10 +31,18 @@ import java.util.concurrent.locks.ReentrantLock;
 public class PartsReservationService {
 
     private final MockDataStore store;
+    private final Clock clock;
     private final ReentrantLock lock = new ReentrantLock();
 
+    /** Kept for existing tests (ADR-026 K2); delegates with the system clock. */
     public PartsReservationService(MockDataStore store) {
+        this(store, SlaCalculator.SYSTEM_CLOCK);
+    }
+
+    @Autowired
+    public PartsReservationService(MockDataStore store, Clock clock) {
         this.store = store;
+        this.clock = clock;
     }
 
     /** FR-2: every part with its current available quantity, in ascending part id order. */
@@ -112,7 +123,8 @@ public class PartsReservationService {
     /**
      * Closes a SCHEDULED job as COMPLETED or CANCELLED (ADR-016). Runs under the same lock as
      * {@link #reserve}, so a status change and a reservation for one job are ordered. Changes only
-     * {@code Job.status}; parts and reservations are untouched.
+     * {@code Job.status} and {@code closedAt} (Feature 4, ADR-025 DR-2: the clock is read once after the
+     * checks, {@code closedAt} is written before {@code status}); parts and reservations are untouched.
      *
      * @throws NotFoundException if no job has this id
      * @throws ConflictException if the job is not SCHEDULED (also when the target equals its status)
@@ -128,6 +140,7 @@ public class PartsReservationService {
                 throw new ConflictException("Job " + jobId + " is " + job.getStatus()
                         + " and its status cannot be changed");
             }
+            job.setClosedAt(SlaCalculator.now(clock));
             job.setStatus(target);
             return job;
         } finally {

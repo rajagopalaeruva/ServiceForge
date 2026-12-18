@@ -1,0 +1,65 @@
+--- v1/adr/ADR-025-derive-sla-state-when-a-job-is-read.md
++++ now/adr/ADR-025-derive-sla-state-when-a-job-is-read.md
+@@ -1,5 +1,5 @@
+ ---
+-status: proposed
++status: accepted
+ date: 2026-12-18
+-decision-makers:
++decision-makers: Rajagopal Aeruva
+ feature: 4
+@@ -30,3 +30,3 @@
+ * NFR-4: a read of the job list writes no job data.
+-* FR-8, A-4 / AC-12: exact boundaries (25 percent left is `ON_TRACK`; `now` equal to `slaDueAt` is `AT_RISK`; 14:01 is `BREACHED`), the same for every read path (booking 201, listing, status-change 200, FR-11).
++* FR-8, A-4 / AC-12: exact boundaries (50 percent left is `ON_TRACK`; `now` equal to `slaDueAt` is `AT_RISK`; 14:01 is `BREACHED`), the same for every read path (booking 201, listing, status-change 200, FR-11).
+ * AC-13, AC-14, AC-17, AC-32 / EC-10: `closedAt` and `status` agree in every response, including when a read runs alongside a status change.
+@@ -78,3 +78,3 @@
+ 
+-* Everything is compared in whole seconds with integer arithmetic. `now` is truncated to whole seconds inside the calculator's state method (and again by `now(Clock)`), so a direct call with a sub-second value gives the same result as a truncated one. `BREACHED` when `now` is after `slaDueAt`; `AT_RISK` when `now` equals `slaDueAt`; otherwise `ON_TRACK` when remaining seconds times 4 is greater than or equal to the window seconds (`slaDueAt` minus `createdAt`), and `AT_RISK` when it is less. No floating point. The window is counted from `createdAt` (A-3, AC-33).
++* Everything is compared in whole seconds with integer arithmetic. `now` is truncated to whole seconds inside the calculator's state method (and again by `now(Clock)`), so a direct call with a sub-second value gives the same result as a truncated one. `BREACHED` when `now` is after `slaDueAt`; `AT_RISK` when `now` equals `slaDueAt`; otherwise `ON_TRACK` when remaining seconds times 2 is greater than or equal to the window seconds (`slaDueAt` minus `createdAt`), and `AT_RISK` when it is less. No floating point. The window is counted from `createdAt` (A-3, AC-33).
+ 
+@@ -98,3 +98,3 @@
+ * Good: AC-16 holds by construction; there is nothing to go stale. Listing writes nothing (NFR-4); the view is a copy and the stored job is not touched.
+-* Good: one place for the 25 percent rule (WR-2 in the workflow plan) and for the weekend and business-hour rules; boundary tests call the calculator directly with fixed values.
++* Good: one place for the AT_RISK percent rule (50 percent since spec 1.1) (WR-2 in the workflow plan) and for the weekend and business-hour rules; boundary tests call the calculator directly with fixed values.
+ * Good: no existing test file needs an edit except whole-body assertions: the six-argument `Job`, the single-argument service and controller constructors, the four-argument `bookJob`, the `ResponseEntity<Job>` return type and the `assertSame` on the stored job all stay.
+@@ -111,3 +111,3 @@
+ 
+-* AC-12 (boundaries 12:59, 13:00, 13:01, 14:00, 14:01), AC-33 (window counted from `createdAt`, 23:15 and 23:16) and A-4: unit tests on the calculator with fixed times, including a sub-second `now` (for example 13:00:00.9 reads like 13:00:00) and the integer boundary (remaining x 4 equal to the window is `ON_TRACK`, one second less is `AT_RISK`).
++* AC-12 (boundaries 11:59, 12:00, 12:01, 14:00, 14:01), AC-33 (window counted from `createdAt`, Sunday 05:30 and 05:31) and A-4: unit tests on the calculator with fixed times, including a sub-second `now` (for example 12:00:00.9 reads like 12:00:00) and the integer boundary (remaining x 2 equal to the window is `ON_TRACK`, one second less is `AT_RISK`).
+ * AC-5 to AC-11, EC-1 to EC-5, FR-5: unit tests on the due-time rules, P1, P2 and P3.
+@@ -187,3 +187,3 @@
+ | DR-8 | Context, spec R-1 and workflow-plan WR-4 | Minor | Check of R-1: mock jobs start today (MockDataStore uses `LocalDateTime.now()`), so `createdAt` is yesterday and a P3 `slaDueAt` is three business days later. At startup they read ON_TRACK, not BREACHED, if due times follow FR-7; they read BREACHED only after a long run or if `slaDueAt` is missing. All three seeded jobs are SCHEDULED, so the FR-12 `closedAt` rule applies to none. Record the expected mock states so the frontend tests (WR-4) fix the clock deliberately. | reviewer-agent (design) | Recorded under More Information "Expected mock states": `ON_TRACK` at startup; `AT_RISK` or `BREACHED` only after days or with a later fixed clock; frontend tests must fix the clock or fixed JSON on purpose. Raised to the BA as a spec wording mismatch (R-1); spec not edited. | Resolved |
+-| DR-9 | Decision Outcome / Confirmation, 25 percent rule | Minor | A-4 and AC-33 need exact boundaries (13:00 ON_TRACK, Sunday 23:15 ON_TRACK of a 71 hour window). Say the comparison uses whole seconds with integer arithmetic (for example remaining x 4 >= window), not floating point, and that `now` is truncated to seconds before comparing (ADR-026 only truncates stored or returned values). Add a sub-second boundary test. | reviewer-agent (design) | Written under "Comparison arithmetic": whole seconds, integer test remaining x 4 >= window, `now` truncated inside the calculator's state method as well as by ADR-026's helper. Confirmation adds a sub-second `now` case and the integer boundary pair. | Resolved |
++| DR-9 | Decision Outcome / Confirmation, AT_RISK percent rule | Minor | A-4 and AC-33 need exact boundaries (12:00 ON_TRACK, Sunday 05:30 ON_TRACK of a 71 hour window; values as of spec 1.1). Say the comparison uses whole seconds with integer arithmetic (for example remaining x 2 >= window), not floating point, and that `now` is truncated to seconds before comparing (ADR-026 only truncates stored or returned values). Add a sub-second boundary test. | reviewer-agent (design) | Written under "Comparison arithmetic": whole seconds, integer test remaining x 2 >= window, `now` truncated inside the calculator's state method as well as by ADR-026's helper. Confirmation adds a sub-second `now` case and the integer boundary pair. | Resolved |
+ | DR-10 | Front matter drivers and index row | Minor | The decision also covers FR-5 (P1 arithmetic), FR-12 and AC-22 (mock data), and the AC-28 constructor effect, but none is in `drivers` or in the index Drivers cell, and Confirmation has no AC-5/AC-6 to AC-22 test for mock jobs. Add them. Not a Blocker: the ADR does cite FR-5 and FR-12 in the text. | reviewer-agent (design) | Added FR-5, FR-12, AC-17, AC-19 to AC-22 and AC-28 to `drivers` and to the index Drivers cell. Confirmation now has the FR-5, AC-5 to AC-11, AC-19 to AC-22 and AC-28 items. | Resolved |
+@@ -199 +199,3 @@
+ | 2026-12-18 | Revised for DR-1 to DR-10: JSON mechanism (`JobView` and `SlaJobMapper`), snapshot read rule, six-argument `Job` constructor kept, `SlaCalculator` placed in `model`, integer-seconds arithmetic, mock states and owner default recorded, drivers extended, rule-change question removed; `priority` body decision moved to ADR-027. Status stays `proposed`. | Architect agent |
++| 2026-12-18 | Accepted by the owner (design-review gate approved; recorded by the product session on the owner's instruction); carried: see Design review table and feature-004/design/design-review.md | Rajagopal Aeruva |
++| 2026-12-18 | Edited in place for spec change 1.1 (owner, Rajagopal Aeruva): AT_RISK threshold is now 50 percent; integer test is remaining x 2 >= window; boundaries 12:00 / 12:01 (AC-12) and Sunday 05:30 / 05:31 (AC-33). Decision and status unchanged; no reviewer run. | Product session (architect duty) |
+--- v1/adr/ADR-026-read-all-sla-times-from-one-injected-clock.md
++++ now/adr/ADR-026-read-all-sla-times-from-one-injected-clock.md
+@@ -1,5 +1,5 @@
+ ---
+-status: proposed
++status: accepted
+ date: 2026-12-18
+-decision-makers:
++decision-makers: Rajagopal Aeruva
+ feature: 4
+@@ -155 +155,2 @@
+ | 2026-12-18 | Revised for DR-1 to DR-7: old constructors kept (Option K2) so existing tests compile unchanged, with owner-acceptance question; one truncation helper; clock read inside the lock after the checks; bean-override mechanism named and marked unverified (task `T-v`); Option B text corrected; end-to-end question removed. Status stays `proposed`. | Architect agent |
++| 2026-12-18 | Accepted by the owner (design-review gate approved; recorded by the product session on the owner's instruction); carried: see Design review table and feature-004/design/design-review.md | Rajagopal Aeruva |
+--- v1/adr/ADR-027-carry-priority-in-the-booking-body-as-an-untyped-value.md
++++ now/adr/ADR-027-carry-priority-in-the-booking-body-as-an-untyped-value.md
+@@ -1,5 +1,5 @@
+ ---
+-status: proposed
++status: accepted
+ date: 2026-12-18
+-decision-makers:
++decision-makers: Rajagopal Aeruva
+ feature: 4
+@@ -115 +115,2 @@
+ | 2026-12-18 | Proposed, split out of ADR-025 (its DR-4) | Architect agent |
++| 2026-12-18 | Accepted by the owner (design-review gate approved; recorded by the product session on the owner's instruction); carried: see Design review table and feature-004/design/design-review.md | Rajagopal Aeruva |

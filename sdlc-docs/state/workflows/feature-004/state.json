@@ -1,0 +1,223 @@
+{
+  "schema_version": 3,
+  "id": "feature-004",
+  "type": "feature",
+  "number": 4,
+  "slug": "sla-tracking",
+  "workflow": {
+    "id": "feature",
+    "version": "0.5.0"
+  },
+  "status": "in_progress",
+  "created": "2026-12-18T06:04:05Z",
+  "updated": "2026-12-18T11:15:26Z",
+  "current_stage": "commit",
+  "stages": [
+    {
+      "id": "requirements",
+      "phase": "planning",
+      "status": "done",
+      "attempts": 2,
+      "rework_cycles": 1,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-18T08:11:01Z"
+      },
+      "note": "",
+      "started": "2026-12-18T08:07:14Z",
+      "first_started": "2026-12-18T06:05:22Z",
+      "completed": "2026-12-18T08:11:01Z"
+    },
+    {
+      "id": "user-stories",
+      "phase": "planning",
+      "status": "skipped",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "Skipped again on the owner's word (chat): spec change 1.1 changes only the AT_RISK threshold; stories unchanged.",
+      "completed": null,
+      "started": null
+    },
+    {
+      "id": "workflow-planning",
+      "phase": "planning",
+      "status": "done",
+      "attempts": 2,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-18T08:13:16Z"
+      },
+      "note": "",
+      "started": "2026-12-18T08:12:19Z",
+      "first_started": "2026-12-18T06:36:13Z",
+      "completed": "2026-12-18T08:13:16Z"
+    },
+    {
+      "id": "adr",
+      "phase": "design",
+      "status": "done",
+      "attempts": 2,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "started": "2026-12-18T08:13:27Z",
+      "first_started": "2026-12-18T06:47:58Z",
+      "completed": "2026-12-18T08:14:06Z"
+    },
+    {
+      "id": "design-review",
+      "phase": "design",
+      "status": "done",
+      "attempts": 2,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-18T08:14:44Z"
+      },
+      "note": "",
+      "started": "2026-12-18T08:14:06Z",
+      "first_started": "2026-12-18T07:35:13Z",
+      "completed": "2026-12-18T08:14:44Z"
+    },
+    {
+      "id": "plan",
+      "phase": "planning",
+      "status": "done",
+      "attempts": 2,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-18T08:16:28Z"
+      },
+      "note": "",
+      "started": "2026-12-18T08:14:53Z",
+      "first_started": "2026-12-18T07:41:27Z",
+      "completed": "2026-12-18T08:16:28Z"
+    },
+    {
+      "id": "build",
+      "phase": "development",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "completed": "2026-12-18T08:53:03Z",
+      "started": "2026-12-18T08:26:53Z",
+      "first_started": "2026-12-18T08:26:53Z"
+    },
+    {
+      "id": "test",
+      "phase": "testing",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-18T10:51:13Z"
+      },
+      "note": "",
+      "completed": "2026-12-18T10:51:13Z",
+      "started": "2026-12-18T08:55:31Z",
+      "first_started": "2026-12-18T08:55:31Z"
+    },
+    {
+      "id": "review",
+      "phase": "review",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-18T11:14:19Z"
+      },
+      "note": "",
+      "completed": "2026-12-18T11:14:19Z",
+      "started": "2026-12-18T10:55:52Z",
+      "first_started": "2026-12-18T10:55:52Z"
+    },
+    {
+      "id": "commit",
+      "phase": "delivery",
+      "status": "in_progress",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "pending"
+      },
+      "note": "",
+      "completed": null,
+      "started": "2026-12-18T11:15:26Z",
+      "first_started": "2026-12-18T11:15:26Z"
+    },
+    {
+      "id": "push-review",
+      "phase": "delivery",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "completed": null,
+      "started": null
+    },
+    {
+      "id": "pull-request",
+      "phase": "delivery",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "pending"
+      },
+      "note": "",
+      "completed": null,
+      "started": null
+    }
+  ],
+  "checkpoint": {
+    "stage": "commit",
+    "step": "auto: after audit",
+    "at": "2026-12-18T11:15:26Z",
+    "commit": "1340eb2"
+  },
+  "migrated_from": null,
+  "project_type": "brownfield",
+  "depth": "standard",
+  "units": [
+    {
+      "name": "sla-backend",
+      "status": "pending"
+    },
+    {
+      "name": "sla-frontend",
+      "status": "pending"
+    }
+  ],
+  "spec_changes": [
+    {
+      "version": "1.1",
+      "reason": "AT_RISK threshold 25 to 50 percent",
+      "by": "Rajagopal Aeruva",
+      "at": "2026-12-18T08:07:14Z",
+      "from_stage": "build",
+      "cycle": 1
+    }
+  ]
+}

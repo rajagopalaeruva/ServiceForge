@@ -31,3 +31,8 @@
   outline: 3px solid #1a202c;
   outline-offset: 2px;
 }
+
+.sla-badge { display: inline-block; padding: 0 6px; border: 1px solid currentColor; border-radius: 3px; }
+.sla-breached { color: #b00020; font-weight: bold; }
+.sla-at_risk { color: #8a5a00; }
+.sla-on_track { color: #1b5e20; }

@@ -1,5 +1,8 @@
 export type JobStatus = 'SCHEDULED' | 'COMPLETED' | 'CANCELLED';
 
+export type Priority = 'P1' | 'P2' | 'P3';
+export type SlaState = 'MET' | 'BREACHED' | 'AT_RISK' | 'ON_TRACK' | 'NOT_APPLICABLE';
+
 export interface Technician {
   id: number;
   name: string;
@@ -14,6 +17,12 @@ export interface Job {
   startTime: string;
   endTime: string;
   status: JobStatus;
+  /** Feature 4 fields, as the API sends them. Optional so older fixtures still compile. */
+  priority?: Priority;
+  createdAt?: string | null;
+  slaDueAt?: string | null;
+  slaState?: SlaState | null;
+  closedAt?: string | null;
 }
 
 export interface BookJobRequest {
@@ -21,6 +30,7 @@ export interface BookJobRequest {
   customerName: string;
   startTime: string;
   endTime: string;
+  priority?: Priority;
 }
 
 export interface Part {
