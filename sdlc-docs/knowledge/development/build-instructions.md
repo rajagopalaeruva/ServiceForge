@@ -1,7 +1,7 @@
 <!-- discovery: discovery-001 -->
 # Build instructions
 
-Commit read: b640c4983bc7a080f54db18f1e83fb267d0aa1a6 (product code identical to 08c07df). Facts are cited as [F-nnnn]; the ledger is `sdlc-docs/knowledge/discovery/facts.jsonl`.
+Commit read: b640c4983bc7a080f54db18f1e83fb267d0aa1a6 (product code identical to 08c07df) for the build files described; the validation results are from 60f38fe [F-0220]; file counts are from 79d4ec08 [F-0207]. Facts are cited as [F-nnnn]; the ledger is `sdlc-docs/knowledge/discovery/facts.jsonl`.
 
 ## What the repository gives you
 
@@ -21,7 +21,7 @@ The "rule form" commands and the port 8089 start are project rules from `sdlc-do
 
 | Task | Command | Source |
 |---|---|---|
-| Run the tests (also the validated command) | `mvn -q -B test` | [F-0140] |
+| Run the tests (also the validated command) | `mvn -q -B test` | [F-0218]; earlier run [F-0140] |
 | Run the tests, rule form | `mvn -B test` | [F-0135] |
 | Start the server on port 8080 | `mvn spring-boot:run` | [F-0013], [F-0018] |
 | Start on another port | `mvn -q spring-boot:run "-Dspring-boot.run.arguments=--server.port=8089"` | [F-0137] |
@@ -36,7 +36,7 @@ Do not run `mvn clean` while a dev server is running from `backend/target/classe
 |---|---|---|
 | Install | `npm install` (a lockfile, `package-lock.json`, is committed, so `npm ci` is also possible; no file mentions it) | [F-0013], [F-0163] |
 | Dev server on port 4200 | `npm start` (runs `ng serve`) | [F-0013], [F-0037] |
-| Build (the validated command) | `npm run build` (runs `ng build`) | [F-0141] |
+| Build (the validated command) | `npm run build` (runs `ng build`) | [F-0219]; earlier run [F-0141] |
 
 `ng build` writes to `dist/serviceforge-frontend` [F-0036]. The build script has no configuration flag, and development is the default configuration, so the validated build was a development build [F-0142].
 
@@ -50,10 +50,10 @@ Do not run `mvn clean` while a dev server is running from `backend/target/classe
 
 | Command | Directory | Result | Time |
 |---|---|---|---|
-| `mvn -q -B test` | `backend/` | exit 0 | 45.0 s [F-0140] |
-| `npm run build` | `frontend/` | exit 0, initial bundle 2.48 MB | 5.5 s [F-0141] |
+| `mvn -q -B test` | `backend/` | exit 0 | 49.9 s [F-0218] |
+| `npm run build` | `frontend/` | exit 0, initial bundle 2.48 MB | 8.7 s [F-0219] |
 
-Both ran at commit 08c07df on the orchestrator's machine. The tool versions used are Unknown [F-0164].
+Both ran at commit 60f38fe on the orchestrator's machine, recorded 2026-12-13T16:14:51Z [F-0220]. The tool versions used are Unknown [F-0164].
 
 ## Not found
 

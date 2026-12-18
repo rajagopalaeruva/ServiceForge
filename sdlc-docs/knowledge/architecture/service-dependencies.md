@@ -1,7 +1,7 @@
-<!-- discovery: discovery-001 -->
+<!-- discovery: discovery-002 -->
 # Service dependencies
 
-Commit 3bf67833920f2ee4e84bfb3364ef7b932590b89c. The system has no separate services; the two "services" below are Spring beans in one process [F-0116]. Dependencies are taken through constructors [F-0072].
+Commit 79d4ec08c53aad517333c698db7573699118e639 (rescan; first pass at 3bf67833, frontend rows unchanged). The system has no separate services; the two "services" below are Spring beans in one process [F-0116]. Dependencies are taken through constructors [F-0072].
 
 ## Backend class dependencies
 | Component | Depends on | Facts |
@@ -9,8 +9,9 @@ Commit 3bf67833920f2ee4e84bfb3364ef7b932590b89c. The system has no separate serv
 | TechnicianController | TechnicianAvailabilityService | [F-0046] |
 | JobController | TechnicianAvailabilityService | [F-0046] |
 | PartsController | PartsReservationService | [F-0047] |
+| JobStatusController | PartsReservationService (`changeJobStatus`) | [F-0213][F-0206] |
 | TechnicianAvailabilityService | MockDataStore | [F-0046] |
-| PartsReservationService | MockDataStore (including `findJob` on jobs written by Feature 1) | [F-0047][F-0126] |
+| PartsReservationService | MockDataStore (including `findJob` on jobs written by Feature 1, and `Job.setStatus` in `changeJobStatus`) | [F-0047][F-0126][F-0210][F-0213] |
 | ApiExceptionHandler | exception types, ApiError | [F-0029][F-0077] |
 | MockDataStore | model types only | [F-0109] |
 
@@ -32,7 +33,8 @@ Frontend services depend on the backend REST API at a fixed address [F-0033][F-0
 Backend: spring-boot-starter-web, -validation, -test on Spring Boot parent 3.2.5, Java 17 [F-0009]. Frontend: Angular 17.3, rxjs 7.8, zone.js, TypeScript 5.4 [F-0010][F-0037]. `@angular/router` is declared but appears unused [F-0032].
 
 ## Coupling worth a human look
-* Reservation depends on jobs created by booking; the two paths use different locking (lock versus none) over the same store [F-0067][F-0126].
+* Reservation and the status change depend on jobs created by booking; the booking path and these two use different locking (none versus one lock) over the same store [F-0067][F-0126][F-0210].
+* The status change lives in `PartsReservationService`, not in the Feature 1 service that owns job booking, so job state is written by both services [F-0213][F-0046].
 * The service layer imports DTOs [F-0109].
 
 ## Unknown
