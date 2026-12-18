@@ -58,10 +58,10 @@ There is no `start` script [F-0239]. Vitest uses the jsdom environment and the s
 | `npx vitest run` | `frontend/` | exit 0, 7 files, 46 tests [F-0332] | 9.2 s |
 | `npx playwright test` | `e2e/` | exit 0, 14 passed [F-0333] | 45.3 s |
 
-All four ran at this commit, recorded at 2026-12-18T14:46:51Z, in `sdlc-docs/state/workflows/discovery-003/commands.json` [F-0334]. The results file records no tool versions [F-0334].
+All four ran at this commit, recorded at 2026-12-18T14:46:51Z, in `sdlc-docs/state/workflows/discovery-003/commands.json` [F-0343]. The results file records no tool versions [F-0343].
 
 ## Not found
 
 - CI pipeline, container image, Maven wrapper, Node version file [F-0134], [F-0336].
-- Tool versions used in the run [F-0271], [F-0334].
+- Tool versions used in the run [F-0271], [F-0343].
 - A packaging or release command [F-0278].

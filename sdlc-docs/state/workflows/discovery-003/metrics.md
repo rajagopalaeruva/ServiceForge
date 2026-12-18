@@ -63,3 +63,63 @@ The `Credits` line is read from `sdlc-docs/usage-log.md` when the block is writt
 - Index status: unavailable
 - Verification: unavailable
 - Gate decision: not_required
+
+## build-test-deploy
+- Recorded: 2026-12-18T14:54:39Z
+- Started: unavailable
+- Completed: unavailable
+- First started: unavailable
+- Elapsed (last attempt): unavailable
+- Elapsed (since first start): unavailable
+- Input tokens: unavailable
+- Output tokens: unavailable
+- Total tokens: unavailable
+- Attempts: 0
+- Rework cycles: 0
+- Files searched: unavailable
+- Files opened: unavailable
+- Files changed: unavailable
+- Credits: unavailable
+- Index status: unavailable
+- Verification: unavailable
+- Gate decision: not_required
+
+## debt-risk
+- Recorded: 2026-12-18T15:01:51Z
+- Started: 2026-12-18T14:56:38Z
+- Completed: 2026-12-18T15:01:50Z
+- First started: 2026-12-18T14:56:38Z
+- Elapsed (last attempt): 0h 5m 12s
+- Elapsed (since first start): 0h 5m 12s
+- Input tokens: unavailable
+- Output tokens: unavailable
+- Total tokens: unavailable
+- Attempts: 1
+- Rework cycles: 0
+- Files searched: unavailable
+- Files opened: unavailable
+- Files changed: unavailable
+- Credits: unavailable
+- Index status: unavailable
+- Verification: unavailable
+- Gate decision: not_required
+
+## validation
+- Recorded: 2026-12-18T15:11:44Z
+- Started: 2026-12-18T15:03:50Z
+- Completed: 2026-12-18T15:11:44Z
+- First started: 2026-12-18T15:03:50Z
+- Elapsed (last attempt): 0h 7m 54s
+- Elapsed (since first start): 0h 7m 54s
+- Input tokens: unavailable
+- Output tokens: unavailable
+- Total tokens: unavailable
+- Attempts: 1
+- Rework cycles: 0
+- Files searched: unavailable
+- Files opened: unavailable
+- Files changed: unavailable
+- Credits: unavailable
+- Index status: unavailable
+- Verification: unavailable
+- Gate decision: not_required

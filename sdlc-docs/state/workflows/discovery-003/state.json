@@ -10,8 +10,8 @@
   },
   "status": "in_progress",
   "created": "2026-12-18T13:57:31Z",
-  "updated": "2026-12-18T14:43:23Z",
-  "current_stage": "build-test-deploy",
+  "updated": "2026-12-18T15:11:44Z",
+  "current_stage": "baseline-approval",
   "stages": [
     {
       "id": "repository-discovery",
@@ -58,35 +58,44 @@
     {
       "id": "build-test-deploy",
       "phase": "discovery",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "rework_cycles": 0,
       "approval": {
         "state": "not_required"
       },
-      "note": ""
+      "note": "",
+      "started": "2026-12-18T14:54:46Z",
+      "first_started": "2026-12-18T14:54:46Z",
+      "completed": "2026-12-18T14:54:46Z"
     },
     {
       "id": "debt-risk",
       "phase": "discovery",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "rework_cycles": 0,
       "approval": {
         "state": "not_required"
       },
-      "note": ""
+      "note": "",
+      "started": "2026-12-18T14:56:38Z",
+      "first_started": "2026-12-18T14:56:38Z",
+      "completed": "2026-12-18T15:01:50Z"
     },
     {
       "id": "validation",
       "phase": "validation",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "rework_cycles": 0,
       "approval": {
         "state": "not_required"
       },
-      "note": ""
+      "note": "",
+      "started": "2026-12-18T15:03:50Z",
+      "first_started": "2026-12-18T15:03:50Z",
+      "completed": "2026-12-18T15:11:44Z"
     },
     {
       "id": "baseline-approval",
@@ -123,10 +132,10 @@
     }
   ],
   "checkpoint": {
-    "stage": "build-test-deploy",
-    "step": "auto: after metrics",
-    "at": "2026-12-18T14:43:23Z",
-    "commit": "1434933"
+    "stage": "baseline-approval",
+    "step": "auto: after audit",
+    "at": "2026-12-18T15:41:44Z",
+    "commit": "f584974"
   },
   "migrated_from": null,
   "title": "Discovery refresh on React and SLA"

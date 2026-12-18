@@ -1,45 +1,44 @@
-<!-- discovery: discovery-002 -->
+<!-- discovery: discovery-003 -->
 # Dependency risks
 
-Facts are cited as [F-nnnn]. Versions come from `backend/pom.xml` and `frontend/package.json`. The backend declarations were read at commit 08c07dfce2f64e023c1b1a4ee497620b360074f9 [F-0009]; the frontend `package.json` was re-read by the rescan (discovery-002) at 79d4ec08c53aad517333c698db7573699118e639 [F-0010]. No fact says that `pom.xml` was re-read at the later commit. Build results are from the validation run at 60f38fe [F-0220]. Support and end-of-life statements come from the maker's general knowledge as of its training data. They are not in the repository, are marked Inferred, and should be checked against the vendors' support pages.
+Refresh of baseline v2 for workflow discovery-003. Facts are cited as [F-nnnn]. Versions come from `backend/pom.xml`, `frontend/package.json` and `e2e/package.json`, read at commit 1434933c2f331fafdbbf54d05ca6c1669e0e2894. Build and test results are from the validation run at f584974dbd5f85eb0350369f5aecba803e41c682 [F-0343]. The earlier version listed Java 17, Spring Boot 3.2.5 and Angular 17.3; those no longer apply and the risks that rested on them are withdrawn [F-0272]. No vulnerability is claimed and no end-of-life date is stated, because neither can be shown from the repository.
 
 ## Declared versions
 
 | Item | Declared | Fact |
 |---|---|---|
-| Java | 17 (`java.version`) | [F-0009] |
-| Spring Boot | parent `spring-boot-starter-parent` 3.2.5 | [F-0009] |
-| Backend dependencies | `spring-boot-starter-web`, `spring-boot-starter-validation`, `spring-boot-starter-test` (test scope); no explicit versions, all managed by the parent | [F-0009], [F-0144], [F-0184] |
-| Backend plugin | `spring-boot-maven-plugin`, version from the parent | [F-0133] |
-| Angular | `^17.3.0` on all `@angular/*` packages | [F-0010] |
-| Frontend package counts | 11 `dependencies` and 4 `devDependencies` | [F-0010] |
-| Other frontend | rxjs `~7.8.0`, zone.js `~0.14.4`, TypeScript `~5.4.2`, tslib `^2.3.0` (read at the earlier commit) | [F-0037] |
-| Lockfile | `frontend/package-lock.json` committed at the earlier commit; content not read, and no fact records a change to it in the rescan | [F-0163], [F-0183] |
+| Java | 21 (`java.version`) | [F-0009] |
+| Spring Boot | parent `spring-boot-starter-parent` 4.0.10 (exact, not a range) | [F-0009], [F-0237] |
+| Backend dependencies | `spring-boot-starter-webmvc`, `spring-boot-starter-validation`; test scope: `spring-boot-starter-test`, `spring-boot-starter-webmvc-test`. No version element on any; all come from the parent | [F-0009], [F-0237], [F-0238] |
+| Backend plugin | `spring-boot-maven-plugin`, no version or configuration of its own | [F-0236] |
+| Frontend runtime | react `^19.3.1`, react-dom `^19.3.1` | [F-0241] |
+| Frontend dev | @testing-library/dom `^10.4.2`, @testing-library/react `^16.3.3`, @testing-library/user-event `^14.6.15`, @types/react `^19.3.3`, @types/react-dom `^19.3.0`, @vitejs/plugin-react `^6.3.1`, jsdom `^31.3.0`, typescript `^7.0.2`, vite `^8.4.2`, vitest `^5.1.2` | [F-0241], [F-0010] |
+| e2e | @playwright/test `^1.66.0` as the only dev dependency; its `test` script is the npm placeholder that exits 1 | [F-0275], [F-0232] |
+| Lockfile | `frontend/package-lock.json` is committed (it is one of the five non-source files at the frontend root); content not read. No fact records a lockfile for `e2e` | [F-0305], [F-0183] |
+| Node and tool versions | no `engines` field, no `.nvmrc`; Maven, JDK vendor, Node and npm versions are Unknown | [F-0271] |
 
-## Build evidence from the latest validation run
+## Build and test evidence from the validation run
 
 | Result | Fact |
 |---|---|
-| `mvn -q -B test` in `backend/` exited 0 after 49.9 s. The number of tests and their outcomes are Unknown | [F-0218], [F-0221] |
-| `npm run build` in `frontend/` exited 0 after 8.7 s with an initial total of 2.48 MB | [F-0219] |
-| The recorded tail of the frontend build holds no warning or error line; only the tail is recorded | [F-0222] |
-| Both commands ran at commit 60f38fe; the results file was committed afterwards | [F-0220] |
+| `mvn -B test` in `backend/` exited 0 after 47.2 s: 352 tests, 0 failures, 0 errors, 0 skipped | [F-0330] |
+| `npm run build` in `frontend/` exited 0 after 1.9 s (`tsc --noEmit && vite build`, vite v8.4.2); no warning or error line in the recorded tail | [F-0331] |
+| `npx vitest run` in `frontend/` exited 0 after 9.2 s: 7 files, 46 tests passed (vitest v5.1.2) | [F-0332] |
+| `npx playwright test` in `e2e/` exited 0 after 45.3 s: 14 passed | [F-0333] |
+| The results file records no JDK, Maven, Node or npm version | [F-0343] |
 
-These results show that both builds ran to exit 0 at that commit. They do not show the dependency versions that were installed, a vulnerability scan or deprecation output [F-0178], [F-0183], [F-0198].
+These results show that the builds and tests passed at that commit. They do not show the installed dependency versions, a vulnerability scan or compiler deprecation output.
 
 ## Risks
 
 | Risk | Basis | Confidence | Fact |
 |---|---|---|---|
-| Spring Boot 3.2 line likely out of open-source support | General knowledge, not the repository | medium | [F-0180] |
-| Angular 17 likely past its long-term support | General knowledge, not the repository | medium | [F-0181] |
-| Java 17 is long-term support; remaining support depends on the vendor, which is not named | General knowledge, not the repository | low | [F-0182] |
-| No dependency scanning is configured in either build or in CI | Build files read at the earlier commit | medium | [F-0179] |
-| No security library is declared, and no authentication stands in front of the three data-changing endpoints | Dependency list and controller read | medium | [F-0009], [F-0228] |
-| `@angular/router` declared, appears unused | Reading of module and template | medium | [F-0185] |
-| `@angular/animations` declared, appears unused | Reading of module and template | low | [F-0186] |
-
-Out-of-support status raises the chance that a future vulnerability gets no fix on this line. It does not show that a vulnerability exists.
+| No dependency vulnerability scanning is configured: the pom has no plugin besides `spring-boot-maven-plugin`, `package.json` has only dev, build and test scripts, and the repository has no CI definition | Build files read in full | medium | [F-0268], [F-0236], [F-0239], [F-0336] |
+| All frontend packages use caret ranges, so an install without the lockfile can resolve newer versions than the ones tested; the lockfile is committed, so an install from it is reproducible, but its content was not read | `package.json` ranges; lockfile listed, not read | low | [F-0241], [F-0305], [F-0183] |
+| The declared frontend versions (TypeScript 7, Vite 8, Vitest 5, jsdom 31) place their Node requirement outside what the repository states; `engines` is absent | `package.json` read in full | low | [F-0241], [F-0271] |
+| No security library is declared and no authentication stands in front of the three data-changing endpoints | Dependency list and controller search | medium | [F-0235], [F-0293] |
+| The e2e suite runs only on Windows/PowerShell (the backend restart uses `Get-NetTCPConnection`), and `npm test` in `e2e/` fails by design; the real command is `npx playwright test` | Config comment, `package.json`, run command | high | [F-0274], [F-0275], [F-0335] |
+| Support status and end-of-life dates of Spring Boot 4.0.10, Java 21, React 19, Vite 8 and TypeScript 7 are not stated in the repository; none is written here | Absence of evidence | n/a | [F-0272] |
 
 ## Vulnerabilities (CVE)
 
@@ -47,12 +46,16 @@ Unknown. A dependency scan was not run and the repository holds no scan report [
 
 ## Versions that are not visible
 
-The embedded web server, Jackson, Hibernate Validator and the other backend libraries take their versions from the Spring Boot parent [F-0184]. The installed frontend versions are in the lockfile, which no stage has read. Neither set of versions is known [F-0183]. Tool versions (Maven, JDK vendor, Node, npm) are also unknown [F-0164]; the validation results record none.
+The embedded web server, Jackson, Hibernate Validator and the other backend libraries take their versions from the Spring Boot parent. The installed frontend and e2e versions are in lockfiles that no stage has read [F-0183]. Backend test files import `tools.jackson` packages, which is Jackson 3 as used by Spring Boot 4 (framework knowledge, not shown in the repository), and `StrictIntegerDeserializer` uses the same packages [F-0291], [F-0322].
 
 ## Deprecated API use
 
-A text search of `backend/src` and `frontend/src` found no `Deprecated`, `deprecat` or `SuppressWarnings` text [F-0225], [F-0226]. Whether the code calls a deprecated API of Spring Boot, Angular or another dependency is still Unknown, because no compiler deprecation output is recorded [F-0198].
+A text search of `backend/src` and `frontend/src` found no `Deprecated`, `deprecat` or `SuppressWarnings` text [F-0303], [F-0304]. Whether the code calls a deprecated API of Spring Boot 4, React 19 or another dependency is Unknown: no compiler deprecation output is recorded [F-0198].
+
+## Stale version text
+
+The Javadoc of `Adr005JacksonPremiseTest` says "Spring Boot 3.2" while the pom declares 4.0.10 [F-0338]. `Boot4TrailingContentBehaviourTest` names 3.2.5 on purpose, as the earlier behaviour [F-0338]. `application.properties` still comments the CORS property as for the "Angular dev server" [F-0337]. Comments in the frontend source refer to the former Angular app as parity notes [F-0342].
 
 ## Unused or unexplained settings
 
-Not a dependency, but related: the property `serviceforge.cors.allowed-origin` is defined and never read [F-0044].
+The property `serviceforge.cors.allowed-origin` is defined and never read [F-0044], [F-0337].

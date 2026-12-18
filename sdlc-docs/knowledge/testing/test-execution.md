@@ -17,7 +17,7 @@ The backend forms are project rules in `stack-conventions.md` [F-0135], [F-0136]
 
 ## Last recorded results
 
-Run by the orchestrator at commit 1434933c2f33, recorded at 2026-12-18T14:46:51Z, in `sdlc-docs/state/workflows/discovery-003/commands.json` [F-0334]:
+Run by the orchestrator at commit 1434933c2f33, recorded at 2026-12-18T14:46:51Z, in `sdlc-docs/state/workflows/discovery-003/commands.json` [F-0343]:
 
 | Command | Exit code | Time | Result |
 |---|---|---|---|
@@ -38,6 +38,6 @@ The 35 backend test files, 7 frontend test files and 5 e2e spec files are the sc
 ## Unknown
 
 - Coverage: no coverage tool is configured and no report exists [F-0269], [F-0270].
-- JDK, Maven, Node and npm versions used in the run [F-0271], [F-0334].
+- JDK, Maven, Node and npm versions used in the run [F-0271], [F-0343].
 - The first six e2e test names and results: the recorded tail shows only tests 7 to 14 and the total of 14 [F-0333].
 - How the backend jar for the e2e run was built [F-0278].
