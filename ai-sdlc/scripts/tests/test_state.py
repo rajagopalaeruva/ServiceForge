@@ -543,6 +543,25 @@ class ReworkCapCli(unittest.TestCase):
             neg = {**pol, "defaults": {**pol["defaults"], "max_rework": bad}}
             self.assertTrue(any("max_rework must be an integer" in e for e in aisdlc.check_policy(neg, {})), bad)
 
+    def test_spec_change_writes_its_own_audit_entry(self):
+        """F7-3: the command appends one `## spec-change` entry; a dry run and a refused call write none."""
+        self.state("init", "feature", "98", "--slug", "demo")
+        audit = self.root / "sdlc-docs/state/workflows/feature-098/audit.md"
+        text = lambda: audit.read_text(encoding="utf-8") if audit.is_file() else ""  # noqa: E731
+        for c in (("stage-start",), ("stage-done",), ("approve", "--by", "O")):
+            self.assertEqual(self.state(c[0], "feature-098", *c[1:])[0], 0)
+        flags = ("--version", "1.1", "--reason", "P2 is now 6 business hours", "--requested-by", "Owner")
+        self.assertEqual(self.state("spec-change", "feature-098", "--version", "1.1")[0], 1)  # refused
+        self.assertEqual(self.state("spec-change", "feature-098", *flags, "--dry-run")[0], 0)
+        self.assertNotIn("## spec-change", text())
+        code, out = self.state("spec-change", "feature-098", *flags)
+        self.assertEqual(code, 0, out)
+        entry = text()
+        self.assertEqual(entry.count("## spec-change\n"), 1)
+        for word in ("P2 is now 6 business hours", "1.1", "Owner", "cycle 1", "from stage"):
+            self.assertIn(word, entry)
+        self.assertNotIn("## requirements\n", entry)
+
     def test_cli_spec_change_rework_cap_and_override(self):
         self.state("init", "feature", "99", "--slug", "demo")
         for c in (("stage-start",), ("stage-done",), ("approve", "--by", "O")):
