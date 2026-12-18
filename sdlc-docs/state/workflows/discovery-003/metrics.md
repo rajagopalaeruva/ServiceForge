@@ -134,3 +134,23 @@ The `Credits` line is read from `sdlc-docs/usage-log.md` when the block is writt
   - validator-agent: 2 run(s), 16.95 credits
 - Source: `trace.log` of this workflow. Sub-agent figures are as of the last `usage-log` run.
 
+
+## push-review
+- Recorded: 2026-12-18T15:55:55Z
+- Started: 2026-12-18T15:46:37Z
+- Completed: 2026-12-18T15:47:29Z
+- First started: 2026-12-18T15:46:37Z
+- Elapsed (last attempt): 0h 0m 52s
+- Elapsed (since first start): 0h 0m 52s
+- Input tokens: unavailable
+- Output tokens: unavailable
+- Total tokens: unavailable
+- Attempts: 1
+- Rework cycles: 0
+- Files searched: unavailable
+- Files opened: unavailable
+- Files changed: unavailable
+- Credits: unavailable
+- Index status: unavailable
+- Verification: unavailable
+- Gate decision: not_required
