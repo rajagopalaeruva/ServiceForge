@@ -564,7 +564,7 @@ def scan(root, at=None, roots=None, excl=None):
             e = Path(f).suffix.lower() or "(none)"
             ext[e] = ext.get(e, 0) + 1
         mix = ", ".join("%s %d" % kv for kv in sorted(ext.items(), key=lambda kv: (-kv[1], kv[0]))[:6])
-        tests = [f for f in fs if re.search(r"(^|/)(test|tests|__tests__)/|\.spec\.[jt]sx?$|(Test|Tests|IT)\.java$|(^|/)test_[^/]*\.py$", f)]
+        tests = [f for f in fs if re.search(r"(^|/)(test|tests|__tests__)/|\.(spec|test)\.[jt]sx?$|(Test|Tests|IT)\.java$|(^|/)test_[^/]*\.py$", f)]
         out.append(fact("%s holds %d files (largest types: %s); %d of them are test files." % (top, len(fs), mix, len(tests)), top))
     for f in files:
         base = f.rsplit("/", 1)[-1]
@@ -677,7 +677,8 @@ def scan_into_ledger(root, refresh=False, at=None, report=None):
     _write_facts(root, out)
     if report is not None:
         review = sorted(f["id"] for f in keep if set(f.get("derived_from") or []) & set(changed))
-        report.update(kept=sorted(i for i in matched if i not in changed), changed=sorted(changed), added=new_ids, removed=removed, review=review)
+        report.update(kept=sorted(i for i in matched if i not in changed), changed=sorted(changed), added=new_ids, removed=removed, review=review,
+                      paths={f["id"]: (f.get("source") or {}).get("path") or "" for f in out if f.get("origin") == "scan"})  # F8-2
     return len(new), len(old)
 
 

@@ -702,6 +702,8 @@ def cmd_state(args, kit):
         if c == "metrics":  # ST-6: append one block to metrics.md; unset values are written "unavailable"
             if not args.stage:
                 raise st.StateError("metrics needs --stage")
+            if (st._stage(s, args.stage) or {}).get("status") == "pending":  # F8-11: a stage that never started has no metrics
+                raise st.StateError(f"stage {args.stage} has not started (status pending); run state stage-start first")
             vals = {"tokens_in": args.tokens_in, "tokens_out": args.tokens_out, "files_searched": args.files_searched,
                     "files_opened": args.files_opened, "files_changed": args.files_changed,
                     "index_status": args.index_status, "verify": args.verify}
@@ -870,7 +872,8 @@ def cmd_discovery(args, kit):
             if not old:
                 print(f"scan: {n} facts written")
             else:
-                ids = lambda k: " (%s)" % ", ".join(rep[k]) if rep[k] else ""  # noqa: E731
+                pth = rep.get("paths") or {}
+                ids = lambda k: " (%s)" % ", ".join(i + (" " + pth[i] if pth.get(i) not in (None, "", ".") else "") for i in rep[k]) if rep[k] else ""  # noqa: E731
                 print(f"scan: kept {len(rep['kept'])}, changed {len(rep['changed'])}{ids('changed')}, added {len(rep['added'])}{ids('added')}, "
                       f"removed {len(rep['removed'])}{ids('removed')}" + ("; review derived facts: " + ", ".join(rep["review"]) if rep["review"] else ""))
             return 0

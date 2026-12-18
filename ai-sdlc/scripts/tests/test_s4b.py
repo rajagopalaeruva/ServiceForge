@@ -1,6 +1,7 @@
 """KADR-002 tests: discovery ledger, verdicts, approvals, scan, impact, run-commands, the discovery workflow and agent."""
 import io
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -248,6 +249,7 @@ class TestScan(Repo):
         self.assertIn("Java 21", after["server/pom.xml"]["claim"])
         self.assertEqual(rep["changed"], sorted([pid, before["."]["id"]]))  # the pom fact, and the repository fact (it names the commit)
         self.assertEqual(rep["review"], ["F-0900"])
+        self.assertEqual(rep["paths"][pid], "server/pom.xml")  # F8-2: the report names the file of each scan fact
         self.assertEqual(after["client/package.json"]["id"], before["client/package.json"]["id"])
         self.assertIn(before["client/package.json"]["id"], rep["kept"])
         self.assertEqual((self.root / D.VERDICTS / "a.jsonl").read_text(encoding="utf-8"), "")  # verdict archived
@@ -255,6 +257,15 @@ class TestScan(Repo):
         self.assertEqual(len(hist), 1)
         self.assertIn(pid, hist[0].read_text(encoding="utf-8"))
         self.assertEqual(self.errs(), "")
+    def test_f8_5_dot_test_files_count_as_test_files(self):
+        D.scan_into_ledger(self.root, at="2026-12-09T10:00:00Z")
+        count = lambda: int(re.search(r"(\d+) of them are test files", next(r["claim"] for r in self.rows() if r["source"]["path"] == "client"))[1])  # noqa: E731
+        n0 = count()
+        write(self.root, "client/src/App.test.tsx", "it('x', () => {})")
+        write(self.root, "client/src/util.test.ts", "it('y', () => {})")
+        commit(self.root)
+        self.refresh()
+        self.assertEqual(count(), n0 + 2)
     def test_f4_5_refresh_rewrites_only_files_that_change_and_keeps_their_line_ending(self):
         D.scan_into_ledger(self.root, at="2026-12-09T10:00:00Z")
         rows = self.rows()
