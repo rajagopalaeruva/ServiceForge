@@ -56,8 +56,8 @@ An ADR that rests on a claim not yet proved gets a verification task (`T-v…` i
 
 ## 6. Plan review and approval
 
-| ID | Item | Comment | Raised by | Resolution | Status |
-|---|---|---|---|---|---|
+| ID | Item | Severity | Comment | Raised by | Resolution | Status |
+|---|---|---|---|---|---|---|
 
 Sign-off (human only):
 

@@ -3,6 +3,7 @@
 # 0.3.0 (KADR-001): stage guides (`guides:`), conditional stages (`conditional`, `criteria`), stages user-stories and workflow-planning.
 # 0.4.0 (KADR-003): delivery stages commit, push-review, pull-request after review.
 # 0.5.0 (loop 2, A1): stage key `findings:` names the files the gate card reads for review rows (folder-relative paths, or adr).
+# Run 7 (F7-2, F7-5), no version bump (a reading hint only): the review stage reads plan.md (where the reviewer writes its rows, section 6) and the optional review/code-review.md.
 id: feature
 version: 0.5.0
 status: active
@@ -127,6 +128,7 @@ stages:
     gate: "test stage done"
     approval: true
     findings:
+      - plan.md
       - review/code-review.md
     outputs:
       - id: review-findings

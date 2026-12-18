@@ -405,6 +405,37 @@ class ApproveRefusesNotReady(CardBase):
         self.assertEqual(code, 0, out)
 
 
+class ApproveWarnsNotChecked(CardBase):
+    """F7-5: a gate card that says NOT CHECKED (no review table) gives a WARNING at `state approve`, not a refusal."""
+
+    def approve(self, *more):
+        return cli("state", "approve", "feature-001", "--root", str(self.root), "--by", "Owner", "--at", T0, *more)
+
+    def prepare(self, spec_text):
+        self.spec(spec_text)
+        for c in ("stage-start", "stage-done"):
+            code, out = cli("state", c, "feature-001", "--root", str(self.root), "--at", T0)
+            self.assertEqual(code, 0, out)
+
+    def test_not_checked_card_approves_with_a_warning(self):
+        self.prepare("| **Status** | Approved |\n")
+        code, out = self.approve()
+        self.assertEqual(code, 0, out)
+        self.assertIn("WARNING: the gate card of stage requirements says NOT CHECKED (no review table found)", out)
+
+    def test_a_card_with_a_table_gives_no_not_checked_warning(self):
+        self.prepare(HEAD + row("RV-1", "Minor", "Resolved"))
+        code, out = self.approve()
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("NOT CHECKED", out)
+
+    def test_not_ready_is_still_refused(self):
+        self.prepare(HEAD + row("RV-1", "Blocker", "Open", "Missing AC"))
+        code, out = self.approve()
+        self.assertEqual(code, 1, out)
+        self.assertIn("says NOT READY", out)
+
+
 class SpecStatusWarning(CardBase):
     """F6-1: approve of requirements says that the spec Status is still not an approved value."""
 

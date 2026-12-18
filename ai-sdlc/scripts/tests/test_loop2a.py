@@ -159,7 +159,26 @@ class A1RealLayouts(Base):
         self.assertEqual(self.load()["workflow"]["version"], "0.5.0")
         _, out = self.card("review")
         self.assertIn("RV-9", out)
-        self.assertNotIn("RV-7", out)
+        self.assertIn("RV-7", out)  # F7-5: the review stage reads plan.md as well as review/code-review.md
+
+    def test_review_stage_reads_the_rows_in_plan_md_section_6(self):
+        """F7-2, F7-5: a plan made from the template, with the reviewer's rows added, gives the review card its counts."""
+        tpl = (KIT / "templates" / "plan-template.md").read_text(encoding="utf-8")
+        sec6 = tpl.split("## 6.", 1)[1].splitlines()
+        head = next(ln for ln in sec6 if ln.startswith("| ID | Item |"))
+        self.assertIn("Severity", head)  # the template table has the column the card needs
+        sep = "|" + "---|" * (head.count("|") - 1)
+        self.write("plan.md", f"{head}\n{sep}\n| RV-30 | x | Major | y | reviewer | | Open |\n| RV-31 | x | Minor | y | reviewer | | Open |\n")
+        _, out = self.card("review")
+        self.assertNotIn("NOT CHECKED", out)
+        self.assertIn("Open Majors (1):", out)
+        self.assertIn("RV-30", out)
+        self.assertIn("Minors: 1 open", out)
+
+    def test_review_stage_with_no_table_anywhere_is_not_checked(self):
+        self.write("plan.md", "| ID | Item | Comment | Raised by | Resolution | Status |\n|---|---|---|---|---|---|\n| RV-1 | x | y | r | | Open |\n")
+        _, out = self.card("review")
+        self.assertIn("Result: NOT CHECKED (no review table found)", out)
 
     def test_na_severity_counts_as_minor(self):
         self.write("review/code-review.md", "| ID | Item | Severity | Comment |\n|---|---|---|---|\n| RV-80 | Check 1 | n/a | Pass. |\n")

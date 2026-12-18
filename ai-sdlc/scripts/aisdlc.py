@@ -555,22 +555,28 @@ def _spec_status_warning(folder, stage):
 def _not_ready_check(args, kit, root, adr_dir, folder, s):
     """F6-5: `approve` is refused when a fresh gate card for the stage says NOT READY FOR APPROVAL, unless the owner's reason
     is given with `--accept-not-ready` (at least 15 characters; it is written to audit.md). The card is built in memory
-    (dry run, nothing written). A card that cannot be built does not block the approve. Returns (refusal text, accepted
-    Result line); one of them is None."""
+    (dry run, nothing written). A card that cannot be built does not block the approve. F7-5: a card that says NOT CHECKED
+    (no review table found) does not block either; the third value is its warning text. Returns (refusal text, accepted
+    Result line, warning text); at most one of them is set."""
     one = copy.copy(args)
     one.dry_run = True
     one.stage = args.stage or s.get("current_stage")
     try:
         text = cd.card(one, kit, root, adr_dir, folder, s)
     except Exception:  # noqa: BLE001
-        return None, None
-    line = next((x for x in text.splitlines() if x.startswith("Result: NOT READY")), None)
+        return None, None, None
+    lines = text.splitlines()
+    line = next((x for x in lines if x.startswith("Result: NOT READY")), None)
     if line is None:
-        return None, None
+        unchecked = next((x for x in lines if x.startswith("Result: NOT CHECKED")), None)
+        if unchecked is None:
+            return None, None, None
+        return None, None, (f"WARNING: the gate card of stage {one.stage} says {unchecked[len('Result: '):]}; the approve is recorded "
+                            f"on the owner's word, nothing was counted from review rows.")
     if len((args.accept_not_ready or "").strip()) >= 15:
-        return None, line
+        return None, line, None
     return (f"the gate card of stage {one.stage} says NOT READY ({line[len('Result: '):]}). Fix the cause and run the card again, "
-            f"or approve with --accept-not-ready \"<the owner's reason, at least 15 characters>\" (written to audit.md)."), None
+            f"or approve with --accept-not-ready \"<the owner's reason, at least 15 characters>\" (written to audit.md)."), None, None
 
 
 def _memory_warning(root, s, run=None):
@@ -756,8 +762,9 @@ def cmd_state(args, kit):
             else:
                 approved_stage = s["current_stage"]
                 accepted_card = None
+                unchecked_warning = None
                 if c == "approve" and not args.dry_run:  # F6-5: a NOT READY gate card is refused unless the owner's reason is given
-                    refusal, accepted_card = _not_ready_check(args, kit, root, adr_dir, folder, s)
+                    refusal, accepted_card, unchecked_warning = _not_ready_check(args, kit, root, adr_dir, folder, s)
                     if refusal:
                         raise st.StateError(refusal)
                 head = args.commit or (None if c == "delivery" else _git_head(root))
@@ -801,6 +808,15 @@ def cmd_state(args, kit):
                     with open(folder / "audit.md", "a", encoding="utf-8", newline="\n") as fh:
                         fh.write(entry)
                     print(f"WARNING: approved with a NOT READY gate card; the reason is in {wid}/audit.md ({accepted_card})")
+                if c == "approve" and unchecked_warning:  # F7-5: a NOT CHECKED card is a warning, not a refusal
+                    print(unchecked_warning)
+                if c == "spec-change":  # F7-3: the command writes its own audit entry (after the state write, never on a dry run)
+                    sc = s["spec_changes"][-1]
+                    entry = st.audit_entry("spec-change", sc["reason"],
+                                           f"spec change to version {sc['version']} recorded; stage requirements reopened (cycle {sc['cycle']})",
+                                           f"requested by {sc['by']}; from stage {sc['from_stage']}", sc["at"])
+                    with open(folder / "audit.md", "a", encoding="utf-8", newline="\n") as fh:
+                        fh.write(entry)
                 if c == "approve":  # F6-1: the approve of requirements does not set the spec Status; say so
                     sw = _spec_status_warning(folder, args.stage or approved_stage)
                     if sw:
