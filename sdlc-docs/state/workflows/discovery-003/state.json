@@ -8,10 +8,10 @@
     "id": "discovery",
     "version": "0.3.0"
   },
-  "status": "in_progress",
+  "status": "done",
   "created": "2026-12-18T13:57:31Z",
-  "updated": "2026-12-18T15:45:07Z",
-  "current_stage": "push-review",
+  "updated": "2026-12-18T15:47:29Z",
+  "current_stage": null,
   "stages": [
     {
       "id": "repository-discovery",
@@ -132,20 +132,23 @@
     {
       "id": "push-review",
       "phase": "delivery",
-      "status": "pending",
-      "attempts": 0,
+      "status": "done",
+      "attempts": 1,
       "rework_cycles": 0,
       "approval": {
         "state": "not_required"
       },
-      "note": ""
+      "note": "",
+      "started": "2026-12-18T15:46:37Z",
+      "first_started": "2026-12-18T15:46:37Z",
+      "completed": "2026-12-18T15:47:29Z"
     }
   ],
   "checkpoint": {
     "stage": "push-review",
-    "step": "auto: after audit",
-    "at": "2026-12-18T15:45:24Z",
-    "commit": "e5681f9"
+    "step": "auto: after stage-start",
+    "at": "2026-12-18T15:46:37Z",
+    "commit": "12eea1b"
   },
   "migrated_from": null,
   "title": "Discovery refresh on React and SLA",

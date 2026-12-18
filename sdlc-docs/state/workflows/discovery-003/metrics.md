@@ -123,3 +123,14 @@ The `Credits` line is read from `sdlc-docs/usage-log.md` when the block is writt
 - Index status: unavailable
 - Verification: unavailable
 - Gate decision: not_required
+
+## Trace summary (discovery-003)
+
+- Guard decisions: deny 0, ask 0, allow 381 (counted, not listed), guard failures 0
+- Command runs: 0 (0 with a non-zero exit)
+- Sub-agents: 9, delegated credits 104.56
+  - architect-agent: 5 run(s), 75.74 credits
+  - reviewer-agent: 2 run(s), 11.86 credits
+  - validator-agent: 2 run(s), 16.95 credits
+- Source: `trace.log` of this workflow. Sub-agent figures are as of the last `usage-log` run.
+
