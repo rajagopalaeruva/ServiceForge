@@ -355,6 +355,41 @@ class TraceabilityTests(Repo):
         write(self.root / "frontend" / "src" / "a.spec.ts", "it('F1_AC_1 and F1_EC_1', () => {})")
         self.assertTrue(traceability.check_traceability(1, root=self.root)["passed"])
 
+    def project(self, paths):
+        body = "tester_write_paths:\n" + "".join(f'  - "{p}"\n' for p in paths)
+        write(self.root / "sdlc-docs" / "knowledge" / "development" / "project.yaml", body)
+
+    def test_f6_5_python_tests_in_a_project_folder_are_scanned(self):
+        self.spec()
+        self.project(["src", "tests"])
+        write(self.root / "tests" / "test_sla.py", "def test_x(self): 'F1_AC_1 F1_EC_1'")
+        r = traceability.check_traceability(1, root=self.root)
+        self.assertTrue(r["passed"], r)
+        self.assertEqual(r["test_files"], 1)
+
+    def test_f6_5_react_test_files_and_skipped_folders(self):
+        self.spec()
+        self.project(["frontend/src"])
+        write(self.root / "frontend" / "src" / "a.test.tsx", "it('F1_AC_1', () => {})")
+        write(self.root / "frontend" / "src" / "node_modules" / "x.test.ts", "F1_EC_1")
+        r = traceability.check_traceability(1, root=self.root)
+        self.assertEqual(r["missing_required"], ["EC-1"])
+        self.assertEqual(r["test_files"], 1)
+
+    def test_f6_5_a_tag_in_a_non_test_file_does_not_count(self):
+        self.spec()
+        self.project(["src"])
+        write(self.root / "src" / "sla_due.py", "# F1_AC_1 F1_EC_1")
+        self.assertFalse(traceability.check_traceability(1, root=self.root)["passed"])
+
+    def test_f6_5_bad_or_unsafe_project_paths_fall_back_to_the_defaults(self):
+        self.spec()
+        self.project(["../outside", "/abs", "C:/x"])
+        write(self.root / "backend" / "src" / "test" / "FooTest.java", "F1_AC_1 F1_EC_1")
+        r = traceability.check_traceability(1, root=self.root)
+        self.assertTrue(r["passed"])
+        self.assertEqual(r["test_files"], 1)
+
 
 class GuardTests(Repo):
     def hook(self, path):

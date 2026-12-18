@@ -337,6 +337,93 @@ class ScriptChecks(CardBase):
         self.assertIn("NOT READY FOR APPROVAL", out)
 
 
+class ForeignIds(CardBase):
+    """F6-6: rows with ids other than RV-n or DR-n are not counted; the card says so instead of showing a silent 0."""
+
+    def test_foreign_ids_get_a_note_and_are_not_counted(self):
+        self.spec(HEAD + row("CR-1", "Major", "Open") + row("CR-2", "Minor", "Open") + row("RV-1", "Minor", "Resolved"))
+        _, out = self.card("requirements")
+        self.assertIn("Note: spec.md: 2 review row(s) with ids other than RV-n or DR-n (CR-1, CR-2) are NOT counted", out)
+        self.assertIn("Open Majors (0):", out)
+
+    def test_no_note_when_all_ids_are_rv_or_dr(self):
+        self.spec(HEAD + row("RV-1", "Major", "Open") + row("DR-2", "Minor", "Open"))
+        _, out = self.card("requirements")
+        self.assertNotIn("other than RV-n or DR-n", out)
+
+    def test_ids_in_a_table_without_id_and_severity_columns_are_ignored(self):
+        self.spec("| Key | Text |\n|---|---|\n| CR-1 | a |\n" + HEAD + row("RV-1", "Minor", "Open"))
+        _, out = self.card("requirements")
+        self.assertNotIn("other than RV-n or DR-n", out)
+
+
+class ApproveRefusesNotReady(CardBase):
+    """F6-5: `state approve` is refused while the gate card says NOT READY, unless the owner's reason is given."""
+
+    def approve(self, *more):
+        return cli("state", "approve", "feature-001", "--root", str(self.root), "--by", "Owner", "--at", T0, *more)
+
+    def prepare(self):
+        self.spec(HEAD + row("RV-1", "Blocker", "Open", "Missing AC"))
+        for c in ("stage-start", "stage-done"):
+            code, out = cli("state", c, "feature-001", "--root", str(self.root), "--at", T0)
+            self.assertEqual(code, 0, out)
+
+    def status(self):
+        import json
+        return json.loads((self.folder / "state.json").read_text(encoding="utf-8"))["stages"][0]["status"]
+
+    def test_not_ready_card_refuses_the_approve_and_changes_nothing(self):
+        self.prepare()
+        before = (self.folder / "state.json").read_bytes()
+        code, out = self.approve()
+        self.assertEqual(code, 1, out)
+        self.assertIn("says NOT READY", out)
+        self.assertIn("--accept-not-ready", out)
+        self.assertEqual(before, (self.folder / "state.json").read_bytes())
+        self.assertFalse((self.folder / "gates").exists(), "the check builds the card in memory only")
+
+    def test_a_short_reason_is_not_enough(self):
+        self.prepare()
+        code, out = self.approve("--accept-not-ready", "ok")
+        self.assertEqual(code, 1, out)
+        self.assertNotEqual(self.status(), "done")
+
+    def test_a_reason_approves_and_is_written_to_the_audit(self):
+        self.prepare()
+        code, out = self.approve("--accept-not-ready", "owner accepts the open blocker for this demo")
+        self.assertEqual(code, 0, out)
+        self.assertIn("approved with a NOT READY gate card", out)
+        self.assertEqual(self.status(), "done")
+        audit = (self.folder / "audit.md").read_text(encoding="utf-8")
+        self.assertIn("owner accepts the open blocker for this demo", audit)
+        self.assertIn("NOT READY", audit)
+
+    def test_dry_run_does_not_run_the_check(self):
+        self.prepare()
+        code, out = self.approve("--dry-run")
+        self.assertEqual(code, 0, out)
+
+
+class SpecStatusWarning(CardBase):
+    """F6-1: approve of requirements says that the spec Status is still not an approved value."""
+
+    def run_approve(self, spec_text):
+        self.spec(spec_text)
+        for c in ("stage-start", "stage-done"):
+            cli("state", c, "feature-001", "--root", str(self.root), "--at", T0)
+        return cli("state", "approve", "feature-001", "--root", str(self.root), "--by", "Owner", "--at", T0,
+                   "--accept-not-ready", "test only, ignore the card here")
+
+    def test_in_review_status_warns(self):
+        _, out = self.run_approve("| **Status** | In Review |\n")
+        self.assertIn("requirements is approved but spec.md Status is 'In Review'", out)
+
+    def test_approved_status_is_silent(self):
+        _, out = self.run_approve("| **Status** | Approved |\n")
+        self.assertNotIn("Status is", out)
+
+
 class Safety(CardBase):
     def tree(self):
         return {str(p.relative_to(self.folder)): p.read_bytes() for p in self.folder.rglob("*") if p.is_file()}

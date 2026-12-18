@@ -18,6 +18,7 @@ from aisdlc_lib import state as S  # noqa: E402
 KIT = HERE.parents[1]  # ai-sdlc/
 T0 = "2026-12-13T10:00:00Z"
 T1 = "2026-12-13T11:00:00Z"
+NR = "fixture has no tests; the card is NOT READY and is not under test here"  # F6-5: approve needs a reason on a NOT READY card
 
 PLAN_HEAD = ("| ID | Task | Covers | Depends on | Owner | Inputs | Output | Done check | Human gate | Status | Stage |\n"
              "|---|---|---|---|---|---|---|---|---|---|---|\n")
@@ -273,7 +274,7 @@ class A2TaskStatus(Base):
         self.advance_to("test")
         from unittest import mock
         with mock.patch.object(S, "verify_tasks", side_effect=OSError("locked")):
-            code, out = self.state("approve", "--stage", "test", "--by", "Owner")
+            code, out = self.state("approve", "--stage", "test", "--by", "Owner", "--accept-not-ready", NR)
         self.assertEqual(code, 0, out)
         self.assertIn("WARNING: the approval is recorded", out)
         self.assertEqual(next(x for x in self.load()["stages"] if x["id"] == "test")["status"], "done")
@@ -301,7 +302,7 @@ class A2TaskStatus(Base):
     def test_approve_of_test_verifies_built_tasks_of_that_stage_only(self):
         p = self.plan(self.ROWS + "| T-3 | f | FR-3 | none | Dev | x | y | z | no | Built | build |\n")
         self.advance_to("test")
-        code, out = self.state("approve", "--stage", "test", "--by", "Owner")
+        code, out = self.state("approve", "--stage", "test", "--by", "Owner", "--accept-not-ready", NR)
         self.assertEqual(code, 0, out)
         self.assertIn("tasks Verified by this approval: T-7", out)
         self.assertIn("not Built, left as they are: T-8", out)
@@ -315,13 +316,13 @@ class A2TaskStatus(Base):
         self.plan(rows)
         self.write("spec.md", "x\n")
         self.advance_to("test")
-        self.assertEqual(self.state("approve", "--stage", "test", "--by", "Owner")[0], 0)
+        self.assertEqual(self.state("approve", "--stage", "test", "--by", "Owner", "--accept-not-ready", NR)[0], 0)
         s = self.load()
         defn = S.definition(KIT, "feature", s["workflow"]["version"])
         s = S.apply(s, defn, "stage-start", at=T1)
         s = S.apply(s, defn, "stage-done", at=T1)
         S.write(self.folder, s, defn)
-        self.assertEqual(self.state("approve", "--stage", "review", "--by", "Owner")[0], 0)
+        self.assertEqual(self.state("approve", "--stage", "review", "--by", "Owner", "--accept-not-ready", NR)[0], 0)
         self.assertEqual({t[0]: t[1] for t in S._tasks(self.folder / "plan.md")},
                          {"T-1": "Built", "T-2": "Verified", "T-3": "Verified"})
         s = self.load()
@@ -332,7 +333,7 @@ class A2TaskStatus(Base):
         head = "| ID | Task | Covers | Depends on | Owner | Inputs | Output | Done check | Human gate | Status |\n|---|---|---|---|---|---|---|---|---|---|\n"
         p = self.plan("| T-1 | a | FR-1 | none | Dev | x | y | z | no | Built |\n| T-2 | b | FR-2 | none | Dev | x | y | z | no | Todo |\n", head)
         self.advance_to("test")
-        code, out = self.state("approve", "--stage", "test", "--by", "Owner")
+        code, out = self.state("approve", "--stage", "test", "--by", "Owner", "--accept-not-ready", NR)
         self.assertEqual(code, 0, out)
         self.assertEqual({t[0]: t[1] for t in S._tasks(p)}, {"T-1": "Verified", "T-2": "Todo"})
 

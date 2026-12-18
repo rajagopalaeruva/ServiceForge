@@ -138,7 +138,8 @@ class TraceSummary(Base):
             self.assertFalse((self.folder / "metrics.md").exists())
             code, out = self.state("stage-done", "--stage", defn[-1]["id"])
             if defn[-1]["approval"]:
-                self.state("approve", "--stage", defn[-1]["id"], "--by", "Owner")
+                self.state("approve", "--stage", defn[-1]["id"], "--by", "Owner",
+                           "--accept-not-ready", "fixture has no spec; the card is not under test here")  # F6-5
         self.assertEqual(self.load()["status"], "done", out)
         self.assertIn("## Trace summary (feature-001)", (self.folder / "metrics.md").read_text(encoding="utf-8"))
 

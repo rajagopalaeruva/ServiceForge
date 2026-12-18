@@ -9,6 +9,49 @@ from . import resolver
 from .common import read_lines, read_text, repo_root
 
 
+# F6-5: the test files a project's tagged tests may live in. The two folders below are the ServiceForge defaults and are
+# always scanned; the folders named by `tester_write_paths` in sdlc-docs/knowledge/development/project.yaml are added.
+TEST_NAME = re.compile(r"(\.java|\.(spec|test|cy)\.(ts|tsx|js|jsx|mjs)|(^|/)test_[^/]*\.py|_test\.py)$", re.I)
+SKIP_DIRS = {"node_modules", "__pycache__", ".git", "target", "dist", "build", ".venv", "venv"}
+
+
+def _project_test_paths(root: Path) -> list[str]:
+    """`tester_write_paths` of project.yaml as project-relative folders; [] when the file or key is missing or unreadable."""
+    f = root / "sdlc-docs" / "knowledge" / "development" / "project.yaml"
+    try:
+        from aisdlc_lib.miniyaml import loads  # same folder tree as pipeline_tools; any failure means "use the defaults"
+        v = (loads(f.read_text(encoding="utf-8-sig")) or {}).get("tester_write_paths")
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    for x in v if isinstance(v, list) else []:
+        p = str(x).replace("\\", "/").strip().rstrip("/")
+        if p and not p.startswith("/") and ".." not in p.split("/") and ":" not in p:
+            out.append(p)
+    return out
+
+
+def _test_files(root: Path) -> list[Path]:
+    files: dict[Path, None] = {}
+    defaults = [("backend/src/test", re.compile(r"\.java$", re.I)), ("frontend/src", re.compile(r"\.spec\.ts$", re.I))]
+    for rel, pat in defaults:
+        d = root / rel
+        if d.is_dir():
+            for p in sorted(d.rglob("*")):
+                if p.is_file() and pat.search(p.name) and not SKIP_DIRS.intersection(p.relative_to(d).parts[:-1]):
+                    files[p] = None
+    for rel in _project_test_paths(root):
+        d = root / rel
+        if d.is_file() and TEST_NAME.search(d.name):
+            files[d] = None
+        elif d.is_dir():
+            for p in sorted(d.rglob("*")):
+                if p.is_file() and TEST_NAME.search(p.as_posix()[len(d.as_posix()):]) \
+                        and not SKIP_DIRS.intersection(p.relative_to(d).parts[:-1]):
+                    files[p] = None
+    return list(files)
+
+
 def check_traceability(feature: int, strict: bool = False, waive: list[str] | None = None,
                        root: Path | None = None) -> dict[str, Any]:
     root = root or repo_root()
@@ -46,13 +89,7 @@ def check_traceability(feature: int, strict: bool = False, waive: list[str] | No
                 "message": f"{spec.name} has no AC-n or EC-n rows (legacy format). "
                            "Use its Definition of Done instead."}
 
-    files: list[Path] = []
-    backend = root / "backend" / "src" / "test"
-    frontend = root / "frontend" / "src"
-    if backend.is_dir():
-        files += [p for p in backend.rglob("*.java") if p.is_file()]
-    if frontend.is_dir():
-        files += [p for p in frontend.rglob("*.spec.ts") if p.is_file()]
+    files = _test_files(root)
     text = "\n".join(read_text(p) for p in files)
 
     covered = 0
