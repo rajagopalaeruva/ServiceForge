@@ -10,8 +10,8 @@
   },
   "status": "in_progress",
   "created": "2026-12-18T13:57:31Z",
-  "updated": "2026-12-18T15:44:36Z",
-  "current_stage": "commit",
+  "updated": "2026-12-18T15:45:07Z",
+  "current_stage": "push-review",
   "stages": [
     {
       "id": "repository-discovery",
@@ -116,15 +116,18 @@
     {
       "id": "commit",
       "phase": "delivery",
-      "status": "in_progress",
+      "status": "done",
       "attempts": 1,
       "rework_cycles": 0,
       "approval": {
-        "state": "pending"
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-18T15:45:07Z"
       },
       "note": "",
       "started": "2026-12-18T15:44:36Z",
-      "first_started": "2026-12-18T15:44:36Z"
+      "first_started": "2026-12-18T15:44:36Z",
+      "completed": "2026-12-18T15:45:07Z"
     },
     {
       "id": "push-review",
@@ -139,11 +142,15 @@
     }
   ],
   "checkpoint": {
-    "stage": "commit",
-    "step": "auto: after stage-start",
-    "at": "2026-12-18T15:44:36Z",
-    "commit": "4eb25fc"
+    "stage": "push-review",
+    "step": "auto: after audit",
+    "at": "2026-12-18T15:45:24Z",
+    "commit": "e5681f9"
   },
   "migrated_from": null,
-  "title": "Discovery refresh on React and SLA"
+  "title": "Discovery refresh on React and SLA",
+  "delivery": {
+    "commit": "e5681f9",
+    "branch": "final/discovery-003"
+  }
 }
