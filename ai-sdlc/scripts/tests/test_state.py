@@ -887,6 +887,17 @@ class Metrics(unittest.TestCase):
         self.path.unlink()  # unreadable or missing metrics.md counts as no block
         self.assertIn("stage build", aisdlc._metrics_warning(self.folder, s, "stage-done", "build"))
 
+    def test_f6_4_stage_done_warning_for_an_ungated_stage_has_no_card_steps(self):
+        self.folder.mkdir(parents=True, exist_ok=True)
+        s = {"status": "in_progress", "stages": [{"id": "adr", "status": "done", "approval": {"state": "not_required"}},
+                                                 {"id": "design-review", "status": "in_progress"}]}
+        text = aisdlc._metrics_warning(self.folder, s, "stage-done", "adr")
+        self.assertIn("state metrics", text)
+        self.assertIn("--stage adr", text)
+        self.assertIn("no approval gate", text)
+        self.assertNotIn("card-review,", text)
+        self.assertIn("card-review", aisdlc._metrics_warning(self.folder, s, "stage-start", "design-review"))  # other paths keep the gate order
+
     def test_f5_6_stage_start_and_check_contract(self):
         self.folder.mkdir(parents=True, exist_ok=True)
         self.path.write_text("# Metrics\n\n## design\n- Recorded: x\n", encoding="utf-8")

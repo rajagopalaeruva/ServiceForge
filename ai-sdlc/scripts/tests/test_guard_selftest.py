@@ -72,7 +72,7 @@ class GuardSelftest(unittest.TestCase):
         self.assertEqual([c["name"] for c in bad], ["Copilot hook file .github/hooks/guard.json lists the three guard commands"])
         self.assertIn(".github/hooks/guard.json is missing", bad[0]["detail"])
         self.assertIn("git checkout -- .github/hooks/guard.json", bad[0]["detail"])
-        self.assertNotIn("init", bad[0]["detail"])
+        self.assertIn("aisdlc.py init", bad[0]["detail"])
         self.assertIn("(.github/hooks/guard.json is missing", guard_selftest.format_text(r))
         self.assertFalse(r["passed"])
 

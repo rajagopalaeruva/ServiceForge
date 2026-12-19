@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "hooks": {
+    "PreToolUse": [
+      {
+        "type": "command",
+        "matcher": "Bash|bash|powershell",
+        "command": "python ai-sdlc/scripts/pipeline.py guard-shell --format copilot",
+        "timeoutSec": 20
+      },
+      {
+        "type": "command",
+        "matcher": "Edit|Write|MultiEdit|edit|create|write|str_replace|apply_patch",
+        "command": "python ai-sdlc/scripts/pipeline.py guard-protected --format copilot",
+        "timeoutSec": 20
+      },
+      {
+        "type": "command",
+        "matcher": "Edit|Write|MultiEdit|edit|create|write|str_replace|apply_patch",
+        "command": "python ai-sdlc/scripts/pipeline.py guard-adr --format copilot",
+        "timeoutSec": 20
+      }
+    ]
+  }
+}

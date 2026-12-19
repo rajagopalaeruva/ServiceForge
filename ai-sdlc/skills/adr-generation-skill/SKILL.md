@@ -31,6 +31,7 @@ description: Use whenever turning an Approved feature spec into Architecture Dec
 | What | Where |
 |---|---|
 | One ADR per file | `sdlc-docs/knowledge/architecture/decisions/ADR-NNN-<slug>.md` (NNN zero-padded, never reused; `ADR-000` is the decision to adopt ADRs). The next number comes from `python .claude/skills/bug-analysis-skill/scripts/next_id.py adr`; the Architect has no shell, so the orchestrator runs it and passes the result in. It also reads ADR file names on other local and remote branches (`git ls-tree`, no checkout) and names the branch that holds a higher number; a branch that exists only on another machine is not seen, so the owner still checks at merge. Without it, read `_index.md` and the folder listing, and say which you used. |
+| First ADR of a new project | ADR-016, not ADR-001: the framework's own ADRs share the number space, (ADR-000 to ADR-015 are in `ai-sdlc/docs/decisions`) and `next_id.py adr` counts both folders. |
 | Template | `ai-sdlc/templates/adr-template.md` |
 | Index and traceability | `sdlc-docs/knowledge/architecture/decisions/_index.md` |
 

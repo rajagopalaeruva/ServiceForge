@@ -116,18 +116,18 @@ def run_selftest(root: Path | None = None) -> dict[str, Any]:
             f"exit {on[0]}, trace written {wrote}, +{t_on - t_off:.2f}s")
     except Exception as e:
         add("guard-shell deny with the trace on gives the same decision, writes one line and adds at most the write budget", False, f"{type(e).__name__}")
-    copilot_commands = {"guard-shell": "scripts/pipeline.py guard-shell --format copilot",
-                        "guard-protected": "scripts/pipeline.py guard-protected --format copilot",
-                        "guard-adr": "scripts/pipeline.py guard-adr --format copilot"}
+    copilot_commands = {"guard-shell": "ai-sdlc/scripts/pipeline.py guard-shell --format copilot",
+                        "guard-protected": "ai-sdlc/scripts/pipeline.py guard-protected --format copilot",
+                        "guard-adr": "ai-sdlc/scripts/pipeline.py guard-adr --format copilot"}
     try:
         entries = json.loads((root / ".github" / "hooks" / "guard.json").read_text(encoding="utf-8-sig"))["hooks"]["PreToolUse"]
         have = {_strip_launcher(e.get("command")) for e in entries}
         missing = [n for n, c in copilot_commands.items() if c not in have]
         add("Copilot hook file .github/hooks/guard.json lists the three guard commands", not missing,
             "missing: " + ", ".join(missing))
-    except FileNotFoundError:   # init does not install this file (ADR-010): it is tracked in git, not generated
+    except FileNotFoundError:   # init installs this file from ai-sdlc/hooks/copilot/guard.json
         add("Copilot hook file .github/hooks/guard.json lists the three guard commands", False,
-            ".github/hooks/guard.json is missing; restore it from git (git checkout -- .github/hooks/guard.json) or see ADR-010")
+            ".github/hooks/guard.json is missing; run python ai-sdlc/scripts/aisdlc.py init, or restore it from git (git checkout -- .github/hooks/guard.json); see ADR-010")
     except (OSError, ValueError, KeyError, AttributeError) as e:
         add("Copilot hook file .github/hooks/guard.json lists the three guard commands", False, f"{type(e).__name__}")
 
