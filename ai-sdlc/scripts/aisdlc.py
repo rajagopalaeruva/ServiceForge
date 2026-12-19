@@ -708,19 +708,33 @@ def cmd_state(args, kit):
                     "files_opened": args.files_opened, "files_changed": args.files_changed,
                     "index_status": args.index_status, "verify": args.verify}
             credits = st.credits_from_usage_log(folder.parent.parent.parent / "usage-log.md", wid, args.stage)  # sdlc-docs/usage-log.md
+            path = folder / "metrics.md"
+
+            def same_attempt(entry):  # F10-7: the latest block of this stage records the same attempt; refuse unless --replace
+                old = path.read_text(encoding="utf-8-sig") if path.is_file() else ""
+                d = st.metrics_duplicate(old, args.stage, entry)
+                if d and not args.replace:
+                    what = "; ".join((x or "unavailable")[2:] for x in (d[2][0], d[2][2]))
+                    raise st.StateError(f"metrics for stage {args.stage} are already recorded for this attempt ({what}) in {wid}/metrics.md; "
+                                        "nothing written. To correct the values, run the same command with --replace")
+                return old, d
             if args.dry_run:
-                st.metrics_entry(s, args.stage, vals, args.at, credits)  # validates, writes nothing
+                same_attempt(st.metrics_entry(s, args.stage, vals, args.at, credits))  # validates, writes nothing
                 print(f"metrics dry run: nothing written ({wid})")
                 return 0
-            path = folder / "metrics.md"
             with st.Lock(folder):
                 entry = st.metrics_entry(st.load(folder), args.stage, vals, args.at, credits)  # reload under the lock
-                with open(path, "a", encoding="utf-8", newline="\n") as fh:
-                    if path.stat().st_size == 0:
-                        fh.write(st.METRICS_HEADER)
-                    fh.write(entry)
+                old, dup = same_attempt(entry)
+                if dup:  # --replace: the latest block of this attempt is rewritten in place
+                    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+                        fh.write(old[:dup[0]] + entry[1:] + ("\n" if dup[1] < len(old) else "") + old[dup[1]:])
+                else:
+                    with open(path, "a", encoding="utf-8", newline="\n") as fh:
+                        if path.stat().st_size == 0:
+                            fh.write(st.METRICS_HEADER)
+                        fh.write(entry)
                 _touch_checkpoint(folder, defn, "metrics", args.at)
-            print(f"metrics entry appended ({wid})")
+            print(f"metrics entry {'replaced' if dup else 'appended'} ({wid})")
             return 0
         if c == "credits":  # F4-11: append a numbered "Credits (final, run N)" block to metrics.md from a fresh usage-log
             log = folder.parent.parent.parent / "usage-log.md"  # sdlc-docs/usage-log.md
@@ -1035,6 +1049,7 @@ def main(argv=None):
     for o in ("project-type", "depth", "units", "user-input", "user-input-file", "response", "context"):  # set-plan and audit (KADR-001)
         z.add_argument(f"--{o}")
     z.add_argument("--dry-run", action="store_true")
+    z.add_argument("--replace", action="store_true", help="metrics: rewrite the latest block of this stage when it records the same attempt (F10-7)")
     z.add_argument("--write", action="store_true")
     d = sub.add_parser("discovery")
     d.add_argument("command", choices=["check", "status", "scan", "approve", "baseline", "impact", "run-commands"])

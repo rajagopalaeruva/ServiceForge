@@ -934,14 +934,59 @@ class Metrics(unittest.TestCase):
                      "- Files searched: unavailable", "- Files opened: unavailable", "- Files changed: unavailable",
                      "- Index status: unavailable", "- Verification: unavailable", "- Gate decision: pending"):
             self.assertIn(line + "\n", text, line)
-        self.run_cli("metrics", "feature-099", "--stage", "requirements", "--tokens-in", "5")
+        self.run_cli("metrics", "feature-099", "--stage", "requirements", "--tokens-in", "5", "--replace")  # F10-7: same attempt, so --replace
         self.assertIn("- Total tokens: unavailable\n", self.path.read_text(encoding="utf-8"))  # one side only
 
     def test_second_call_appends_one_header(self):
-        for _ in range(2):
-            self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements")[0], 0)
+        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements")[0], 0)
+        self.run_cli("stage-done", "feature-099", at=T1)
+        self.run_cli("approve", "feature-099", "--by", "Owner", at=T1)  # F10-7: the stage is now completed, so the second call is not a duplicate
+        code, out = self.run_cli("metrics", "feature-099", "--stage", "requirements")
+        self.assertEqual(code, 0, out)
         text = self.path.read_text(encoding="utf-8")
         self.assertEqual((text.count("# Metrics"), text.count("## requirements")), (1, 2))
+
+    def test_f10_7_same_attempt_is_refused_and_writes_nothing(self):
+        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements", "--tokens-in", "1", "--tokens-out", "2")[0], 0)
+        before = self.path.read_text(encoding="utf-8")
+        for extra in ((), ("--dry-run",)):
+            code, out = self.run_cli("metrics", "feature-099", "--stage", "requirements", *extra)
+            self.assertEqual(code, 1, out)
+            self.assertIn("already recorded for this attempt", out)
+            self.assertIn(f"Started: {T0}", out)
+            self.assertIn("--replace", out)
+        self.assertEqual(self.path.read_text(encoding="utf-8"), before)
+
+    def test_f10_7_replace_rewrites_the_block_in_place(self):
+        self.make_stage_done()
+        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements", "--tokens-in", "1", "--tokens-out", "2")[0], 0)
+        nxt = json.loads((self.folder / "state.json").read_text(encoding="utf-8"))["stages"][1]["id"]
+        self.run_cli("stage-start", "feature-099", at=T1)
+        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", nxt)[0], 0)
+        code, out = self.run_cli("metrics", "feature-099", "--stage", "requirements", "--tokens-in", "9", "--tokens-out", "9", "--replace")
+        self.assertEqual(code, 0, out)
+        self.assertIn("replaced", out)
+        text = self.path.read_text(encoding="utf-8")
+        self.assertEqual((text.count("## requirements\n"), text.count(f"## {nxt}\n"), text.count("# Metrics")), (1, 1, 1))
+        self.assertIn("- Input tokens: 9\n", text)
+        self.assertNotIn("- Input tokens: 1\n", text)
+        self.assertLess(text.index("## requirements\n"), text.index(f"## {nxt}\n"))  # the later block stays after it
+        self.assertIn("\n\n## " + nxt, text)  # one blank line between blocks
+
+    def test_f10_7_replace_without_an_earlier_block_appends(self):
+        code, out = self.run_cli("metrics", "feature-099", "--stage", "requirements", "--replace")
+        self.assertEqual(code, 0, out)
+        self.assertIn("appended", out)
+        self.assertEqual(self.path.read_text(encoding="utf-8").count("## requirements\n"), 1)
+
+    def test_f10_7_only_the_latest_block_of_the_stage_counts(self):
+        blk = lambda n: f"\n## requirements\n- Started: a\n- Completed: b\n- Attempts: {n}\n- Credits: x\n"  # noqa: E731
+        old = "# Metrics\n" + blk(1) + blk(2) + "\n## design\n- Started: c\n"
+        self.assertIsNone(S.metrics_duplicate(old, "requirements", blk(1)))  # an older attempt, not the latest block
+        start, end, _ = S.metrics_duplicate(old, "requirements", blk(2))
+        self.assertTrue(old[start:end].startswith("## requirements\n- Started: a\n- Completed: b\n- Attempts: 2"))
+        self.assertTrue(old[end:].startswith("## design"))
+        self.assertIsNone(S.metrics_duplicate(old, "build", blk(2)))  # no block for that stage
 
     def test_refusals_and_dry_run(self):
         self.assertEqual(self.run_cli("metrics", "feature-099")[0], 1)  # needs --stage
@@ -976,11 +1021,14 @@ class Metrics(unittest.TestCase):
         self.write_log(self.LOG)
         log = self.root / "sdlc-docs" / "usage-log.md"  # F8-11: only `requirements` has started, so other stages are read directly
         self.assertIn(S.credits_from_usage_log(log, "feature-099", "build"), (None, "unavailable"))  # log without this stage
+        self.assertIn("- Credits: unavailable\n", self.path.read_text(encoding="utf-8"))
         self.write_log("# Usage log\n- Status: unavailable: no Kiro session found for this repository\n")  # log without a table
-        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements")[0], 0)
+        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements", "--replace")[0], 0)  # F10-7: same attempt
+        self.assertIn("- Credits: unavailable\n", self.path.read_text(encoding="utf-8"))
         self.write_log(self.LOG.replace("3.42", "lots"))  # unreadable number
-        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements")[0], 0)
-        self.assertEqual(self.path.read_text(encoding="utf-8").count("- Credits: unavailable\n"), 3)
+        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements", "--replace")[0], 0)
+        text = self.path.read_text(encoding="utf-8")
+        self.assertEqual((text.count("- Credits: unavailable\n"), text.count("## requirements\n")), (1, 1))
 
     def test_credits_of_another_workflow_are_not_used(self):
         self.write_log(self.LOG.replace("feature-099", "feature-050"))

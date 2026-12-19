@@ -1149,6 +1149,20 @@ def metrics_entry(s, stage, vals, at=None, credits=None):
     return "\n".join(lines) + "\n"
 
 
+def metrics_duplicate(old, stage, entry):
+    """F10-7: (start, end, key) of the latest `## <stage>` block in the text of metrics.md when it records the same attempt as `entry`
+    (same Started, Completed and Attempts lines), else None. A rework run has another Started or Attempts, so it is not a duplicate."""
+    def key(blk):
+        return tuple(next((ln for ln in blk.splitlines() if ln.startswith(p)), None) for p in ("- Started:", "- Completed:", "- Attempts:"))
+    heads = list(re.finditer(r"^## (.+?)\s*$", old, re.M))
+    for i in range(len(heads) - 1, -1, -1):
+        if heads[i].group(1) == stage:
+            end = heads[i + 1].start() if i + 1 < len(heads) else len(old)
+            k = key(old[heads[i].start():end])
+            return (heads[i].start(), end, k) if k == key(entry) else None
+    return None
+
+
 def schema_doc():
     """JSON Schema for editors. Documentation only: the validator enforces the rules (ADR-015 D-6)."""
     def obj(req, opt):
