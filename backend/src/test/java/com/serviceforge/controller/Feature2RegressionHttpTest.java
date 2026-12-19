@@ -1,13 +1,13 @@
 package com.serviceforge.controller;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.serviceforge.data.MockDataStore;
 import com.serviceforge.model.Job;
 import com.serviceforge.model.JobStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
@@ -108,8 +108,8 @@ class Feature2RegressionHttpTest {
         for (JsonNode t : technicians) {
             assertEquals(keys("id", "name", "region"), fieldNames(t), "technician fields");
         }
-        assertEquals("Jordan Reyes", technicians.get(0).get("name").asText());
-        assertEquals("North", technicians.get(0).get("region").asText());
+        assertEquals("Jordan Reyes", technicians.get(0).get("name").asString());
+        assertEquals("North", technicians.get(0).get("region").asString());
 
         MvcResult one = call(get("/api/technicians/2"));
         assertEquals(200, one.getResponse().getStatus());
@@ -121,16 +121,16 @@ class Feature2RegressionHttpTest {
         assertEquals(404, missing.getResponse().getStatus());
         JsonNode missingBody = JSON.readTree(missing.getResponse().getContentAsString());
         assertEquals(keys("message"), fieldNames(missingBody));
-        assertTrue(missingBody.get("message").asText().contains("999"));
+        assertTrue(missingBody.get("message").asString().contains("999"));
 
         MvcResult jobs = call(get("/api/technicians/1/jobs"));
         assertEquals(200, jobs.getResponse().getStatus());
         JsonNode jobList = JSON.readTree(jobs.getResponse().getContentAsString());
         assertEquals(2, jobList.size(), "technician 1 has two seeded jobs");
         for (JsonNode j : jobList) {
-            assertEquals(keys("id", "technicianId", "customerName", "startTime", "endTime", "status"),
+            assertEquals(keys("id", "technicianId", "customerName", "startTime", "endTime", "status", "priority", "createdAt", "slaDueAt", "slaState", "closedAt"),
                     fieldNames(j), "job fields");
-            assertEquals("SCHEDULED", j.get("status").asText());
+            assertEquals("SCHEDULED", j.get("status").asString());
         }
 
         MvcResult missingJobs = call(get("/api/technicians/999/jobs"));
@@ -149,10 +149,10 @@ class Feature2RegressionHttpTest {
                         """));
         assertEquals(201, created.getResponse().getStatus());
         JsonNode job = JSON.readTree(created.getResponse().getContentAsString());
-        assertEquals(keys("id", "technicianId", "customerName", "startTime", "endTime", "status"), fieldNames(job));
+        assertEquals(keys("id", "technicianId", "customerName", "startTime", "endTime", "status", "priority", "createdAt", "slaDueAt", "slaState", "closedAt"), fieldNames(job));
         assertEquals(2, job.get("technicianId").asInt());
-        assertEquals("Contract Customer", job.get("customerName").asText());
-        assertEquals("SCHEDULED", job.get("status").asText());
+        assertEquals("Contract Customer", job.get("customerName").asString());
+        assertEquals("SCHEDULED", job.get("status").asString());
 
         MvcResult conflict = call(post("/api/jobs").contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -162,7 +162,7 @@ class Feature2RegressionHttpTest {
         assertEquals(409, conflict.getResponse().getStatus());
         JsonNode conflictBody = JSON.readTree(conflict.getResponse().getContentAsString());
         assertEquals(keys("message"), fieldNames(conflictBody));
-        assertTrue(conflictBody.get("message").asText().contains("45"));
+        assertTrue(conflictBody.get("message").asString().contains("45"));
 
         MvcResult invalid = call(post("/api/jobs").contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -172,7 +172,7 @@ class Feature2RegressionHttpTest {
         assertEquals(400, invalid.getResponse().getStatus());
         JsonNode invalidBody = JSON.readTree(invalid.getResponse().getContentAsString());
         assertEquals(keys("message"), fieldNames(invalidBody));
-        assertFalse(invalidBody.get("message").asText().isBlank());
+        assertFalse(invalidBody.get("message").asString().isBlank());
 
         MvcResult unknownTechnician = call(post("/api/jobs").contentType(MediaType.APPLICATION_JSON)
                 .content("""
@@ -190,7 +190,7 @@ class Feature2RegressionHttpTest {
 
     private static TreeSet<String> fieldNames(JsonNode node) {
         List<String> names = new ArrayList<>();
-        node.fieldNames().forEachRemaining(names::add);
+        names.addAll(node.propertyNames());
         return new TreeSet<>(names);
     }
 }

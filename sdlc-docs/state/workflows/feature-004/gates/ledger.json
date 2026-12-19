@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "stage": "requirements",
+      "k": 1,
+      "at": "2026-12-18T06:22:04Z",
+      "files": {
+        "spec.md": "4841018bc30ceb7b94140a5ec4051e8f61f32d457a2dc558ad7392bcc1893221"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "requirements",
+      "k": 2,
+      "at": "2026-12-18T06:26:54Z",
+      "files": {
+        "spec.md": "df8fafe7368986cfb44dfe4f59e599b1a0629e2fa2474f5af1047df9f0e99cf4"
+      },
+      "reviews": 1,
+      "reviewed_at": "2026-12-18T06:32:19Z"
+    },
+    {
+      "stage": "requirements",
+      "k": 3,
+      "at": "2026-12-18T06:32:20Z",
+      "files": {
+        "spec.md": "ba266f86cc6196408f88eefa241d2838cad9e87e50ff16ac0b35b3842d67fddf"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "workflow-planning",
+      "k": 1,
+      "at": "2026-12-18T06:38:04Z",
+      "files": {
+        "planning/workflow-plan.md": "4bad86981f715c30bc6921868a5844828d9c344fca16235d1d2f28e3a7c31f52"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "workflow-planning",
+      "k": 2,
+      "at": "2026-12-18T06:40:06Z",
+      "files": {
+        "planning/workflow-plan.md": "fbdb850fc9de9a6d09504ae826143c934b6ecd6f4e9d48994dae2be74c4775b5"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "design-review",
+      "k": 1,
+      "at": "2026-12-18T07:39:14Z",
+      "files": {
+        "adr/ADR-025-derive-sla-state-when-a-job-is-read.md": "a6f383fb9fc57687a7822c94a50fb80fb29a1b3bc0aa171732ecf533d80a4fbe",
+        "adr/ADR-026-read-all-sla-times-from-one-injected-clock.md": "68d3535dfcf8fdfb450d596a9897215cfc08ed42fdded8739ab102d5e4edb782",
+        "adr/ADR-027-carry-priority-in-the-booking-body-as-an-untyped-value.md": "d04117f835711babcb1862e4d86ab94ce14597a3d390f9706cb0bcaa7a0cfb6b"
+      },
+      "reviews": 1,
+      "reviewed_at": "2026-12-18T07:39:42Z"
+    },
+    {
+      "stage": "plan",
+      "k": 1,
+      "at": "2026-12-18T07:50:26Z",
+      "files": {
+        "plan.md": "07aa2b6cb4b4f85ef7257e760287f5ab008314c28c9d4f0115c24aa6cd194bf2",
+        "decisions.md": "missing"
+      },
+      "reviews": 1,
+      "reviewed_at": "2026-12-18T07:50:26Z"
+    },
+    {
+      "stage": "requirements",
+      "k": 4,
+      "at": "2026-12-18T08:09:44Z",
+      "files": {
+        "spec.md": "699ab8890c23311e905057c1416809998324f9d39ad4e4fdfa6c676d18be21f6"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "workflow-planning",
+      "k": 3,
+      "at": "2026-12-18T08:12:19Z",
+      "files": {
+        "planning/workflow-plan.md": "1e694a4d301e97087987bbf44f0361ab6fccdaee9aa62fb9d63fcea449f38554"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "design-review",
+      "k": 2,
+      "at": "2026-12-18T08:14:07Z",
+      "files": {
+        "adr/ADR-025-derive-sla-state-when-a-job-is-read.md": "7a589dfce90fbf81662edc7419b8113ce3626c2f732a160f2077015a2eb228bb",
+        "adr/ADR-026-read-all-sla-times-from-one-injected-clock.md": "050ab9e2d827325b0482315e8f9f0fea663ed14226cdf5c0e8e50329489340ac",
+        "adr/ADR-027-carry-priority-in-the-booking-body-as-an-untyped-value.md": "c02857a0a1ca6f591e44d148245653d19469fa8f83432f27bd5efe999eba26fc"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "plan",
+      "k": 2,
+      "at": "2026-12-18T08:15:51Z",
+      "files": {
+        "plan.md": "57dec2fbf76f1069552d63d976cdf47161b2b2e450d67b0fd81d13eb247f4cdc",
+        "decisions.md": "missing"
+      },
+      "reviews": 0
+    }
+  ]
+}

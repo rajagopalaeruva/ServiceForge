@@ -1,7 +1,7 @@
 package com.serviceforge.controller;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.serviceforge.data.MockDataStore;
 import com.serviceforge.model.Job;
 import com.serviceforge.model.JobStatus;
@@ -10,7 +10,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.annotation.DirtiesContext;
@@ -139,7 +139,7 @@ class Feature2PartsHttpPart1Test {
         for (int i = 0; i < 5; i++) {
             JsonNode n = arr.get(i);
             assertEquals(i + 1, n.get("id").asInt(), "parts are in ascending id order");
-            org.junit.jupiter.api.Assertions.assertTrue(n.get("name").asText().contains(names[i]),
+            org.junit.jupiter.api.Assertions.assertTrue(n.get("name").asString().contains(names[i]),
                     "name of part " + (i + 1) + " should contain " + names[i] + " but was " + n.get("name"));
             org.junit.jupiter.api.Assertions.assertTrue(n.get("available").isIntegralNumber(),
                     "available is a whole number");

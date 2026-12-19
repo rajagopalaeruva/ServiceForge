@@ -3,6 +3,7 @@ package com.serviceforge.controller;
 import com.serviceforge.dto.ApiError;
 import com.serviceforge.model.Job;
 import com.serviceforge.model.Technician;
+import com.serviceforge.service.SlaJobMapper;
 import com.serviceforge.service.TechnicianAvailabilityService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,9 +18,11 @@ import java.util.List;
 public class TechnicianController {
 
     private final TechnicianAvailabilityService availabilityService;
+    private final SlaJobMapper mapper;
 
-    public TechnicianController(TechnicianAvailabilityService availabilityService) {
+    public TechnicianController(TechnicianAvailabilityService availabilityService, SlaJobMapper mapper) {
         this.availabilityService = availabilityService;
+        this.mapper = mapper;
     }
 
     @GetMapping
@@ -39,7 +42,9 @@ public class TechnicianController {
         if (availabilityService.findTechnician(id).isEmpty()) {
             return ResponseEntity.status(404).body(new ApiError("No technician with id " + id));
         }
-        List<Job> jobs = availabilityService.getJobsForTechnician(id);
+        List<Job> jobs = availabilityService.getJobsForTechnician(id).stream()
+                .<Job>map(mapper::toView)
+                .toList();
         return ResponseEntity.ok(jobs);
     }
 }

@@ -1,0 +1,157 @@
+{
+  "schema_version": 2,
+  "id": "migration-001",
+  "type": "migration",
+  "number": 1,
+  "slug": "java-21",
+  "workflow": {
+    "id": "migration",
+    "version": "0.3.0"
+  },
+  "status": "done",
+  "created": "2026-12-13T18:21:38Z",
+  "updated": "2026-12-13T19:11:59Z",
+  "current_stage": null,
+  "stages": [
+    {
+      "id": "assessment",
+      "phase": "assessment",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T18:32:36Z"
+      },
+      "note": "",
+      "started": "2026-12-13T18:21:41Z",
+      "first_started": "2026-12-13T18:21:41Z",
+      "completed": "2026-12-13T18:32:36Z"
+    },
+    {
+      "id": "poc",
+      "phase": "poc",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T18:46:24Z"
+      },
+      "note": "",
+      "started": "2026-12-13T18:36:01Z",
+      "first_started": "2026-12-13T18:36:01Z",
+      "completed": "2026-12-13T18:46:24Z"
+    },
+    {
+      "id": "transformation",
+      "phase": "transformation",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "started": "2026-12-13T18:47:03Z",
+      "first_started": "2026-12-13T18:47:03Z",
+      "completed": "2026-12-13T18:52:43Z"
+    },
+    {
+      "id": "validation",
+      "phase": "validation",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T18:58:56Z"
+      },
+      "note": "",
+      "started": "2026-12-13T18:54:34Z",
+      "first_started": "2026-12-13T18:54:34Z",
+      "completed": "2026-12-13T18:58:56Z"
+    },
+    {
+      "id": "commit",
+      "phase": "delivery",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T19:02:57Z"
+      },
+      "note": "",
+      "started": "2026-12-13T19:00:13Z",
+      "first_started": "2026-12-13T19:00:13Z",
+      "completed": "2026-12-13T19:02:57Z"
+    },
+    {
+      "id": "push-review",
+      "phase": "delivery",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "started": "2026-12-13T19:03:40Z",
+      "first_started": "2026-12-13T19:03:40Z",
+      "completed": "2026-12-13T19:05:38Z"
+    },
+    {
+      "id": "pull-request",
+      "phase": "delivery",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T19:07:15Z"
+      },
+      "note": "",
+      "started": "2026-12-13T19:05:44Z",
+      "first_started": "2026-12-13T19:05:44Z",
+      "completed": "2026-12-13T19:07:15Z"
+    },
+    {
+      "id": "cutover",
+      "phase": "cutover",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T19:11:59Z"
+      },
+      "note": "",
+      "started": "2026-12-13T19:11:02Z",
+      "first_started": "2026-12-13T19:11:02Z",
+      "completed": "2026-12-13T19:11:59Z"
+    }
+  ],
+  "checkpoint": {
+    "stage": "cutover",
+    "step": "auto: after audit",
+    "at": "2026-12-13T19:11:33Z",
+    "commit": "c4d6adb"
+  },
+  "migrated_from": null,
+  "delivery": {
+    "commit": "4e8ac499643976d4fdabfb56f35cc18d0e6c70d1",
+    "branch": "demo/migration-java21",
+    "base": "framework/loop1-flow1",
+    "pr": {
+      "status": "opened",
+      "url": "https://github.com/rajagopalaeruva/ServiceForge/pull/5"
+    }
+  }
+}

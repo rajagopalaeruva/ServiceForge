@@ -1,0 +1,38 @@
+.technician-calendar {
+  display: block;
+}
+
+.technician-calendar .success {
+  color: #276749;
+}
+
+.technician-calendar .error {
+  color: #b00020;
+}
+
+.technician-calendar .reserve-form fieldset {
+  margin-bottom: 16px;
+}
+
+.technician-calendar .reserve-form select,
+.technician-calendar .reserve-form input {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.technician-calendar .reserve-form button {
+  margin-right: 8px;
+  margin-bottom: 8px;
+}
+
+.technician-calendar button:focus-visible,
+.technician-calendar select:focus-visible,
+.technician-calendar input:focus-visible {
+  outline: 3px solid #1a202c;
+  outline-offset: 2px;
+}
+
+.sla-badge { display: inline-block; padding: 0 6px; border: 1px solid currentColor; border-radius: 3px; }
+.sla-breached { color: #b00020; font-weight: bold; }
+.sla-at_risk { color: #8a5a00; }
+.sla-on_track { color: #1b5e20; }
