@@ -889,6 +889,16 @@ def cmd_discovery(args, kit):
             return 0
         if c == "impact":
             r = dc.impact(root, args.since, args.to or "HEAD", args.threshold)
+            if args.brief:  # F8-3: the hand-off for the maker of a refresh
+                text = dc.impact_brief(root, r)
+                if args.out:
+                    p = dc._out_path(root, args.out)
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    p.write_text(text, encoding="utf-8", newline="\n")
+                    print(f"refresh brief written to {args.out}: {len(r['stale_facts'])} stale facts, {len(r['carry'])} to carry, {r['changed']} changed files")
+                else:
+                    print(text, end="")
+                return 0
             if args.json:
                 print(json.dumps(r, indent=2))
             else:
@@ -896,6 +906,7 @@ def cmd_discovery(args, kit):
                 for k in ("docs_to_update", "full_triggers", "memory_records"):
                     print(f"{k}: {', '.join(r[k]) or 'none'}")
                 print(f"files added with no fact: {r['unseen_total']}")
+                print(f"fresh facts skipped (written after the range started): {r['fresh_skipped']}; commit not found: {r['unresolved_commit']}")
             return 0
         if c == "run-commands":
             doc = dc.run_commands(root, args.at, args.out)
@@ -1032,6 +1043,7 @@ def main(argv=None):
         d.add_argument(f"--{o}")
     d.add_argument("--threshold", type=float, default=0.30)
     d.add_argument("--refresh", action="store_true")
+    d.add_argument("--brief", action="store_true")  # impact: markdown hand-off for the maker (F8-3)
     d.add_argument("--json", action="store_true")
     d.add_argument("--strict", action="store_true")
     m = sub.add_parser("migration")

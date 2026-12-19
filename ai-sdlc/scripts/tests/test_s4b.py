@@ -441,6 +441,83 @@ class TestImpact(Repo):
         self.assertEqual(a[0], 0, a[1])
         self.assertEqual(a, b)
         self.assertIn("F-0001", json.loads(a[1])["stale_facts"])
+
+    def _range_with_fresh_facts(self):
+        """F8-7: base, c1 (App.java and app.ts changed), c2 (App.java changed again). Facts written at c1 sit inside the range."""
+        self.ledger([self.fact(1)])
+        base = commit(self.root)
+        write(self.root, "server/src/main/App.java", "class App { int v1; }\n")
+        write(self.root, "client/src/app.ts", "export const a = 2;\n")
+        c1 = commit(self.root)
+        f2, f3 = self.fact(2, path="client/src/app.ts"), self.fact(3)
+        f2["source"]["commit"] = f3["source"]["commit"] = c1
+        self.ledger([self.fact(1), f2, f3])
+        write(self.root, "server/src/main/App.java", "class App { int v2; }\n")
+        c2 = commit(self.root)
+        return base, c1, c2
+
+    def test_fact_written_at_the_end_of_the_range_is_not_stale(self):
+        base, c1, _ = self._range_with_fresh_facts()
+        r = D.impact(self.root, base, c1)
+        self.assertEqual(sorted(r["stale_facts"]), ["F-0001"])
+        self.assertEqual(r["fresh_skipped"], 2)
+        self.assertEqual(sorted(r["carry"]), ["F-0002", "F-0003"])
+
+    def test_fact_written_inside_the_range_counts_only_later_changes(self):
+        base, c1, c2 = self._range_with_fresh_facts()
+        r = D.impact(self.root, base, c2)
+        self.assertEqual(sorted(r["stale_facts"]), ["F-0001", "F-0003"])  # F-0003 cites App.java, changed again after c1
+        self.assertEqual(r["fresh_skipped"], 1)  # F-0002 cites app.ts, changed before c1
+        self.assertEqual(r["carry"], ["F-0002"])
+        self.assertEqual(r["unresolved_commit"], 0)
+
+    def test_fact_at_or_before_the_start_uses_the_whole_range(self):
+        self.ledger([self.fact(1)])  # its commit is the first commit, before the range
+        base = commit(self.root)
+        write(self.root, "server/src/main/App.java", "class App {}\n")
+        head = commit(self.root)
+        r = D.impact(self.root, base, head)
+        self.assertEqual(sorted(r["stale_facts"]), ["F-0001"])
+        self.assertEqual(r["fresh_skipped"], 0)
+
+    def test_commit_not_in_the_repository_falls_back_to_the_old_rule(self):
+        f = self.fact(1)
+        f["source"]["commit"] = "deadbeefdeadbeef"
+        self.ledger([f])
+        base = commit(self.root)
+        write(self.root, "server/src/main/App.java", "class App {}\n")
+        commit(self.root)
+        r = D.impact(self.root, base)
+        self.assertEqual(sorted(r["stale_facts"]), ["F-0001"])
+        self.assertEqual(r["unresolved_commit"], 1)
+
+    def test_brief_lists_stale_facts_by_file_and_a_carry_list(self):
+        base, c1, c2 = self._range_with_fresh_facts()
+        r = D.impact(self.root, base, c2)
+        text = D.impact_brief(self.root, r)
+        self.assertTrue(text.startswith("# Refresh brief"))
+        self.assertIn("Never carry by id range", text)
+        stale_part, carry_part = text.split("## Carry list")
+        self.assertIn("### server/src/main/App.java", stale_part)
+        self.assertIn("F-0001", stale_part)
+        self.assertIn("F-0003", stale_part)
+        self.assertNotIn("F-0002", stale_part.split("## Stale facts")[1])
+        self.assertIn("F-0002  client/src/app.ts", carry_part)
+        self.assertNotIn("F-0001", carry_part.split("## Facts about")[0])
+        self.assertIn("M server/src/main/App.java", text)
+
+    def test_cli_brief_prints_or_writes_a_file(self):
+        base, c1, c2 = self._range_with_fresh_facts()
+        a = cli("discovery", "impact", "--since", base, "--to", c2, "--brief", "--root", str(self.root))
+        self.assertEqual(a[0], 0, a[1])
+        self.assertTrue(a[1].startswith("# Refresh brief"))
+        b = cli("discovery", "impact", "--since", base, "--to", c2, "--brief", "--out", "sdlc-docs/refresh-brief.md", "--root", str(self.root))
+        self.assertEqual(b[0], 0, b[1])
+        self.assertIn("2 stale facts, 1 to carry", b[1])
+        self.assertEqual((self.root / "sdlc-docs/refresh-brief.md").read_text(encoding="utf-8"), a[1])
+        bad = cli("discovery", "impact", "--since", base, "--brief", "--out", "../x.md", "--root", str(self.root))
+        self.assertEqual(bad[0], 1, bad[1])
+
     def test_bad_ref(self):
         for bad in ("--output=x", "a b", ""):
             with self.assertRaises(D.DiscoveryError):

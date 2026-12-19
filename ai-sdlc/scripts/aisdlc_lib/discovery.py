@@ -683,34 +683,77 @@ def scan_into_ledger(root, refresh=False, at=None, report=None):
 
 
 # ---------- impact ----------
-def impact(root, since, to="HEAD", threshold=0.30):
-    root = Path(root)
-    if not re.match(r"^[0-9A-Za-z._/~^-]+$", since or "") or since.startswith("-") or not re.match(r"^[0-9A-Za-z._/~^-]+$", to) or to.startswith("-"):
-        raise DiscoveryError("--since and --to must be commit ids or ref names")
-    roots, excl = scope(root)
-    out = git(root, "diff", "--name-status", "-M", "%s..%s" % (since, to)).stdout.splitlines()
-    changed = {}  # path -> A, M, D (a rename is D of the old path and A of the new)
-    for ln in out:
+def _changed_between(root, a, b, roots, excl):
+    """{path: A, M or D} for `git diff a..b`, limited to the discovery scope (a rename is D of the old path and A of the new)."""
+    changed = {}
+    for ln in git(root, "diff", "--name-status", "-M", "%s..%s" % (a, b)).stdout.splitlines():
         p = ln.split("\t")
         if p[0].startswith("R") and len(p) == 3:
             changed[p[1]], changed[p[2]] = "D", "A"
         elif len(p) >= 2:
             changed[p[-1]] = {"T": "M", "C": "A"}.get(p[0][0], p[0][0])
-    changed = {k: v for k, v in changed.items() if in_scope(k, roots, excl)}
+    return {k: v for k, v in changed.items() if in_scope(k, roots, excl)}
+
+
+def _rev(root, ref):
+    """Full commit id of a ref, or None when it does not name a commit here."""
+    p = git(root, "rev-parse", "--verify", "-q", ref + "^{commit}", check=False)
+    return p.stdout.strip() if p.returncode == 0 and p.stdout.strip() else None
+
+
+def _is_ancestor(root, a, b):
+    """True when commit a is b or one of its ancestors."""
+    return git(root, "merge-base", "--is-ancestor", a, b, check=False).returncode == 0
+
+
+def impact(root, since, to="HEAD", threshold=0.30):
+    root = Path(root)
+    if not re.match(r"^[0-9A-Za-z._/~^-]+$", since or "") or since.startswith("-") or not re.match(r"^[0-9A-Za-z._/~^-]+$", to) or to.startswith("-"):
+        raise DiscoveryError("--since and --to must be commit ids or ref names")
+    roots, excl = scope(root)
+    changed = _changed_between(root, since, to, roots, excl)  # path -> A, M, D (a rename is D of the old path and A of the new)
     facts, _, _, errs = load(root)
     under = lambda p, base: base == "." or p == base or p.startswith(base.rstrip("/") + "/")  # noqa: E731
     stale, cited = {}, 0
     tracked = git(root, "ls-tree", "-r", "--name-only", to).stdout.splitlines()
     dirs = {"."} | {"/".join(f.split("/")[:i]) for f in tracked for i in range(1, f.count("/") + 1)}
+    since_id, to_id = _rev(root, since), _rev(root, to)
+    kinds = {}  # F8-7: source commit -> (how it is judged, the changes that happened after it)
+
+    def after(c):
+        if c in kinds:
+            return kinds[c]
+        full = _rev(root, c) if isinstance(c, str) and SHA.match(c) else None
+        if not full or not since_id or not to_id:
+            kinds[c] = ("unresolved", changed)  # not in this repository (shallow clone, pruned branch): the old rule
+        elif _is_ancestor(root, to_id, full):
+            kinds[c] = ("fresh", {})  # written at or after the end of the range: nothing happened to it yet
+        elif full != since_id and _is_ancestor(root, since_id, full) and _is_ancestor(root, full, to_id):
+            kinds[c] = ("mid", _changed_between(root, full, to_id, roots, excl))  # written inside the range: only later changes count
+        else:
+            kinds[c] = ("old", changed)
+        return kinds[c]
+    fresh_skipped, unresolved, carry, repo_wide = 0, 0, [], []
     for f in facts:
         s = f.get("source")
-        if not isinstance(s, dict) or "path" not in s or s["path"] == "." or f.get("superseded_by"):
+        if not isinstance(s, dict) or "path" not in s or f.get("superseded_by"):
+            continue
+        if s["path"] == ".":
+            repo_wide.append(f["id"])
             continue  # a fact about the whole repository changes with every commit; it would inflate the ratio
         cited += 1
         folder = s["path"] in dirs
-        hit = [(p, k) for p, k in changed.items() if under(p, s["path"]) and (k in ("M", "D") or folder)]
+        kind, ch = after(s.get("commit"))
+        hit_of = lambda chg: [(p, k) for p, k in chg.items() if under(p, s["path"]) and (k in ("M", "D") or folder)]  # noqa: E731
+        hit = hit_of(ch)
+        if kind == "unresolved":
+            unresolved += 1
+        elif not hit and hit_of(changed):
+            fresh_skipped += 1  # the old rule counted it stale
         if hit:
             stale[f["id"]] = [("%s %s" % (k, p)) for p, k in hit[:3]]
+        else:
+            carry.append(f["id"])  # F8-3: no changed file under its path, safe to carry
     cites, _ = doc_citations(root)
     docs = sorted(d for d, cs in cites.items() if cs & set(stale))
     covered = [f["source"]["path"] for f in facts if isinstance(f.get("source"), dict) and "path" in f["source"]]
@@ -727,7 +770,43 @@ def impact(root, since, to="HEAD", threshold=0.30):
             pass
     return {"since": since, "to": to, "changed": len(changed), "stale_facts": stale, "docs_to_update": docs, "unseen_additions": unseen[:50],
             "unseen_total": len(unseen), "full_triggers": full[:20], "stale_ratio": round(ratio, 3), "threshold": threshold,
-            "advice": "full rediscovery" if full or ratio >= threshold else "selective rediscovery", "memory_records": mem, "ledger_errors": errs[:3]}
+            "advice": "full rediscovery" if full or ratio >= threshold else "selective rediscovery", "memory_records": mem, "ledger_errors": errs[:3],
+            "fresh_skipped": fresh_skipped, "unresolved_commit": unresolved, "carry": carry, "repo_wide": repo_wide,
+            "changed_files": dict(sorted(changed.items()))}
+
+
+def impact_brief(root, r):
+    """F8-3: the hand-off for the maker of a refresh, as markdown, built from an `impact` result. The orchestrator gives it to the maker before the stage."""
+    facts, _, _, _ = load(root)
+    by_id = {f["id"]: f for f in facts}
+    one = lambda i: "%s (%s) %s" % (i, by_id.get(i, {}).get("status", "?"), " ".join(str(by_id.get(i, {}).get("claim", "")).split())[:110])  # noqa: E731
+    out = ["# Refresh brief", "",
+           "Range %s..%s. Changed files in scope: %d. Stale facts: %d of %d cited (ratio %s, threshold %s). Advice: %s." % (
+               r["since"], r["to"], r["changed"], len(r["stale_facts"]), len(r["stale_facts"]) + len(r["carry"]), r["stale_ratio"], r["threshold"], r["advice"]),
+           "Facts written after the range started and not touched since are not counted stale (skipped: %d). Commit not found here: %d." % (
+               r["fresh_skipped"], r["unresolved_commit"]), "",
+           "Rules for the maker: carry a fact only if it is in the carry list below (no changed file under its path). Never carry by id range. "
+           "Every stale fact is re-read at the current commit, then confirmed (new source commit), restated, or superseded. "
+           "Look at the added files with no fact, and at the full triggers, before you decide what to rescan.", ""]
+    if r["full_triggers"]:
+        out += ["## Full triggers (build or dependency files changed)"] + ["- " + p for p in r["full_triggers"]] + [""]
+    files = list(r["changed_files"].items())
+    out += ["## Changed files in scope (%d)" % len(files)] + ["- %s %s" % (k, p) for p, k in files[:200]]
+    if len(files) > 200:
+        out.append("- ... and %d more (run `git diff --name-status %s..%s`)" % (len(files) - 200, r["since"], r["to"]))
+    out += ["", "## Stale facts, by the file they cite (%d)" % len(r["stale_facts"])]
+    groups = {}
+    for i in r["stale_facts"]:
+        groups.setdefault((by_id.get(i, {}).get("source") or {}).get("path", "?"), []).append(i)
+    for path in sorted(groups):
+        out.append("### %s (changed: %s)" % (path, "; ".join(r["stale_facts"][groups[path][0]])))
+        out += ["- " + one(i) for i in groups[path]]
+    out += ["", "## Carry list (%d): no changed file under the cited path" % len(r["carry"])]
+    out += ["- %s  %s" % (i, (by_id.get(i, {}).get("source") or {}).get("path", "?")) for i in r["carry"]]
+    out += ["", "## Facts about the whole repository (%d), review if the architecture or build changed" % len(r["repo_wide"]), ", ".join(r["repo_wide"]) or "none",
+            "", "## Added files with no fact (%d%s)" % (r["unseen_total"], "" if r["unseen_total"] <= len(r["unseen_additions"]) else ", first %d shown" % len(r["unseen_additions"]))]
+    out += ["- " + p for p in r["unseen_additions"]]
+    return "\n".join(out) + "\n"
 
 
 # ---------- run-commands ----------
