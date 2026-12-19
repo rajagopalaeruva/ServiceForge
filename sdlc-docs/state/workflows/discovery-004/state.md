@@ -1,6 +1,6 @@
 # discovery-004: refresh
 
-Generated from `state.json`; do not edit. Workflow `discovery` 0.3.0. Status: **in_progress**. Current stage: push-review. Updated 2026-12-19T07:46:18Z.
+Generated from `state.json`; do not edit. Workflow `discovery` 0.3.0. Status: **done**. Current stage: none. Updated 2026-12-19T07:50:22Z.
 
 | Stage | Phase | Status | Approval | Attempts | Rework |
 |---|---|---|---|---|---|
@@ -12,7 +12,7 @@ Generated from `state.json`; do not edit. Workflow `discovery` 0.3.0. Status: **
 | validation | validation | done | not_required | 1 | 0 |
 | baseline-approval | approval | done | approved | 1 | 0 |
 | commit | delivery | done | approved | 1 | 0 |
-| push-review | delivery | pending | not_required | 0 | 0 |
+| push-review | delivery | done | not_required | 1 | 0 |
 
-Checkpoint: push-review, auto: after metrics (2026-12-19T07:46:20Z, commit e684f14)
+Checkpoint: push-review, auto: after stage-start (2026-12-19T07:46:41Z, commit 3078a31)
 Delivery: commit e684f14; branch final/discovery-004
