@@ -87,8 +87,22 @@ def stage_windows(root: Path, now: datetime) -> list[tuple[datetime, datetime, s
     return out
 
 
+def _largest_overlap(start: datetime, end: datetime, windows) -> tuple[datetime, datetime, str, str] | None:
+    """The window the turn (start to end) overlaps for the longest time; a tie goes to the later-started window.
+    None when no window overlaps it for more than zero seconds (F8-8: a turn that starts just before a stage and does
+    its work inside it belongs to the stage)."""
+    hit, best = None, 0.0
+    for w in windows:
+        ov = (min(end, w[1]) - max(start, w[0])).total_seconds()
+        if ov > 0 and (ov > best or (ov == best and w[0] >= hit[0])):
+            hit, best = w, ov
+    return hit
+
+
 def attribute(turns: list[dict[str, Any]], windows: list[tuple[datetime, datetime, str, str]]) -> dict[tuple[str, str], dict[str, Any]]:
-    """Credits per (workflow, stage). A turn counts once, by its start time, in the latest-started window containing it.
+    """Credits per (workflow, stage). A turn counts once, in the window it overlaps for the longest time (F8-8); a tie
+    goes to the later-started window. A turn that overlaps no window (zero length, or it only touches one) goes to the
+    latest-started window containing its start time.
 
     A turn that starts inside a workflow's range (its earliest stage start to its latest completion) but in no stage
     window is a human wait: it goes to the stage of that workflow that completed most recently before the turn (F2-20).
@@ -103,9 +117,11 @@ def attribute(turns: list[dict[str, Any]], windows: list[tuple[datetime, datetim
         start = t["start"] or t["end"]
         hit = None
         if start is not None:
-            for w in windows:
-                if w[0] <= start <= w[1] and (hit is None or w[0] >= hit[0]):
-                    hit = w
+            hit = _largest_overlap(start, t["end"] or start, windows)
+            if hit is None:
+                for w in windows:
+                    if w[0] <= start <= w[1] and (hit is None or w[0] >= hit[0]):
+                        hit = w
             if hit is None:
                 for w in windows:
                     if w[1] < start <= ranges[w[2]][1] and (hit is None or (w[1], w[0]) > (hit[1], hit[0])):
@@ -148,7 +164,9 @@ def _range_start(windows, now: datetime, hook: bool) -> datetime:
 
 def collect_other_sessions(root: Path, kiro_home: Path | None, windows, selected: Path | None, hook: bool,
                            now: datetime | None = None) -> tuple[list[dict[str, Any]], int, bool]:
-    """Turns of the other sessions that can overlap the workflow ranges: (turns in range, sessions read, over the hook cap).
+    """Turns of the other sessions that can overlap the workflow ranges: (turns, sessions read, over the hook cap).
+    A session with at least one turn in a range contributes all its turns (those outside every range are listed as
+    `outside stages`); a session with none contributes nothing.
 
     Sessions whose `messages.jsonl` was last written before the range start (see `_range_start`) are skipped without
     reading (mtime filter; hook and manual mode). In hook mode the other sessions that pass (the selected session is not
@@ -173,9 +191,9 @@ def collect_other_sessions(root: Path, kiro_home: Path | None, windows, selected
     n = 0
     for _, _, f in sorted(cands, reverse=True):
         n += 1
-        for t in read_turns(f)["turns"]:
-            if in_ranges(t, windows):
-                out.append(dict(t, session=f.name))
+        turns = read_turns(f)["turns"]
+        if any(in_ranges(t, windows) for t in turns):  # F8-8: then all its turns, so the table adds up to the session
+            out.extend(dict(t, session=f.name) for t in turns)
     return out, n, False
 
 
@@ -187,7 +205,7 @@ def _ts(t: datetime | None) -> str:
 
 
 def render(session: str, data: dict[str, Any] | None, reason: str | None, windows, now: datetime,
-           other_turns: list[dict[str, Any]] | None = None, others_read: int = 0) -> str:
+           other_turns: list[dict[str, Any]] | None = None, others_read: int = 0, unpinned: bool = False) -> str:
     out = [
         "# Usage log",
         "",
@@ -199,15 +217,24 @@ def render(session: str, data: dict[str, Any] | None, reason: str | None, window
         f"- Session: `{session}`",
         f"- Updated: {now.strftime('%Y-%m-%d %H:%M:%S')} UTC",
     ]
+    if unpinned:  # F9-1
+        out.append("- Note: this is the latest session of this folder, which may not be the session that ran the command. "
+                   "Use `--session <id>` to read a given session.")
     if data is None:
         out.append(f"- Status: unavailable: {REASONS[reason or 'error']}")
         return "\n".join(out) + "\n"
     turns = data["turns"]
     per_turn_sum = sum(t["credits"] for t in turns)
     split = data["split"]
-    total = sum(split.values()) if split else per_turn_sum
     out.append(f"- Turns: {len(turns)}")
-    out.append(f"- Credits used: {total:.2f}" + (f" (sum of per-turn credits: {per_turn_sum:.2f})" if split and abs(total - per_turn_sum) > 0.005 else ""))
+    # F8-8: one total, the sum of the finished turns (the figure the table below uses). Kiro's session meter
+    # (`creditSplit`) is updated while a turn runs, so it can be ahead by the turn still open.
+    out.append(f"- Credits used: {per_turn_sum:.2f}")
+    if split:
+        meter = sum(split.values())
+        if meter - per_turn_sum > 0.005:
+            out.append(f"- Not in a finished turn yet: {meter - per_turn_sum:.2f} (session meter {meter:.2f}: main {split['main']:.2f}, "
+                       f"delegated {split['delegated']:.2f}, auxiliary {split['auxiliary']:.2f}). A turn is still open or its record is not saved; run the command again after it ends.")
     out.append(f"- Agent time: {sum(t['elapsed_ms'] for t in turns) / 60000:.1f} minutes")
     ctx = data["context"]
     out.append(f"- Latest context use: {ctx:.1f}%" if isinstance(ctx, (int, float)) else "- Latest context use: unavailable")
@@ -219,12 +246,14 @@ def render(session: str, data: dict[str, Any] | None, reason: str | None, window
             return "\n".join(out) + "\n"
     out.append("- The lines above and the per-turn table describe the latest session only; the table per workflow and stage adds the other sessions in range.")
     out += ["", "## Per workflow and stage (approximate)", "",
-            "A turn is counted once, by its start time, in the latest-started stage window that contains it. Windows run",
+            "A turn is counted once, in the stage window it overlaps for the longest time (a tie goes to the later-started",
+            "window); a turn that overlaps no window is counted in the latest-started window that contains its start. Windows run",
             "from the first start of the stage to its completion (rework time is inside). A turn that starts between two",
             "stages of a workflow (a human wait, the approval, the commit work) is counted in the stage that completed most",
-            "recently before it. This rule is approximate. Turns before the first start or after the last completion of every",
-            "workflow are listed as `outside stages`. The latest session is read in full; the other sessions of this",
-            "repository add the turns that start inside a workflow's date range.", ""]
+            "recently before it. This rule is approximate. A turn that spans two stages is not split. Turns before the first",
+            "start or after the last completion of every workflow are listed as `outside stages`. The latest session is read",
+            "in full; every other session of this repository that has a turn inside a workflow's date range is read in full",
+            "too, so the Total row is the sum of the finished turns of the sessions read.", ""]
     if windows:
         lo, hi = min(w[0] for w in windows), max(w[1] for w in windows)
         # F4-12: "Sessions read" counts the sessions that have at least one turn in range; the files opened from disk are
@@ -236,6 +265,10 @@ def render(session: str, data: dict[str, Any] | None, reason: str | None, window
     acc = attribute([dict(t, session=session) for t in turns] + list(other_turns or []), windows)
     for (wf, stage), r in sorted(acc.items(), key=lambda kv: (kv[0][1] == OUTSIDE, kv[0])):
         out.append(f"| {wf or '-'} | {stage} | {int(r['sessions'])} | {int(r['turns'])} | {r['credits']:.2f} | {r['seconds']:.0f} | {int(r['tools'])} |")
+    if acc:  # F8-8: the rows add up to the sessions read
+        names = {t.get("session") for t in (other_turns or [])} | ({session} if turns else set())
+        out.append(f"| **Total** | all | {len(names)} | {sum(int(r['turns']) for r in acc.values())} | {sum(r['credits'] for r in acc.values()):.2f} | "
+                   f"{sum(r['seconds'] for r in acc.values()):.0f} | {sum(int(r['tools']) for r in acc.values())} |")
     if not turns:
         return "\n".join(out) + "\n"
     out += ["", "## Per turn", "",
@@ -380,6 +413,7 @@ def _run(root: Path, session: str, hook: bool, stdin_text: str, kiro_home: Path 
         session = "latest" if folder is None else folder.name
     elif session != "latest":
         folder = find_by_id(session, kiro_home)
+    unpinned = folder is None  # F9-1: the session was not found by its id, so "latest of this folder" is read
     if folder is None:
         try:
             folder = run_summary.find_session(session, kiro_home, root)
@@ -406,7 +440,7 @@ def _run(root: Path, session: str, hook: bool, stdin_text: str, kiro_home: Path 
             data, reason, windows, others, others_read = None, "large", [], [], 0
     if data and folder is not None:
         record_sub_agents(root, folder, windows)  # G item 4 (never raises)
-    text = render(label, data, reason, windows, now, others, others_read)
+    text = render(label, data, reason, windows, now, others, others_read, unpinned)
     write_log(root, text)
     n = len(data["turns"]) if data else 0
     return 0, f"usage-log: wrote {LOG_REL.as_posix()} ({n} turns)" if data else f"usage-log: wrote {LOG_REL.as_posix()} (unavailable)"
