@@ -917,6 +917,8 @@ def cmd_discovery(args, kit):
             return 1 if r["ledger_errors"] else 0
         if c == "scan":
             rep = {}
+            if args.since:
+                print("scan: note: --since is ignored (scan reads the files at HEAD); use `discovery impact --since` for the files changed since a commit")  # F8-2 (G1)
             n, old = dc.scan_into_ledger(root, args.refresh, args.at, rep)
             if not old:
                 print(f"scan: {n} facts written")
@@ -924,7 +926,7 @@ def cmd_discovery(args, kit):
                 pth = rep.get("paths") or {}
                 ids = lambda k: " (%s)" % ", ".join(i + (" " + pth[i] if pth.get(i) not in (None, "", ".") else "") for i in rep[k]) if rep[k] else ""  # noqa: E731
                 print(f"scan: kept {len(rep['kept'])}, changed {len(rep['changed'])}{ids('changed')}, added {len(rep['added'])}{ids('added')}, "
-                      f"removed {len(rep['removed'])}{ids('removed')}" + ("; review derived facts: " + ", ".join(rep["review"]) if rep["review"] else ""))
+                      f"removed {len(rep['removed'])}{ids('removed')}" + ("; review derived facts:" + ids("review").replace(" (", " ", 1)[:-1] if rep["review"] else ""))
             return 0
         if c == "approve":
             n = dc.approve(root, args.items, args.by, args.note, args.at)

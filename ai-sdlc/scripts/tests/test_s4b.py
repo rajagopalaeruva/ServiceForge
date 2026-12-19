@@ -363,6 +363,33 @@ class TestScan(Repo):
         self.assertEqual(code, 0, out)
         self.assertIn("scan: kept ", out)
         self.assertIn("changed 0", out)
+    def test_f8_2_cli_line_names_the_files(self):
+        self.assertEqual(cli("discovery", "scan", "--root", str(self.root))[0], 0)
+        before = {r["source"]["path"]: r["id"] for r in self.rows()}
+        derived = self.fact(900, status="Inferred", origin="maker", derived_from=[before["server/pom.xml"]], path="server/pom.xml")
+        write(self.root, D.LEDGER, (self.root / D.LEDGER).read_text(encoding="utf-8") + json.dumps(derived) + "\n")
+        write(self.root, "server/pom.xml", POM.replace("17", "21"))
+        commit(self.root)
+        code, out = cli("discovery", "scan", "--refresh", "--root", str(self.root))
+        self.assertEqual(code, 0, out)
+        self.assertIn("%s server/pom.xml" % before["server/pom.xml"], out)  # changed: id and path
+        self.assertIn("review derived facts: F-0900 server/pom.xml", out)  # review: id and its cited path
+    def test_f8_2_cli_line_names_the_added_and_removed_files(self):
+        self.assertEqual(cli("discovery", "scan", "--root", str(self.root))[0], 0)
+        before = {r["source"]["path"]: r["id"] for r in self.rows()}
+        git(self.root, "rm", "-rq", "client/package.json")
+        write(self.root, "server/build.gradle", "plugins {}\n")
+        commit(self.root)
+        code, out = cli("discovery", "scan", "--refresh", "--root", str(self.root))
+        self.assertEqual(code, 0, out)
+        self.assertIn("%s client/package.json" % before["client/package.json"], out.split("removed", 1)[1])  # removed: the old path
+        self.assertIn("server/build.gradle", out.split("added", 1)[1].split("removed", 1)[0])
+    def test_f8_2_scan_says_it_ignores_since(self):
+        code, out = cli("discovery", "scan", "--since", "HEAD", "--root", str(self.root))
+        self.assertEqual(code, 0, out)
+        self.assertIn("--since is ignored", out)
+        code, out = cli("discovery", "scan", "--refresh", "--root", str(self.root))
+        self.assertNotIn("--since", out)
 
     def test_repo_name_from_a_windows_path_remote(self):
         git(self.root, "remote", "add", "origin", "C:\\work\\Shop.git")

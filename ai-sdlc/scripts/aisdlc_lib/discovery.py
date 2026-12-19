@@ -683,8 +683,10 @@ def scan_into_ledger(root, refresh=False, at=None, report=None):
     _write_facts(root, out)
     if report is not None:
         review = sorted(f["id"] for f in keep if set(f.get("derived_from") or []) & set(changed))
-        report.update(kept=sorted(i for i in matched if i not in changed), changed=sorted(changed), added=new_ids, removed=removed, review=review,
-                      paths={f["id"]: (f.get("source") or {}).get("path") or "" for f in out if f.get("origin") == "scan"})  # F8-2
+        paths = {f["id"]: (f.get("source") or {}).get("path") or "" for f in out if f.get("origin") == "scan"}  # F8-2
+        paths.update({i: (old_by_id[i].get("source") or {}).get("path") or "" for i in removed})  # F8-2 (G2): a removed fact keeps its old path
+        paths.update({f["id"]: (f.get("source") or {}).get("path") or "" for f in keep if f["id"] in review})  # F8-2 (G3)
+        report.update(kept=sorted(i for i in matched if i not in changed), changed=sorted(changed), added=new_ids, removed=removed, review=review, paths=paths)
     return len(new), len(old)
 
 
