@@ -63,6 +63,19 @@ class GuardSelftest(unittest.TestCase):
         self.assertEqual([c["name"] for c in r["checks"] if not c["ok"]],
                          ["Copilot hook file .github/hooks/guard.json lists the three guard commands"])
 
+    def test_missing_copilot_hook_file_names_the_file_and_the_fix(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            _copy_hooks(Path(tmp))
+            (Path(tmp) / ".github" / "hooks" / "guard.json").unlink()
+            r = guard_selftest.run_selftest(Path(tmp))
+        bad = [c for c in r["checks"] if not c["ok"]]
+        self.assertEqual([c["name"] for c in bad], ["Copilot hook file .github/hooks/guard.json lists the three guard commands"])
+        self.assertIn(".github/hooks/guard.json is missing", bad[0]["detail"])
+        self.assertIn("git checkout -- .github/hooks/guard.json", bad[0]["detail"])
+        self.assertNotIn("init", bad[0]["detail"])
+        self.assertIn("(.github/hooks/guard.json is missing", guard_selftest.format_text(r))
+        self.assertFalse(r["passed"])
+
 
 if __name__ == "__main__":
     unittest.main()

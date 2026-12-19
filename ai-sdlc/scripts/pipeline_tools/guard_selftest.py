@@ -125,6 +125,9 @@ def run_selftest(root: Path | None = None) -> dict[str, Any]:
         missing = [n for n, c in copilot_commands.items() if c not in have]
         add("Copilot hook file .github/hooks/guard.json lists the three guard commands", not missing,
             "missing: " + ", ".join(missing))
+    except FileNotFoundError:   # init does not install this file (ADR-010): it is tracked in git, not generated
+        add("Copilot hook file .github/hooks/guard.json lists the three guard commands", False,
+            ".github/hooks/guard.json is missing; restore it from git (git checkout -- .github/hooks/guard.json) or see ADR-010")
     except (OSError, ValueError, KeyError, AttributeError) as e:
         add("Copilot hook file .github/hooks/guard.json lists the three guard commands", False, f"{type(e).__name__}")
 
