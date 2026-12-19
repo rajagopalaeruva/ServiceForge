@@ -98,7 +98,7 @@ def main() -> int:
     mb.add_argument("--as-of", required=True, help="YYYY-MM-DD: records after this date are left out (the spec approval date)")
     mb.add_argument("--features", default=None, help="feature filter for the query; default: every other feature folder, plus all")
     ul = add("usage-log", "Write sdlc-docs/usage-log.md: credits per turn and per stage from Kiro's session files", feature=False, json_flag=False)
-    ul.add_argument("--session", default="latest", help="session id or 'latest'")
+    ul.add_argument("--session", default="latest", help="session id, or 'latest' (the newest session of this folder, which may not be the one running the command)")
     ul.add_argument("--hook", action="store_true", help="Stop hook mode: read the hook JSON on stdin, print nothing, always exit 0")
 
     try:

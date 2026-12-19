@@ -5,7 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -80,13 +80,32 @@ class PerTurn(Case):
         line = [x for x in self.text().splitlines() if x.startswith("- Credits used: ")][0]
         return float(line.split()[3])
 
-    def test_header_total_matches_run_summary_and_shows_per_turn_sum(self):
+    def test_header_has_one_total_and_names_the_credits_not_in_a_finished_turn(self):
+        # F8-8: the header total is the sum of the finished turns; the session meter (3.75) is ahead by the open turn
         folder = self.session()
         self.run_log()
-        total = run_summary.summarize(folder, root=self.root)["cost"]["total"]
-        self.assertEqual(total, 3.75)
-        self.assertEqual(self.header_total(), total)
-        self.assertIn("- Credits used: 3.75 (sum of per-turn credits: 3.00)", self.text())
+        self.assertEqual(run_summary.summarize(folder, root=self.root)["cost"]["total"], 3.75)
+        t = self.text()
+        self.assertEqual(self.header_total(), 3.0)
+        self.assertEqual(sum(1 for x in t.splitlines() if x.startswith("- Credits used")), 1)
+        self.assertIn("- Not in a finished turn yet: 0.75 (session meter 3.75: main ", t)
+        self.assertNotIn("sum of per-turn credits", t)
+
+    def test_no_open_turn_line_when_meter_and_turns_agree(self):
+        evs = [e for e in happy_events() if e[1].get("key") != "creditSplit"]
+        evs.append(ev(40, type="session_metadata", key="creditSplit", value={"main": 3.0, "delegated": 0.0, "auxiliary": 0.004}))
+        self.session(evs)
+        self.run_log()
+        self.assertNotIn("Not in a finished turn yet", self.text())
+
+    def test_by_hand_latest_says_it_may_not_be_your_session_and_a_pinned_session_does_not(self):
+        self.session()
+        self.run_log()
+        self.assertIn("- Note: this is the latest session of this folder", self.text())
+        self.run_log(session=SID)
+        self.assertNotIn("- Note: this is the latest session", self.text())
+        self.run_log(hook=True, stdin_text=json.dumps({"session_id": SID}))
+        self.assertNotIn("- Note: this is the latest session", self.text())
 
     def test_without_credit_split_the_per_turn_sum_is_the_total(self):
         evs = [e for e in happy_events() if e[1].get("key") != "creditSplit"]
@@ -183,6 +202,33 @@ class PerStage(Case):
         acc = usage_log.attribute(self.turns(), usage_log.stage_windows(self.root, NOW))
         self.assertEqual(acc[("feature-001", "build")]["turns"], 3)
 
+    @staticmethod
+    def turn(a, b, credits=1.0):
+        t = lambda s: datetime(2026, 11, 25, 10, 0, 0, tzinfo=timezone.utc) + timedelta(seconds=s)  # noqa: E731
+        return {"start": t(a), "end": t(b), "credits": credits, "elapsed_ms": (b - a) * 1000, "tools": 0}
+
+    def test_f8_8_turn_that_starts_before_a_stage_and_works_inside_it_counts_in_the_stage(self):
+        # run 8 shape: the turn starts 57 s before the stage and does its work inside it
+        self.workflow("feature-001", [stage("requirements", first=iso(10), completed=iso(40))])
+        windows = usage_log.stage_windows(self.root, NOW)
+        acc = usage_log.attribute([self.turn(5, 35, 34.0), self.turn(0, 4, 0.5)], windows)
+        self.assertAlmostEqual(acc[("feature-001", "requirements")]["credits"], 34.0)
+        self.assertAlmostEqual(acc[("", usage_log.OUTSIDE)]["credits"], 0.5)  # no overlap, before the first start
+
+    def test_f8_8_the_turn_goes_to_the_window_with_the_longer_overlap_and_a_tie_to_the_later_start(self):
+        self.workflow("feature-001", [stage("a", first=iso(0), completed=iso(15)), stage("b", first=iso(15), completed=iso(40))])
+        windows = usage_log.stage_windows(self.root, NOW)
+        acc = usage_log.attribute([self.turn(10, 30, 2.0)], windows)  # 5 s in a, 15 s in b
+        self.assertEqual(list(acc), [("feature-001", "b")])
+        acc = usage_log.attribute([self.turn(10, 20, 2.0)], windows)  # 5 s in each: later-started wins
+        self.assertEqual(list(acc), [("feature-001", "b")])
+
+    def test_f8_8_a_turn_with_no_overlap_keeps_the_start_time_rule(self):
+        self.workflow("feature-001", [stage("a", first=iso(10), completed=iso(20))])
+        windows = usage_log.stage_windows(self.root, NOW)
+        acc = usage_log.attribute([self.turn(15, 15, 1.0)], windows)  # zero length, starts inside
+        self.assertEqual(list(acc), [("feature-001", "a")])
+
     def test_stage_without_start_has_no_window(self):
         self.workflow("feature-001", [stage("build")])
         self.assertEqual(usage_log.stage_windows(self.root, NOW), [])
@@ -265,6 +311,26 @@ class MultiSession(Case):
         self.session([usage(31, "a", 1.0, 1000)], mtime=NEW)  # starts :30, after design completed at :20
         self.run_log()
         self.assertEqual(self.row("feature-001", "design")[3:5], ["1", "1.00"])
+
+    def test_f8_8_all_turns_of_an_in_range_session_are_listed_and_the_total_row_adds_up(self):
+        self.workflow("feature-001", [stage("requirements", first=iso(10), completed=iso(20))])
+        self.session([usage(15, "a", 1.0, 1000)], sid=SID, ws="ws-1", mtime=NEW)
+        # other session: one turn inside the range, one after it (used to be dropped), the total must hold both
+        self.session([usage(16, "b", 2.0, 1000), usage(40, "c", 4.0, 1000)], sid=SID2, ws="ws-2", mtime=NEW - 100)
+        # a session with no turn in the range adds nothing
+        self.session([usage(50, "d", 8.0, 1000)], sid=SID3, ws="ws-3", mtime=NEW - 200)
+        self.run_log()
+        self.assertEqual(self.row("feature-001", "requirements")[2:5], ["2", "2", "3.00"])
+        self.assertEqual(self.row("-", "outside stages")[2:5], ["1", "1", "4.00"])
+        self.assertEqual(self.row("**Total**", "all")[2:5], ["2", "3", "7.00"])
+
+    def test_f8_8_run_8_shape_one_long_turn_that_starts_before_the_first_stage(self):
+        self.workflow("feature-001", [stage("discovery", first=iso(10), completed=iso(50))])
+        self.session([usage(5, "a", 0.4, 1000), usage(30, "b", 35.0, 24000), usage(55, "c", 1.5, 1000)], mtime=NEW)  # b runs :06 to :30
+        self.run_log()
+        self.assertEqual(self.row("feature-001", "discovery")[3:5], ["1", "35.00"])
+        self.assertEqual(self.row("-", "outside stages")[3:5], ["2", "1.90"])
+        self.assertEqual(self.row("**Total**", "all")[3:5], ["3", "36.90"])
 
     def test_a_session_last_written_before_the_range_is_not_read(self):
         self.two_stage_workflow()

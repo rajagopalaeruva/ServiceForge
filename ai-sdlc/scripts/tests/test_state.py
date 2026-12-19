@@ -806,7 +806,13 @@ class Metrics(unittest.TestCase):
         self.path = self.folder / "metrics.md"
         self.run_cli("init", "feature", "99", "--slug", "demo")
 
+    autostart = True  # F8-11: `state metrics` refuses a stage that has not started, so the helper starts it first (a test can switch this off)
+
     def run_cli(self, *a, at=T1):
+        if self.autostart and a[:1] == ("metrics",):
+            stages = json.loads((self.folder / "state.json").read_text(encoding="utf-8"))["stages"]
+            if stages[0].get("status") == "pending":
+                cli("state", "stage-start", "feature-099", "--root", str(self.root), "--at", T0)
         return cli("state", *a, "--root", str(self.root), "--at", at)
 
     def make_stage_done(self):
@@ -827,6 +833,18 @@ class Metrics(unittest.TestCase):
         self.assertIn("WARNING: no metrics block for stage requirements in feature-099/metrics.md", out)
         self.assertIn("state metrics feature-099 --stage requirements", out)
         self.assertIn("audit, card, card-review, human choice, approve, audit, metrics", out)
+
+    def test_f8_11_metrics_refuses_a_stage_that_has_not_started(self):
+        self.autostart = False
+        code, out = self.run_cli("metrics", "feature-099", "--stage", "requirements")
+        self.assertNotEqual(code, 0, out)
+        self.assertIn("has not started", out)
+        self.assertFalse(self.path.exists())
+        code, out = self.run_cli("metrics", "feature-099", "--stage", "requirements", "--dry-run")
+        self.assertNotEqual(code, 0, out)
+        self.run_cli("stage-start", "feature-099", at=T0)
+        code, out = self.run_cli("metrics", "feature-099", "--stage", "requirements")
+        self.assertEqual(code, 0, out)  # an in_progress stage is accepted
 
     def test_f5_6_no_warning_at_stage_start_when_the_previous_block_exists(self):
         self.run_cli("stage-start", "feature-099", at=T0)
@@ -850,9 +868,9 @@ class Metrics(unittest.TestCase):
         self.assertIsNone(aisdlc._audit_warning(self.folder, "requirements"))
 
     def test_f3_19_no_warning_once_the_block_exists_for_that_stage(self):
-        self.run_cli("metrics", "feature-099", "--stage", "requirements")  # block first, then the approve
         self.run_cli("stage-start", "feature-099", at=T0)
         self.run_cli("stage-done", "feature-099", at=T1)
+        self.run_cli("metrics", "feature-099", "--stage", "requirements")  # block first, then the approve
         code, out = self.run_cli("approve", "feature-099", "--by", "Owner", at=T1)
         self.assertEqual(code, 0, out)
         self.assertNotIn("no metrics block", out)
@@ -910,7 +928,7 @@ class Metrics(unittest.TestCase):
         code, out = self.run_cli("metrics", "feature-099", "--stage", "requirements")
         self.assertEqual(code, 0, out)
         text = self.path.read_text(encoding="utf-8")
-        for line in ("- Started: unavailable", "- Completed: unavailable", "- First started: unavailable",
+        for line in (f"- Started: {T0}", "- Completed: unavailable", f"- First started: {T0}",  # F8-11: the stage is started, not finished
                      "- Elapsed (last attempt): unavailable", "- Elapsed (since first start): unavailable",
                      "- Input tokens: unavailable", "- Output tokens: unavailable", "- Total tokens: unavailable",
                      "- Files searched: unavailable", "- Files opened: unavailable", "- Files changed: unavailable",
@@ -949,18 +967,20 @@ class Metrics(unittest.TestCase):
         self.write_log(self.LOG)
         self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements")[0], 0)
         self.assertIn("- Credits: 3.42 (from usage-log at 2026-12-12 15:31:00 UTC, 4 sessions)\n", self.path.read_text(encoding="utf-8"))
-        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "adr")[0], 0)
-        self.assertIn("- Credits: 0.50 (from usage-log at 2026-12-12 15:31:00 UTC, 1 session)\n", self.path.read_text(encoding="utf-8"))
+        # F8-11: `adr` has not started, so `state metrics` refuses it; the credits text is read directly
+        self.assertEqual(S.credits_from_usage_log(self.root / "sdlc-docs" / "usage-log.md", "feature-099", "adr"),
+                         "0.50 (from usage-log at 2026-12-12 15:31:00 UTC, 1 session)")
 
     def test_credits_line_is_unavailable_without_a_log_or_without_that_stage(self):
         self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements")[0], 0)  # no log
         self.write_log(self.LOG)
-        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "build")[0], 0)  # log without this stage
+        log = self.root / "sdlc-docs" / "usage-log.md"  # F8-11: only `requirements` has started, so other stages are read directly
+        self.assertIn(S.credits_from_usage_log(log, "feature-099", "build"), (None, "unavailable"))  # log without this stage
         self.write_log("# Usage log\n- Status: unavailable: no Kiro session found for this repository\n")  # log without a table
-        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "adr")[0], 0)
+        self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements")[0], 0)
         self.write_log(self.LOG.replace("3.42", "lots"))  # unreadable number
         self.assertEqual(self.run_cli("metrics", "feature-099", "--stage", "requirements")[0], 0)
-        self.assertEqual(self.path.read_text(encoding="utf-8").count("- Credits: unavailable\n"), 4)
+        self.assertEqual(self.path.read_text(encoding="utf-8").count("- Credits: unavailable\n"), 3)
 
     def test_credits_of_another_workflow_are_not_used(self):
         self.write_log(self.LOG.replace("feature-099", "feature-050"))

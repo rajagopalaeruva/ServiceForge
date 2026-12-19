@@ -9,6 +9,11 @@
 ### Step 1: Mechanical facts
 The orchestrator runs `python ai-sdlc/scripts/aisdlc.py discovery scan` before you start (you have no shell). It writes the inventory, build files, declared dependencies and test counts as `Discovered` facts with provenance. Do not retype them.
 On a rescan (`discovery scan --refresh`) the orchestrator tells you what it did (F4-4): the verdicts and approvals of every replaced or gone fact are moved to `sdlc-docs/knowledge/discovery/history/scan-<stamp>.jsonl` and removed from the verdict files, because a verdict carries no claim reference and an old `validated` would validate the new claim. That history file is the record of the old verdicts and goes into the commit with the refreshed facts. The validator writes new verdicts for the replaced facts in this workflow.
+On a refresh the orchestrator also runs `python ai-sdlc/scripts/aisdlc.py discovery impact --since <baseline commit> --brief --out sdlc-docs/refresh-brief.md` and gives you that file before you start (F8-3). Read it first and work from it:
+* Carry a fact only if it is in the carry list (no changed file under its cited path). Never carry facts by id range.
+* Re-read every stale fact at the current commit. Confirm it (new source commit), restate it, or supersede it. A `Human Approved` fact that is stale goes to the owner in your report; do not leave it as it is.
+* Look at the added files with no fact and the full triggers, then decide what to rescan.
+Without the brief, ask the orchestrator for it. Do not start a refresh by guessing what changed.
 ### Step 2: Read the entry points
 Read the README, the build files, the main entry points and the configuration. For each claim you add that is not in the scan, write a fact (see the discovery skill).
 ### Step 3: Write the documents
