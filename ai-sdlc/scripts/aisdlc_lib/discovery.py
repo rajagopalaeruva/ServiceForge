@@ -43,7 +43,7 @@ STAMP = re.compile(r"^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}Z)?$")
 LINES = re.compile(r"^(\d+)(-(\d+))?$")
 DOC_HEADER = re.compile(r"^<!--\s*discovery:")
 FACT_REQUIRED = ("id", "claim", "status", "confidence")
-FACT_OPTIONAL = ("source", "origin", "derived_from", "evidence", "note", "superseded_by")
+FACT_OPTIONAL = ("source", "origin", "derived_from", "evidence", "note", "superseded_by", "depends_on")
 SOURCE_REQUIRED = ("repo", "branch", "commit", "path", "timestamp")
 SOURCE_OPTIONAL = ("symbol", "lines")
 BUILD_FILES = ("pom.xml", "package.json", "build.gradle", "build.gradle.kts", "pyproject.toml", "requirements.txt", "Dockerfile")
@@ -260,6 +260,12 @@ def check(root, strict=False):
                 errs.append("%s: an Inferred fact needs derived_from (a list of fact ids)" % w)
         elif "derived_from" in f:
             errs.append("%s: derived_from is only for Inferred facts" % w)
+        if "depends_on" in f:  # F10-2: other paths the claim counts or describes; a change under one makes the fact stale
+            dp = f["depends_on"]
+            if not isinstance(f.get("source"), dict):
+                errs.append("%s: depends_on needs a source (only a fact with a source path is judged by `impact`)" % w)
+            elif not isinstance(dp, list) or not dp or not all(isinstance(x, str) and x != "." and safe_path(x) for x in dp):
+                errs.append("%s: depends_on must be a non-empty list of project-relative paths (not `.`)" % w)
     for f in facts:
         sb = f.get("superseded_by")
         if sb is not None and (sb not in ids or sb == f.get("id")):
@@ -712,6 +718,7 @@ def impact(root, since, to="HEAD", threshold=0.30):
         raise DiscoveryError("--since and --to must be commit ids or ref names")
     roots, excl = scope(root)
     changed = _changed_between(root, since, to, roots, excl)  # path -> A, M, D (a rename is D of the old path and A of the new)
+    changed_all = _changed_between(root, since, to, [], excl)  # F10-2 (b): facts may cite files outside discovery_roots; excluded paths still do not count
     facts, _, _, errs = load(root)
     under = lambda p, base: base == "." or p == base or p.startswith(base.rstrip("/") + "/")  # noqa: E731
     stale, cited = {}, 0
@@ -725,39 +732,49 @@ def impact(root, since, to="HEAD", threshold=0.30):
             return kinds[c]
         full = _rev(root, c) if isinstance(c, str) and SHA.match(c) else None
         if not full or not since_id or not to_id:
-            kinds[c] = ("unresolved", changed)  # not in this repository (shallow clone, pruned branch): the old rule
+            kinds[c] = ("unresolved", changed_all)  # not in this repository (shallow clone, pruned branch): the old rule
         elif _is_ancestor(root, to_id, full):
             kinds[c] = ("fresh", {})  # written at or after the end of the range: nothing happened to it yet
         elif full != since_id and _is_ancestor(root, since_id, full) and _is_ancestor(root, full, to_id):
-            kinds[c] = ("mid", _changed_between(root, full, to_id, roots, excl))  # written inside the range: only later changes count
+            kinds[c] = ("mid", _changed_between(root, full, to_id, [], excl))  # written inside the range: only later changes count
         else:
-            kinds[c] = ("old", changed)
+            kinds[c] = ("old", changed_all)
         return kinds[c]
-    fresh_skipped, unresolved, carry, repo_wide = 0, 0, [], []
+    fresh_skipped, unresolved, carry, repo_wide, unsourced, via_depends, cover = 0, 0, [], [], [], {}, []
     for f in facts:
         s = f.get("source")
-        if not isinstance(s, dict) or "path" not in s or f.get("superseded_by"):
+        if f.get("superseded_by"):
+            continue
+        if not isinstance(s, dict) or "path" not in s:
+            unsourced.append(f["id"])  # F10-1: no source path (Unknown), so no file can make it stale; the maker reads it
             continue
         if s["path"] == ".":
             repo_wide.append(f["id"])
             continue  # a fact about the whole repository changes with every commit; it would inflate the ratio
         cited += 1
-        folder = s["path"] in dirs
         kind, ch = after(s.get("commit"))
-        hit_of = lambda chg: [(p, k) for p, k in chg.items() if under(p, s["path"]) and (k in ("M", "D") or folder)]  # noqa: E731
-        hit = hit_of(ch)
+        cover.append((s["path"], ch))  # F10-3: a fact covers a file added in the range only if the fact was written after the file existed
+        deps = [d for d in (f.get("depends_on") if isinstance(f.get("depends_on"), list) else []) if isinstance(d, str)]  # F10-2 (a): declared paths
+
+        def hit_of(chg, bases):
+            return [(p, k) for p, k in chg.items() if any(under(p, b) and (k in ("M", "D") or b in dirs) for b in bases)]
+        hit = hit_of(ch, [s["path"]] + deps)
         if kind == "unresolved":
             unresolved += 1
-        elif not hit and hit_of(changed):
+        elif not hit and hit_of(changed_all, [s["path"]] + deps):
             fresh_skipped += 1  # the old rule counted it stale
         if hit:
             stale[f["id"]] = [("%s %s" % (k, p)) for p, k in hit[:3]]
+            if not hit_of(ch, [s["path"]]):
+                via_depends[f["id"]] = [p for p, k in hit[:3]]  # stale only because of a declared depends_on path
         else:
             carry.append(f["id"])  # F8-3: no changed file under its path, safe to carry
     cites, _ = doc_citations(root)
     docs = sorted(d for d, cs in cites.items() if cs & set(stale))
-    covered = [f["source"]["path"] for f in facts if isinstance(f.get("source"), dict) and "path" in f["source"]]
-    unseen = sorted(p for p, k in changed.items() if k == "A" and not any(under(p, c) for c in covered if c != "."))
+    unseen = sorted(p for p, k in changed.items() if k == "A" and not any(under(p, c) and ch.get(p) != "A" for c, ch in cover))
+    groups = {}
+    for p in unseen:
+        groups.setdefault(p.rpartition("/")[0] or ".", []).append(p.rpartition("/")[2])
     full = sorted(p for p in changed if FULL_PATTERNS.search(p))
     ratio = (len(stale) / cited) if cited else 0.0
     mem = []
@@ -771,8 +788,12 @@ def impact(root, since, to="HEAD", threshold=0.30):
     return {"since": since, "to": to, "changed": len(changed), "stale_facts": stale, "docs_to_update": docs, "unseen_additions": unseen[:50],
             "unseen_total": len(unseen), "full_triggers": full[:20], "stale_ratio": round(ratio, 3), "threshold": threshold,
             "advice": "full rediscovery" if full or ratio >= threshold else "selective rediscovery", "memory_records": mem, "ledger_errors": errs[:3],
+            "advice_reason": ("build or dependency files changed in the range: " + ", ".join(full[:5]) + (" ..." if len(full) > 5 else "")) if full else
+            ("stale ratio %s is at or above the threshold %s" % (round(ratio, 3), threshold) if ratio >= threshold else
+             "stale ratio %s is below the threshold %s and no build or dependency file changed" % (round(ratio, 3), threshold)),
             "fresh_skipped": fresh_skipped, "unresolved_commit": unresolved, "carry": carry, "repo_wide": repo_wide,
-            "changed_files": dict(sorted(changed.items()))}
+            "unsourced": unsourced, "stale_via_depends": via_depends, "unseen_groups": {k: {"count": len(v), "names": v[:5]} for k, v in sorted(groups.items())},
+            "changed_files": dict(sorted(changed.items())), "changed_outside_roots": sorted({e.split(" ", 1)[1] for v in stale.values() for e in v} - set(changed))}
 
 
 def impact_brief(root, r):
@@ -782,12 +803,19 @@ def impact_brief(root, r):
     one = lambda i: "%s (%s) %s" % (i, by_id.get(i, {}).get("status", "?"), " ".join(str(by_id.get(i, {}).get("claim", "")).split())[:110])  # noqa: E731
     out = ["# Refresh brief", "",
            "Range %s..%s. Changed files in scope: %d. Stale facts: %d of %d cited (ratio %s, threshold %s). Advice: %s." % (
-               r["since"], r["to"], r["changed"], len(r["stale_facts"]), len(r["stale_facts"]) + len(r["carry"]), r["stale_ratio"], r["threshold"], r["advice"]),
+               r["since"], r["to"], r["changed"], len(r["stale_facts"]), len(r["stale_facts"]) + len(r["carry"]), r["stale_ratio"], r["threshold"], r["advice"]) + (" Reason: %s." % r["advice_reason"] if r.get("advice_reason") else ""),
            "Facts written after the range started and not touched since are not counted stale (skipped: %d). Commit not found here: %d." % (
                r["fresh_skipped"], r["unresolved_commit"]), "",
-           "Rules for the maker: carry a fact only if it is in the carry list below (no changed file under its path). Never carry by id range. "
+           "Rules for the maker: carry a fact only if it is in the carry list below (no changed file under its path or its depends_on paths). Never carry by id range. "
+           "Read the claim of every carried fact: if it counts things, says no, only or all, or describes code in a folder other than the cited path, "
+           "check it with one search of the current tree before you carry it (F10-2). "
+           "Read every fact with no source path in its own section (F10-1). "
            "Every stale fact is re-read at the current commit, then confirmed (new source commit), restated, or superseded. "
+           "Set depends_on on a new fact whose claim counts, says no or only, or spans files other than the cited one. "
            "Look at the added files with no fact, and at the full triggers, before you decide what to rescan.", ""]
+    outside = set(r.get("changed_outside_roots") or [])
+    mark = lambda e: e + (" (outside the discovery roots)" if e.split(" ", 1)[-1] in outside else "")  # noqa: E731
+    claim = lambda i: " ".join(str(by_id.get(i, {}).get("claim", "")).split())[:110]  # noqa: E731
     if r["full_triggers"]:
         out += ["## Full triggers (build or dependency files changed)"] + ["- " + p for p in r["full_triggers"]] + [""]
     files = list(r["changed_files"].items())
@@ -799,13 +827,17 @@ def impact_brief(root, r):
     for i in r["stale_facts"]:
         groups.setdefault((by_id.get(i, {}).get("source") or {}).get("path", "?"), []).append(i)
     for path in sorted(groups):
-        out.append("### %s (changed: %s)" % (path, "; ".join(r["stale_facts"][groups[path][0]])))
-        out += ["- " + one(i) for i in groups[path]]
-    out += ["", "## Carry list (%d): no changed file under the cited path" % len(r["carry"])]
-    out += ["- %s  %s" % (i, (by_id.get(i, {}).get("source") or {}).get("path", "?")) for i in r["carry"]]
+        out.append("### %s (changed: %s)" % (path, "; ".join(mark(e) for e in r["stale_facts"][groups[path][0]])))
+        out += ["- " + one(i) + (" [stale through depends_on: %s]" % ", ".join(r["stale_via_depends"][i]) if i in r.get("stale_via_depends", {}) else "") for i in groups[path]]
+    out += ["", "## Carry list (%d): no changed file under the cited path or its depends_on paths. Read each claim." % len(r["carry"])]
+    out += ["- %s  %s  (%s) %s" % (i, (by_id.get(i, {}).get("source") or {}).get("path", "?"), by_id.get(i, {}).get("status", "?"), claim(i)) for i in r["carry"]]
+    uns = r.get("unsourced") or []
+    out += ["", "## Facts with no source path (%d): no file can make them stale; read each claim and note against the current tree" % len(uns)]
+    out += ["- %s  note: %s" % (one(i), " ".join(str(by_id.get(i, {}).get("note", "")).split())[:120]) for i in uns]
     out += ["", "## Facts about the whole repository (%d), review if the architecture or build changed" % len(r["repo_wide"]), ", ".join(r["repo_wide"]) or "none",
-            "", "## Added files with no fact (%d%s)" % (r["unseen_total"], "" if r["unseen_total"] <= len(r["unseen_additions"]) else ", first %d shown" % len(r["unseen_additions"]))]
-    out += ["- " + p for p in r["unseen_additions"]]
+            "", "## Added files with no fact (%d)" % r["unseen_total"],
+            "A folder fact written before a file existed does not cover it. Files are grouped by folder."]
+    out += ["- %s/ (%d): %s%s" % (k, g["count"], ", ".join(g["names"]), ", ..." if g["count"] > len(g["names"]) else "") for k, g in sorted((r.get("unseen_groups") or {}).items())]
     return "\n".join(out) + "\n"
 
 

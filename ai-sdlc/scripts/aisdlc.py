@@ -905,7 +905,8 @@ def cmd_discovery(args, kit):
                 print(f"changed files in scope: {r['changed']}; stale facts: {len(r['stale_facts'])} (ratio {r['stale_ratio']}); advice: {r['advice']}")
                 for k in ("docs_to_update", "full_triggers", "memory_records"):
                     print(f"{k}: {', '.join(r[k]) or 'none'}")
-                print(f"files added with no fact: {r['unseen_total']}")
+                print(f"advice reason: {r['advice_reason']}")
+                print(f"files added with no fact: {r['unseen_total']}; facts with no source path: {len(r['unsourced'])}; stale through depends_on: {len(r['stale_via_depends'])}")
                 print(f"fresh facts skipped (written after the range started): {r['fresh_skipped']}; commit not found: {r['unresolved_commit']}")
             return 0
         if c == "run-commands":

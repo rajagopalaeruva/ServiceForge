@@ -17,6 +17,7 @@ Everything discovery learns is a **fact** in `sdlc-docs/knowledge/discovery/fact
 * `Inferred` needs `derived_from`, a list of other fact ids. Other statuses must not have it.
 * `Unknown` has confidence `low` and a `note` saying what is missing. It needs no source.
 * Optional: `origin` (`scan` for the mechanical facts), `evidence`, `note`, `superseded_by` (the id of the fact that restates this one after a contradiction).
+* Optional: `depends_on`, a non-empty list of project-relative paths (files or folders, not `.`) that the claim counts or describes besides `source.path`, for example a claim that counts test files or says "no endpoint uses PUT". `discovery impact` treats a change under any of them like a change under `source.path`. Only a fact with a `source` may have it.
 ## Statuses
 | Status | Meaning | Who sets it |
 |---|---|---|

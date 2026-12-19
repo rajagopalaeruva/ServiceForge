@@ -116,6 +116,16 @@ class TestCheck(Repo):
         self.assertIn("duplicate id F-0001", e)
         self.assertIn("derived_from 'F-0099'", e)
 
+    def test_depends_on_rules(self):
+        """F10-2: depends_on is a non-empty list of project-relative paths, only on a fact with a source."""
+        self.ledger([self.fact(1, depends_on=["client/src", "server/pom.xml"])])
+        self.assertEqual(self.errs(), "")
+        for bad in ("client", [], [1], ["."], ["../x"], [""]):
+            self.ledger([self.fact(1, depends_on=bad)])
+            self.assertIn("depends_on must be a non-empty list", self.errs(), repr(bad))
+        self.ledger([{"id": "F-0001", "claim": "x", "status": "Unknown", "confidence": "low", "note": "n", "depends_on": ["server"]}])
+        self.assertIn("depends_on needs a source", self.errs())
+
     def test_folder_source_and_root(self):
         self.ledger([self.fact(1, path="server"), self.fact(2, path=".")])
         self.assertEqual(self.errs(), "")
@@ -517,6 +527,123 @@ class TestImpact(Repo):
         self.assertEqual((self.root / "sdlc-docs/refresh-brief.md").read_text(encoding="utf-8"), a[1])
         bad = cli("discovery", "impact", "--since", base, "--brief", "--out", "../x.md", "--root", str(self.root))
         self.assertEqual(bad[0], 1, bad[1])
+
+    def test_facts_with_no_source_path_are_listed_not_counted(self):
+        """F10-1: an Unknown fact is in neither list today; it gets its own section. A superseded one does not."""
+        unk = lambda i, **kw: {"id": "F-%04d" % i, "claim": "u%d" % i, "status": "Unknown", "confidence": "low", "note": "n%d" % i, **kw}  # noqa: E731
+        self.ledger([self.fact(1), unk(2), unk(3, superseded_by="F-0002")])
+        base = commit(self.root)
+        write(self.root, "server/src/main/App.java", "class App {}\n")
+        commit(self.root)
+        r = D.impact(self.root, base)
+        self.assertEqual(r["unsourced"], ["F-0002"])
+        self.assertEqual(r["stale_ratio"], 1.0)  # one cited fact, one stale; the Unknown fact is not in the ratio
+        self.assertEqual(r["carry"], [])
+        text = D.impact_brief(self.root, r)
+        self.assertIn("## Facts with no source path (1)", text)
+        self.assertIn("F-0002 (Unknown) u2  note: n2", text)
+        self.assertNotIn("F-0003", text)
+
+    def test_change_outside_the_roots_makes_the_citing_fact_stale(self):
+        """F10-2 (b): ai-sdlc/x.md is outside discovery_roots (server, client)."""
+        self.ledger([self.fact(1, path="ai-sdlc/x.md"), self.fact(2)])
+        base = commit(self.root)
+        write(self.root, "ai-sdlc/x.md", "framework, changed\n")
+        commit(self.root)
+        r = D.impact(self.root, base)
+        self.assertEqual(sorted(r["stale_facts"]), ["F-0001"])
+        self.assertEqual(r["changed"], 0)  # the count and the file list stay limited to the roots
+        self.assertEqual(r["changed_outside_roots"], ["ai-sdlc/x.md"])
+        self.assertIn("M ai-sdlc/x.md (outside the discovery roots)", D.impact_brief(self.root, r))
+
+    def test_excluded_paths_still_do_not_count(self):
+        self.ledger([self.fact(1, path="server")])
+        write(self.root, "server/target/a.txt", "built\n")
+        base = commit(self.root)
+        write(self.root, "server/target/a.txt", "built again\n")
+        commit(self.root)
+        self.assertEqual(D.impact(self.root, base)["stale_facts"], {})
+
+    def test_depends_on_makes_a_fact_stale(self):
+        """F10-2 (a): the claim counts test files, but cites App.java."""
+        self.ledger([self.fact(1, depends_on=["server/src/test"]), self.fact(2)])
+        base = commit(self.root)
+        write(self.root, "server/src/test/AppTest.java", "class AppTest { int x; }\n")
+        commit(self.root)
+        r = D.impact(self.root, base)
+        self.assertEqual(sorted(r["stale_facts"]), ["F-0001"])
+        self.assertEqual(r["stale_via_depends"], {"F-0001": ["server/src/test/AppTest.java"]})
+        self.assertEqual(r["carry"], ["F-0002"])
+        self.assertIn("[stale through depends_on: server/src/test/AppTest.java]", D.impact_brief(self.root, r))
+
+    def test_depends_on_folder_counts_an_added_file(self):
+        self.ledger([self.fact(1, depends_on=["server/src/test"])])
+        base = commit(self.root)
+        write(self.root, "server/src/test/OtherTest.java", "class OtherTest {}\n")
+        commit(self.root)
+        self.assertEqual(sorted(D.impact(self.root, base)["stale_facts"]), ["F-0001"])
+
+    def test_facts_without_depends_on_are_unchanged(self):
+        self.ledger([self.fact(1)])
+        base = commit(self.root)
+        write(self.root, "server/src/test/AppTest.java", "class AppTest { int x; }\n")
+        commit(self.root)
+        r = D.impact(self.root, base)
+        self.assertEqual((r["stale_facts"], r["stale_via_depends"], r["carry"]), ({}, {}, ["F-0001"]))
+
+    def test_folder_fact_does_not_cover_a_file_added_after_it(self):
+        """F10-3: a fact on `client` written before client/src/new.ts existed cannot have covered it."""
+        self.ledger([self.fact(1, path="client")])
+        base = commit(self.root)
+        write(self.root, "client/src/new.ts", "export const n = 2;\n")
+        write(self.root, "client/src/more.ts", "export const m = 3;\n")
+        commit(self.root)
+        r = D.impact(self.root, base)
+        self.assertEqual(r["unseen_additions"], ["client/src/more.ts", "client/src/new.ts"])
+        self.assertEqual(r["unseen_groups"], {"client/src": {"count": 2, "names": ["more.ts", "new.ts"]}})
+        self.assertIn("- client/src/ (2): more.ts, new.ts", D.impact_brief(self.root, r))
+
+    def test_folder_fact_written_after_the_file_covers_it(self):
+        self.ledger([self.fact(1, path="client")])
+        base = commit(self.root)
+        write(self.root, "client/src/new.ts", "export const n = 2;\n")
+        c1 = commit(self.root)
+        write(self.root, "client/src/later.ts", "export const l = 4;\n")
+        c2 = commit(self.root)
+        f = self.fact(1, path="client")
+        f["source"]["commit"] = c1  # written inside the range, after new.ts existed and before later.ts
+        self.ledger([f])
+        self.assertEqual(D.impact(self.root, base, c1)["unseen_additions"], [])  # fact at the end of the range
+        self.assertEqual(D.impact(self.root, base, c2)["unseen_additions"], ["client/src/later.ts"])
+
+    def test_advice_reason(self):
+        self.ledger([self.fact(i, path="client/src/app.ts") for i in range(1, 8)] + [self.fact(8)])
+        base = commit(self.root)
+        write(self.root, "server/src/main/App.java", "class App {}\n")
+        commit(self.root)
+        self.assertEqual(D.impact(self.root, base)["advice_reason"], "stale ratio 0.125 is below the threshold 0.3 and no build or dependency file changed")
+        write(self.root, "server/pom.xml", POM + "<!-- changed -->\n")
+        commit(self.root)
+        r = D.impact(self.root, base)
+        self.assertEqual(r["advice"], "full rediscovery")
+        self.assertEqual(r["advice_reason"], "build or dependency files changed in the range: server/pom.xml")
+        self.assertIn("Reason: build or dependency files changed", D.impact_brief(self.root, r))
+
+    def test_brief_carry_list_prints_the_claim(self):
+        base, c1, c2 = self._range_with_fresh_facts()
+        text = D.impact_brief(self.root, D.impact(self.root, base, c2))
+        self.assertIn("- F-0002  client/src/app.ts  (Discovered) c2", text)
+        self.assertIn("Read each claim", text)
+
+    def test_cli_plain_output_shows_the_new_counts(self):
+        self.ledger([self.fact(1), {"id": "F-0002", "claim": "u", "status": "Unknown", "confidence": "low", "note": "n"}])
+        base = commit(self.root)
+        write(self.root, "server/src/main/App.java", "class App {}\n")
+        commit(self.root)
+        a = cli("discovery", "impact", "--since", base, "--root", str(self.root))
+        self.assertEqual(a[0], 0, a[1])
+        self.assertIn("advice reason: ", a[1])
+        self.assertIn("facts with no source path: 1; stale through depends_on: 0", a[1])
 
     def test_bad_ref(self):
         for bad in ("--output=x", "a b", ""):
