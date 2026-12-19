@@ -1,41 +1,39 @@
-<!-- discovery: discovery-002 -->
+<!-- discovery: discovery-004 -->
 # Module inventory
-
 ## Backend (`com.serviceforge`, package by layer [F-0020])
 | Package | Contents |
 |---|---|
-| root | `ServiceForgeApplication`: Spring Boot entry point with the CORS mapping [F-0016][F-0017] |
-| `controller` | `TechnicianController`, `JobController`, `PartsController`, `JobStatusController` (Feature 3), `ApiExceptionHandler` [F-0212][F-0206] |
-| `service` | `TechnicianAvailabilityService` (Feature 1, 45-minute travel buffer), `PartsReservationService` (Feature 2, one `ReentrantLock`; Feature 3 `changeJobStatus` runs under the same lock) [F-0104][F-0210] |
+| root | `ServiceForgeApplication`: Spring Boot entry point with the CORS mapping [F-0016][F-0017]; `ClockConfig`: the one `Clock` bean [F-0287] |
+| `controller` | `TechnicianController`, `JobController`, `PartsController`, `JobStatusController`, `ApiExceptionHandler` [F-0212][F-0288] |
+| `service` | `TechnicianAvailabilityService` (booking, 45-minute travel buffer, priority), `PartsReservationService` (one `ReentrantLock`; `changeJobStatus` runs under the same lock), `SlaJobMapper` (job view with SLA state) [F-0281][F-0289][F-0286] |
 | `data` | `MockDataStore` [F-0105] |
-| `model` | `Technician`, `Job`, `JobStatus`, `Part`, `Reservation`, `ReservationResult` [F-0106] |
+| `model` | `Technician`, `Job`, `JobView`, `JobStatus`, `Priority`, `SlaState`, `SlaCalculator`, `Part`, `Reservation`, `ReservationResult` [F-0282] |
 | `dto` | `ApiError`, `BookJobRequest`, `JobStatusRequest`, `ReserveRequest`, `ReservationLineRequest`, `StrictIntegerDeserializer` [F-0211] |
 | `exception` | `NotFoundException`, `ConflictException`, `InvalidRequestException` [F-0108] |
-
 Dependencies run one way: controller, service, data, model. Services also import the DTOs and exceptions [F-0085][F-0109].
-
-Entry points are the eight HTTP endpoints listed in [api-inventory.md](api-inventory.md) [F-0206]. No message handler, event listener or scheduled job was found in the first pass; the only non-HTTP entry is the startup seeding in `MockDataStore`. This is an absence check, not a proof, and it was not repeated for the Feature 3 files [F-0113].
-
-Tests are under `src/test/java/com/serviceforge`: `controller` 18 files, `service` 5, `model` 1, `dto` 1, 25 in all; one controller file, `Feature3HttpSupport`, is a shared helper [F-0207].
-
-## Frontend (Angular, NgModule style [F-0030][F-0031])
+Entry points are the eight HTTP endpoints listed in [api-inventory.md](api-inventory.md) and the startup seeding in `MockDataStore`; a text search of the main code found no scheduler, async or messaging annotation and no HTTP client use [F-0215][F-0123][F-0124].
+Tests are under `src/test/java/com/serviceforge`: 35 files in the root (1), `controller` (24), `dto` (1), `model` (2), `service` (6) and `testsupport` (1); `Feature3HttpSupport`, `Feature4HttpSupport` and `Feature4Clock` are shared helpers [F-0290][F-0291].
+## Frontend (React with Vite [F-0243][F-0257])
 | Unit | Role |
 |---|---|
-| `AppModule` | declares the three components, imports `HttpClientModule` and `FormsModule` [F-0031] |
-| `AppComponent` | root; refreshes the stock view when a reservation is made [F-0039] |
-| `TechnicianCalendarComponent` | technician list, job list, booking form, reservation form [F-0110] |
-| `StockViewComponent` | parts list with available quantities [F-0111] |
-| `services/TechnicianService`, `services/PartsService` | all HTTP calls [F-0034][F-0035][F-0080] |
-| `models/` | three TypeScript model files [F-0112] |
-| `environments/environment.ts` | `apiBaseUrl` [F-0033] |
-
-Routing is not used (inferred) [F-0032]. The frontend has no test files [F-0008][F-0037]. It has no code for the Feature 3 status endpoint [F-0214].
-
+| `main.tsx`, `App` | start the app; `App` renders the two screens and the reload counter [F-0243][F-0244] |
+| `components/TechnicianCalendar` | technician list, job table with SLA badge, booking form with priority, reservation form [F-0267] |
+| `components/ReserveForm` | the line-by-line reservation form with a review step [F-0267][F-0268] |
+| `components/StockView` | parts list with available quantities [F-0269] |
+| `components/SlaBadge` | priority and SLA state of a job [F-0270] |
+| `hooks/useTechnicianCalendar`, `hooks/useStock` | state and actions [F-0268][F-0269] |
+| `lib/jobs.ts` | job sort, `canReserve`, label and due time text [F-0271] |
+| `services/http.ts`, `technicianService.ts`, `partsService.ts` | all HTTP calls [F-0248][F-0251][F-0252] |
+| `types.ts` | shared types [F-0256] |
+| `config.ts` | `apiBaseUrl` [F-0246] |
+Routing is not used [F-0247]. The frontend has 7 test files [F-0266]. It has no code for the status endpoint, for GET `/api/technicians/{id}` or for GET `/api/jobs/{jobId}/reservations` [F-0253]. Layout as a whole: [F-0255].
+## e2e
+`e2e/` is a separate Playwright package with five specs and support files [F-0238][F-0239].
 ## Differences from the rules
 - `stack-conventions.md` omits the `exception` package [F-0068].
-- `AGENTS.md` says components hold no business logic; `TechnicianCalendarComponent` holds form state and a status check [F-0083].
-
+- Rule and code agree on business logic in components and on the frontend test setup [F-0271][F-0315].
 ## Unknown
 - Owners of each package and component [F-0042].
 - Build, packaging and deployment [F-0043].
-- README areas (work orders, customer portal, SLA, dispatch) have no code [F-0048].
+- Test contents [F-0305].
+- README areas work orders, customer portal and mobile dispatch have no code [F-0273].

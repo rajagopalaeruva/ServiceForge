@@ -1,36 +1,35 @@
-<!-- discovery: discovery-002 -->
+<!-- discovery: discovery-004 -->
 # Coding standards (as practised in the code)
-
 The rules belong to people: [`stack-conventions.md`](stack-conventions.md), [`api-error-contract.md`](api-error-contract.md), [`booking-conflicts.md`](booking-conflicts.md), [`data-model-conventions.md`](data-model-conventions.md) and `AGENTS.md`. This file records what the code does and where it differs. It does not restate the rules.
-
 ## Backend
-- Package by layer [F-0020].
-- Constructor injection; no field injection [F-0072].
-- Every endpoint returns `ResponseEntity`; the ones that return either a body or an `ApiError` use `ResponseEntity<?>` [F-0073].
-- Request DTOs use Jakarta bean validation and the POST bodies are `@Valid` [F-0074]. The reservation `quantity` is read strictly as a whole number [F-0075].
-- Feature 2 signals 404 and 409 with `NotFoundException` and `ConflictException`, mapped by `ApiExceptionHandler`; Feature 1 uses the local mapping the rule says to leave [F-0063][F-0062][F-0077][F-0029].
-- Feature 3 (`JobStatusController`) catches no exception and leaves 404 and 409 to `ApiExceptionHandler`; it returns `ResponseEntity<Job>` [F-0206][F-0210].
-- Models are immutable where Feature 2 added them; `Job.status` and `Technician` fields are mutable [F-0076]. `Job.status` is now changed by `changeJobStatus` [F-0213].
-- Comments cite requirement and ADR IDs in Feature 2 and Feature 3 code [F-0078][F-0206][F-0210]. Some comments cite `pipeline/` paths that were not checked [F-0071]. One comment in `TechnicianController` ("paged job list") does not match the code [F-0208][F-0209].
+- Package by layer; `ClockConfig` and `ServiceForgeApplication` sit in the root package [F-0020][F-0287].
+- Constructor injection; no field injection. `@Autowired` appears only on constructors. Four classes keep a one-argument constructor "for existing tests" that uses the system clock [F-0277][F-0318].
+- Every endpoint returns `ResponseEntity`; the ones that return either a body or an `ApiError` use `ResponseEntity<?>` [F-0278].
+- Request DTOs use Jakarta bean validation and the POST bodies are `@Valid` [F-0074]. The reservation `quantity` is read strictly as a whole number, by a deserializer written for Jackson 3 [F-0075][F-0242].
+- Two request fields are checked by hand because they are held as untyped `Object`: `status` of the status request and `priority` of the booking request. The controller accepts only exact texts and does not echo the value [F-0288][F-0276][F-0316].
+- Feature 2 and Feature 3 signal 404 and 409 with `NotFoundException` and `ConflictException`, mapped by `ApiExceptionHandler`; Feature 1 (`JobController`) keeps the local mapping the rule says to leave [F-0063][F-0062][F-0077][F-0029][F-0310].
+- Feature 3 (`JobStatusController`) catches no exception and leaves 404 and 409 to `ApiExceptionHandler`; it returns `ResponseEntity<Job>` with the job view [F-0288][F-0289].
+- Models are immutable where Feature 2 added them; `Job.status` and `Job.closedAt` are mutable (volatile) and `Technician` fields are mutable [F-0279]. `changeJobStatus` is the only code that changes a stored job after booking [F-0213][F-0312].
+- SLA rules are in one pure class (`SlaCalculator`), the clock is one injected bean, and the job view is built in one place (`SlaJobMapper`) [F-0284][F-0285][F-0287][F-0286].
+- Comments cite requirement and ADR IDs in Feature 2 code [F-0078]. Comments cite `pipeline/` paths that do not exist [F-0071][F-0292]. One comment in `TechnicianController` ("paged job list") does not match the code [F-0208][F-0209].
 - No database, no persistence annotations [F-0090][F-0091].
-- Tests: JUnit 5. The tree now holds 25 backend test files [F-0207]. Only two of the first 13 test files were read for style in the first pass. The Feature 1 service test builds the store by hand and uses plain method names; the ADR-004 handler test uses standalone MockMvc and prefixes its methods `F2U_ADR004_` [F-0079]. None of the 12 files added since (Feature 3 and status tests) was read for style, so 23 of the 25 files are unread for style. Test layout by package: controller 18, service 5, model 1, dto 1 [F-0207].
-
+- Tests: JUnit 5 in 34 of 35 files; 32 file names end in `Test` and three support classes do not [F-0313][F-0290][F-0291]. What the tests assert was not read in this run, so style is Unknown for all of them except that the diff of four files since the last baseline shows only Jackson and Spring Boot 4 import changes and one `asText` to `asString` call [F-0305].
 ## Frontend
-- Services are `providedIn: 'root'`, use constructor-injected `HttpClient` and read the base URL from `environment.apiBaseUrl` [F-0080][F-0033].
-- Components use services, not `HttpClient` [F-0082].
-- Components show `err?.error?.message` with a fallback text [F-0081].
-- Model interfaces use the backend field names (inferred) [F-0084].
-- No test files or test script [F-0008][F-0037].
-
+- Services are plain exported functions that call one `request()` helper; there is no class or injection. The base URL comes from `config.ts` [F-0248][F-0251][F-0252][F-0246].
+- Components and hooks use the services, never `fetch` [F-0250].
+- Errors are shown with `errorMessageOf(err, fallback)`; a failed technician or jobs load shows nothing [F-0249].
+- Type interfaces use the backend field names (inferred) [F-0256][F-0307].
+- State and actions of the calendar are in the `useTechnicianCalendar` hook; the hook drops a jobs answer that arrives after another technician was selected [F-0268][F-0319].
+- 7 test files run by vitest; what they assert was not read [F-0266][F-0257][F-0305].
 ## Where code and rules differ
 | Rule | Code |
 |---|---|
 | Every 4xx carries an `ApiError` (`api-error-contract.md`) | 405, 415 and unknown routes have no handler [F-0059] |
 | Package list in `stack-conventions.md` | extra `exception` package [F-0068] |
 | Concurrent state goes through one guarded component (`stack-conventions.md`, which gives ADR-001 for Feature 2 as its example) | Possible difference: Feature 1 job state is unguarded, which the rule may accept [F-0067][F-0066] |
-| No business logic in components (`AGENTS.md`) | `canReserve` and form logic in the calendar component [F-0083] |
+| No business logic in components (`AGENTS.md`, `stack-conventions.md`) | Agrees: the form logic is in the hook and `lib/jobs.ts`; the component only calls `canReserve` [F-0271] |
+| Frontend test setup (`stack-conventions.md`) | Agrees: Vitest with Testing Library, Playwright in `e2e/` [F-0314][F-0315] |
 | Rule links to `../decisions/adr/`, `../bugs/` | targets not under `sdlc-docs/knowledge` [F-0070] |
-
+| `application.properties` comment names the old frontend framework's dev server | the frontend is React; the property is unused [F-0299][F-0044] |
 The three Feature 2 models are not listed as a difference: `data-model-conventions.md` covers "any model added later" [F-0069].
-
 Booking-conflict code matches `booking-conflicts.md` [F-0064].

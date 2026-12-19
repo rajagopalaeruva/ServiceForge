@@ -1,0 +1,36 @@
+VERDICT: 3 Blocker, 8 Major, 5 Minor, 0 Question
+# Review: repository-discovery, discovery-004 (refresh), reviewer-agent, HEAD e38fa37
+
+Raised by: reviewer-agent (discovery). Status of every item: Open. Resolution: empty.
+
+## Checked
+1. F-0233..F-0308 (76 facts), each against the cited file at HEAD (pom.xml, package.json, vite.config.ts, config.ts, playwright.config.ts, e2e/support, all frontend src files, all controllers, services, SlaCalculator, SlaJobMapper, Job, JobView, ClockConfig, ServiceForgeApplication, MockDataStore, application.properties, README, test file list by `git ls-files`). Counts re-derived: 35 backend tests (1/24/1/2/6/1), 32 end in Test, 7 frontend tests, 5 e2e specs, 11 e2e files, 67 backend and 31 frontend files, 110 tracked files, 8 endpoints, 10 model types, 6 dto types, 5 controller classes.
+2. The 20 confirmed-in-place facts, against the cited files.
+3. The three documents: header line, every `[F-nnnn]` citation (all exist, none superseded; checked by script), Angular/Java 17 wording.
+4. All non-superseded facts below F-0233 searched for statements false at HEAD.
+Result of checks: of the 76 new facts, 1 is false (F-0298), 2 are imprecise (F-0255, F-0284) and 73 are true as written. 18 of the 20 confirmed facts are true; F-0171 is false, F-0158 imprecise. Documents: header present, no missing or superseded citation, no statement that Angular is the frontend or Java 17 the runtime, one false claim (see B-1).
+
+## Blocker
+- **B-1 technology-stack.md:46** says "The project rules file still says the frontend has no test runner [F-0148] [F-0298]". False at HEAD: `sdlc-docs/knowledge/development/stack-conventions.md:23` is headed "Frontend (React ...)" and `:38` says "The React app in `frontend/` has Vitest with Testing Library (`npm test`) ... Playwright tests in `e2e/`". The file is not modified in the working tree (git status). Resolve: drop the line, or restate from the current rule text, after fixing F-0148 and F-0298 (M-1, M-2).
+- **B-2 F-0204** (Human Approved, stale, left as is). Says "Eight of the 13 backend test files were read ..." and names the file set as 13. At HEAD there are 35 backend test files (F-0290, `git ls-files backend/src/test`: 35). It still reads as a current description of the test suite. The maker reported it to the owner; it stays Blocker until the owner supersedes or restates it. Not cited by the three documents (checked).
+- **B-3 F-0205** (Human Approved, stale, left as is). Lists "11 frontend .ts files (main.ts, environments/environment.ts, app.module.ts, app.component.ts ...)" with "no spec files". None of these exist at HEAD: the frontend is React (frontend/src/main.tsx, App.tsx), 13 .ts and 11 .tsx files, 7 test files (F-0008, F-0266). It describes the removed Angular app as the frontend. Same resolution as B-2. Not cited by the three documents.
+
+## Major
+- **M-1 F-0148** (non-superseded, source stack-conventions.md): "the project rules say the frontend has no test runner or spec file ... UI criteria are until then reported as not verified". False at HEAD: stack-conventions.md:38 (Vitest, Testing Library, Playwright). Supersede or restate.
+- **M-2 F-0298** (new): "stack-conventions.md says the frontend has no test runner or spec file (F-0148), but the frontend now declares vitest". The rule no longer says that (stack-conventions.md:38), so the claimed rule-versus-code mismatch does not exist. Restate as "rule and code agree" or remove.
+- **M-3 F-0119** (not superseded): reservation flow through `TechnicianCalendarComponent.confirmReservation`, `PartsService`, `AppComponent`, `StockViewComponent`, "component emits `reserved`". Angular classes that no longer exist. Current flow: useTechnicianCalendar.confirmReservation (frontend/src/hooks/useTechnicianCalendar.ts), partsService.reserveParts (services/partsService.ts), onReserved, App stockReload (App.tsx), StockView reloadSignal. Supersede (F-0294/F-0295 cover the read side only).
+- **M-4 F-0122** (not superseded): "The frontend components read err.error.message to show the text." Angular HttpErrorResponse style. At HEAD the hooks call errorMessageOf(err, fallback) reading ApiRequestError.body.message (frontend/src/services/http.ts, errorMessageOf at the end of the file; F-0249). Supersede or restate the last sentence.
+- **M-5 F-0195** (not superseded): "both the frontend environment file and the backend Java code must be edited: the API address and the CORS origin are written in code". At HEAD the API address is read from VITE_API_BASE_URL with a default (frontend/src/config.ts:5-6; F-0246); no environment file exists. Only the CORS origin (ServiceForgeApplication.java, allowedOrigins) is in code. Contradicts F-0246 and F-0262.
+- **M-6 F-0099** (not superseded): "no code adds, edits or removes ... jobs other than bookJob adding a job". PartsReservationService.changeJobStatus (PartsReservationService.java:140-145) edits a job's closedAt and status via PATCH /api/jobs/{jobId}/status. Also "the only code that changes part stock is applyReservation" still holds. Supersede or restate.
+- **M-7 F-0171** (confirmed in place, source moved to e38fa37): "The two endpoints that change data, POST /api/jobs and POST /api/jobs/{jobId}/reservations ...". There are three: PATCH /api/jobs/{jobId}/status (JobStatusController.java:38-42) also changes data. F-0228 already states this correction, so the two facts contradict. It should have been superseded by F-0228, not confirmed.
+- **M-8 F-0079** (not superseded): "Of 13 test files, two were read ... the other eleven are unknown". The count of 13 is false at HEAD (35, F-0290). Supersede.
+
+## Minor
+- **m-1 F-0255** (new): the list of files under frontend/src omits `styles.css` and `vite-env.d.ts` (both tracked, `git ls-files frontend/src`), and ReserveForm has no test file of its own though the sentence reads as complete. Say "among others" or add them.
+- **m-2 F-0284** (new): "P3 three business days later at the same time of day". SlaCalculator.addBusinessDays (SlaCalculator.java, addBusinessDays) moves a weekend booking to 09:00 of the next business day first, so the time of day is 09:00, not the booking's, for Saturday and Sunday bookings. Weekday bookings are as stated.
+- **m-3 F-0141, F-0219** (not superseded): describe an Angular build output (main.js 2.37 MB, polyfills.js, runtime.js) from the run recorded in validation-commands.json (commit 60f38fe / 08c07df). Accurate as history, but nothing in the text says the build tool is gone; at HEAD the build is `tsc --noEmit && vite build` (F-0259). Add the commit or mark it historical. F-0222 ("Index html generation complete") has the same issue.
+- **m-4 F-0158** (confirmed in place): "the whole suite exited 0 in the validation run". That run was at an earlier commit; F-0300 says test results at this commit are Unknown. Add the commit to the sentence.
+- **m-5 F-0027** (cited by repository-structure.md:34): says PartsReservationService runs "listStock, reserve and getJobReservations" under the lock. changeJobStatus also runs under it (PartsReservationService.java:128-146; F-0289). Incomplete, not wrong.
+
+## Not reported
+Style points. F-0046/F-0047 omit the Clock constructor argument (not false). F-0063 predates InvalidRequestException in bookJob but F-0122 covers that.

@@ -1,0 +1,146 @@
+{
+  "schema_version": 2,
+  "id": "discovery-004",
+  "type": "discovery",
+  "number": 4,
+  "slug": "refresh",
+  "workflow": {
+    "id": "discovery",
+    "version": "0.3.0"
+  },
+  "status": "in_progress",
+  "created": "2026-12-19T06:15:26Z",
+  "updated": "2026-12-19T07:39:38Z",
+  "current_stage": "commit",
+  "stages": [
+    {
+      "id": "repository-discovery",
+      "phase": "discovery",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "started": "2026-12-19T06:15:35Z",
+      "first_started": "2026-12-19T06:15:35Z",
+      "completed": "2026-12-19T06:50:59Z"
+    },
+    {
+      "id": "code-analysis",
+      "phase": "discovery",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "started": "2026-12-19T06:52:39Z",
+      "first_started": "2026-12-19T06:52:39Z",
+      "completed": "2026-12-19T07:00:05Z"
+    },
+    {
+      "id": "architecture-runtime",
+      "phase": "discovery",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "started": "2026-12-19T07:02:53Z",
+      "first_started": "2026-12-19T07:02:53Z",
+      "completed": "2026-12-19T07:05:00Z"
+    },
+    {
+      "id": "build-test-deploy",
+      "phase": "discovery",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "started": "2026-12-19T07:05:02Z",
+      "first_started": "2026-12-19T07:05:02Z",
+      "completed": "2026-12-19T07:15:50Z"
+    },
+    {
+      "id": "debt-risk",
+      "phase": "discovery",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "started": "2026-12-19T07:17:25Z",
+      "first_started": "2026-12-19T07:17:25Z",
+      "completed": "2026-12-19T07:26:41Z"
+    },
+    {
+      "id": "validation",
+      "phase": "validation",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "started": "2026-12-19T07:28:18Z",
+      "first_started": "2026-12-19T07:28:18Z",
+      "completed": "2026-12-19T07:36:29Z"
+    },
+    {
+      "id": "baseline-approval",
+      "phase": "approval",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-19T07:39:38Z"
+      },
+      "note": "",
+      "started": "2026-12-19T07:39:36Z",
+      "first_started": "2026-12-19T07:39:36Z",
+      "completed": "2026-12-19T07:39:38Z"
+    },
+    {
+      "id": "commit",
+      "phase": "delivery",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "pending"
+      },
+      "note": ""
+    },
+    {
+      "id": "push-review",
+      "phase": "delivery",
+      "status": "pending",
+      "attempts": 0,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": ""
+    }
+  ],
+  "checkpoint": {
+    "stage": "commit",
+    "step": "auto: after metrics",
+    "at": "2026-12-19T07:40:00Z",
+    "commit": "e38fa37"
+  },
+  "migrated_from": null
+}
