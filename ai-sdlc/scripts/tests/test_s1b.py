@@ -217,10 +217,21 @@ class Scopes(KitCase):
 
     def test_unmarked_and_stale(self):
         marks = aisdlc.read_yaml(self.kit / "config/scope-marks.yaml")
-        r = self.repo(skills=list(marks["skills"]) + ["new-skill"], rules=list(marks["rules"])[:-1])
+        r = self.repo(skills=list(marks["skills"])[:-1] + ["new-skill"], rules=list(marks["rules"]))
         code, out = run("--kit", str(self.kit), "scopes", "--check", "--repo", str(r))
         self.assertEqual(code, 1)
         self.assertIn("'new-skill' has no scope mark", out)
+        self.assertIn("but no such file", out)
+
+    def test_missing_project_rule_file_is_not_an_error(self):
+        # P-1: a project mark whose rule file is absent (another project) passes; a framework mark still fails
+        marks = aisdlc.read_yaml(self.kit / "config/scope-marks.yaml")
+        r = self.repo(skills=list(marks["skills"]), rules=["security-baseline"])
+        code, out = run("--kit", str(self.kit), "scopes", "--check", "--repo", str(r))
+        self.assertEqual((code, out.strip()), (0, "SCOPES OK"))
+        shutil.rmtree(r / "ai-sdlc/skills" / list(marks["skills"])[0])
+        code, out = run("--kit", str(self.kit), "scopes", "--check", "--repo", str(r))
+        self.assertEqual(code, 1)
         self.assertIn("but no such file", out)
 
     def test_invalid_scope(self):

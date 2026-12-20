@@ -84,3 +84,6 @@ ADR numbers after ADR-011 in the wave table of ADR-011 are non-binding reservati
 <!-- s4b -->
 ## Brownfield discovery (KADR-002)
 `ai-sdlc/scripts/aisdlc_lib/discovery.py` implements the facts ledger, its checks, the scan and the impact analysis. Guides: `ai-sdlc/stages/discovery/`. Agent: `validator-agent`. Skill: `discovery-skill`.
+
+## Project settings (`project.yaml`)
+`sdlc-docs/knowledge/development/project.yaml` holds the values that differ per project. `aisdlc.py init --new` creates it with `tester_write_paths` and the other keys as commented examples. `tester_write_paths` lists the folders the tester-agent may write to. `discovery_roots` and `discovery_exclude` list what `discovery scan` reads and skips. `validation_commands` lists the commands discovery may run (`name`, `run` as a list of words with no shell, optional `cwd`, `timeout`, and `count`, a regex whose first group is the test total); the first word must be an allowed executable. `aisdlc.py migration check-config` reports what is missing or wrong. After you change the file, run `aisdlc.py init` again so the generated agent files pick up the new values.

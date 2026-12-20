@@ -1151,6 +1151,14 @@ class Writer(unittest.TestCase):
         self.assertEqual(self.state("check", "feature-099")[0], 0)
         self.assertEqual(self.state("init", "feature", "99", "--slug", "demo")[0], 1)
 
+    def test_init_without_number_prints_usage(self):
+        code, out = self.state("init", "feature", "--slug", "demo")
+        self.assertEqual(code, 1)
+        self.assertIn("usage: state init <type> <number>", out)
+        self.assertNotIn("index out of range", out)
+        self.assertEqual(self.state("init", "feature", "abc", "--slug", "demo")[0], 1)
+        self.assertEqual(self.state("init", "--slug", "demo")[0], 1)
+
     def test_init_refuses_other_types_and_bad_slug(self):
         self.assertEqual(self.state("init", "tech-debt", "1", "--slug", "demo")[0], 1)
         self.assertEqual(self.state("init", "feature", "98", "--slug", "Bad")[0], 1)

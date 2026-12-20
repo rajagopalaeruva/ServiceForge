@@ -424,6 +424,59 @@ class TestScan(Repo):
             D.scan_into_ledger(self.root)
 
 
+REQS = ("# web\nflask==2.3.1  # app server\nrequests>=2.0,<3\n\n-r other.txt\n--index-url https://example.org/simple\n"
+        "git+https://github.com/x/y.git#egg=y\nSQLAlchemy[asyncio]~=2.0 ; python_version >= '3.9'\nmylib @ https://example.org/mylib.whl\nflask==2.3.1\n")
+PYPROJECT = ('[build-system]\nrequires = ["setuptools>=61"]\n\n[project]\nname = "demo-api"\nrequires-python = ">=3.9"\n'
+             'dependencies = [\n  "fastapi>=0.100",  # web\n  "uvicorn[standard]>=0.23",\n  \'pydantic\',\n]\n\n'
+             '[project.optional-dependencies]\ndev = ["pytest>=7", "ruff"]\n\n[tool.ruff]\nline-length = 100\n')
+POETRY = ('[tool.poetry]\nname = "poet"\n\n[tool.poetry.dependencies]\npython = "^3.9"\ndjango = "^4.2"\ncelery = {version = "^5", extras = ["redis"]}\n\n'
+          '[tool.poetry.group.dev.dependencies]\nblack = "*"\n')
+
+
+class TestPythonDeps(Repo):
+    def test_requirements_names(self):
+        self.assertEqual(D._requirements_names(REQS), ["flask", "requests", "SQLAlchemy", "mylib"])
+        self.assertEqual(D._requirements_names("# only a comment\n\n"), [])
+
+    def test_pyproject_project_layout(self):
+        d = D._pyproject_facts(PYPROJECT)
+        self.assertEqual((d["name"], d["python"]), ("demo-api", ">=3.9"))
+        self.assertEqual(d["dependencies"], ["fastapi", "uvicorn", "pydantic"])
+        self.assertEqual(d["optional"], ["pytest", "ruff"])
+
+    def test_pyproject_poetry_layout(self):
+        d = D._pyproject_facts(POETRY)
+        self.assertEqual((d["name"], d["dependencies"], d["optional"]), ("poet", ["django", "celery"], ["black"]))
+
+    def test_pyproject_without_dependencies_is_empty(self):
+        self.assertEqual(D._pyproject_facts("[tool.ruff]\nline-length = 1\n")["dependencies"], [])
+
+    def test_scan_reads_python_dependencies_and_keeps_ids_on_refresh(self):
+        write(self.root, "server/requirements.txt", REQS)
+        write(self.root, "client/pyproject.toml", PYPROJECT)
+        commit(self.root)
+        D.scan_into_ledger(self.root, at="2026-12-09T10:00:00Z")
+        by = {r["source"]["path"]: r for r in (json.loads(x) for x in (self.root / D.LEDGER).read_text(encoding="utf-8").splitlines()) if "source" in r}
+        req, pyp = by["server/requirements.txt"]["claim"], by["client/pyproject.toml"]["claim"]
+        self.assertIn("lists 4 Python dependencies: flask, requests, SQLAlchemy, mylib", req)
+        self.assertIn("named demo-api requiring Python >=3.9; it declares 3 dependencies: fastapi, uvicorn, pydantic; 2 more in optional or dev groups", pyp)
+        self.assertNotIn("\n", req + pyp)
+        write(self.root, "server/requirements.txt", REQS + "rich\n")
+        commit(self.root)
+        rep = {}
+        D.scan_into_ledger(self.root, refresh=True, at="2026-12-09T11:00:00Z", report=rep)
+        self.assertIn(by["server/requirements.txt"]["id"], rep["changed"])
+        self.assertIn(by["client/pyproject.toml"]["id"], rep["kept"])
+        self.assertEqual(self.errs(), "")
+
+    def test_empty_requirements_keeps_the_plain_fact(self):
+        write(self.root, "server/requirements.txt", "# nothing yet\n")
+        commit(self.root)
+        D.scan_into_ledger(self.root, at="2026-12-09T10:00:00Z")
+        claims = " ".join(json.loads(x)["claim"] for x in (self.root / D.LEDGER).read_text(encoding="utf-8").splitlines())
+        self.assertIn("server/requirements.txt exists (1 lines).", claims)
+
+
 class TestImpact(Repo):
     def test_cases(self):
         self.ledger([self.fact(1), self.fact(2, path="server/src/test/AppTest.java"), self.fact(3, path="client/src/app.ts"),

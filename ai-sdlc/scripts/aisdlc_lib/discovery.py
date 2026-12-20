@@ -593,8 +593,86 @@ def scan(root, at=None, roots=None, excl=None):
                 out.append(fact("%s is the package %s; scripts: %s; %d dependencies and %d devDependencies%s." % (
                     f, d.get("name") or "(unnamed)", ", ".join(d["scripts"]) or "none", len(d["dependencies"]), len(d["devDependencies"]),
                     "; frameworks: " + ", ".join("%s %s" % kv for kv in d["frameworks"].items()) if d["frameworks"] else ""), f))
+        elif base == "requirements.txt" and _requirements_names(text):
+            names = _requirements_names(text)
+            out.append(fact("%s lists %d Python dependencies: %s." % (f, len(names), _name_list(names)), f))
+        elif base == "pyproject.toml" and _pyproject_facts(text)["dependencies"]:
+            d = _pyproject_facts(text)
+            out.append(fact("%s is a Python project%s%s; it declares %d dependencies: %s%s." % (
+                f, " named %s" % d["name"] if d["name"] else "", " requiring Python %s" % d["python"] if d["python"] else "",
+                len(d["dependencies"]), _name_list(d["dependencies"]),
+                "; %d more in optional or dev groups" % len(d["optional"]) if d["optional"] else ""), f))
         else:
             out.append(fact("%s exists (%d lines)." % (f, len(text.splitlines())), f))
+    return out
+
+
+_PKG_NAME = r"[A-Za-z0-9][A-Za-z0-9._-]*"
+
+
+def _name_list(names, cap=25):
+    return ", ".join(names[:cap]) + (" and more" if len(names) > cap else "")
+
+
+def _requirements_names(text):
+    """Package names of a requirements.txt, in file order, no versions. Skips comments, blank lines, options (-r, -e, --index-url) and URLs."""
+    names = []
+    for line in text.splitlines():
+        line = line.split(" #")[0].strip()
+        if not line or line.startswith(("#", "-")) or "://" in line.split(";")[0].split("@")[0]:
+            continue
+        m = re.match("(%s)" % _PKG_NAME, line)
+        if m and m.group(1) not in names:
+            names.append(m.group(1))
+    return names
+
+
+def _toml_sections(text):
+    """Split TOML text into {header: body} by [header] lines. A regex pass, not a parser (tomllib needs Python 3.11; the floor is 3.9)."""
+    parts = re.split(r"(?m)^\[+([^\]\n]+)\]+[ \t]*(?:#.*)?$", text)
+    sections = {"": parts[0]}
+    for i in range(1, len(parts) - 1, 2):
+        sections[parts[i].strip()] = sections.get(parts[i].strip(), "") + parts[i + 1]
+    return sections
+
+
+def _toml_array_names(body, key):
+    """Package names inside `key = [ "name>=1", ... ]`; the array may span lines and its strings may hold `[extra]`."""
+    m = re.search(r"(?m)^[ \t]*%s[ \t]*=[ \t]*\[((?:\s|,|#[^\n]*|\"[^\"\n]*\"|'[^'\n]*')*)\]" % re.escape(key), body)
+    if not m:
+        return []
+    names = []
+    for s in re.findall(r"\"([^\"\n]*)\"|'([^'\n]*)'", re.sub(r"#[^\n]*", "", m.group(1))):
+        n = re.match(r"\s*(%s)" % _PKG_NAME, s[0] or s[1])
+        if n and n.group(1) not in names:
+            names.append(n.group(1))
+    return names
+
+
+def _pyproject_facts(text):
+    """Name, Python requirement and dependency names of a pyproject.toml ([project] and [tool.poetry] layouts), read with regexes."""
+    secs = _toml_sections(text)
+    proj, poetry = secs.get("project", ""), secs.get("tool.poetry", "")
+    out = {"name": None, "python": None, "dependencies": [], "optional": []}
+    for body in (proj, poetry):
+        m = re.search(r"(?m)^[ \t]*name[ \t]*=[ \t]*[\"']([^\"'\n]+)[\"']", body)
+        if m and not out["name"]:
+            out["name"] = m.group(1)
+    m = re.search(r"(?m)^[ \t]*requires-python[ \t]*=[ \t]*[\"']([^\"'\n]+)[\"']", proj)
+    if m:
+        out["python"] = m.group(1)
+    out["dependencies"] = _toml_array_names(proj, "dependencies")
+    for h, body in secs.items():
+        if h == "project.optional-dependencies":
+            for k in re.findall(r"(?m)^[ \t]*([A-Za-z0-9_.-]+)[ \t]*=[ \t]*\[", body):
+                out["optional"] += [n for n in _toml_array_names(body, k) if n not in out["optional"]]
+        elif re.fullmatch(r"tool\.poetry(\.group\.[^.]+)?\.(dev-)?dependencies", h):
+            names = [n for n in re.findall(r"(?m)^[ \t]*(%s)[ \t]*=" % _PKG_NAME, body) if n.lower() != "python"]
+            if h == "tool.poetry.dependencies":
+                out["dependencies"] += [n for n in names if n not in out["dependencies"]]
+            else:
+                out["optional"] += [n for n in names if n not in out["optional"]]
+    out["optional"] = [n for n in out["optional"] if n not in out["dependencies"]]
     return out
 
 

@@ -36,10 +36,24 @@ class InitNew(unittest.TestCase):
         self.new()
         doc = loads((self.root / aisdlc.PROJECT_FILE).read_text(encoding="utf-8"))
         self.assertEqual(doc["tester_write_paths"], ["src", "tests"])
+        self.assertNotIn("discovery_roots", doc)  # the examples are comments (P-2)
+        self.assertNotIn("validation_commands", doc)
         tester = json.loads((self.root / ".kiro/agents/tester-agent.json").read_text(encoding="utf-8"))
         allowed = tester["toolsSettings"]["fs_write"]["allowedPaths"]
         self.assertIn("src/**", allowed)
         self.assertIn("tests/**", allowed)
+
+    def test_uncommented_examples_are_valid_values(self):
+        keys = ("# discovery_roots:", "# discovery_exclude:", "# validation_commands:")
+        lines = [l[2:] if l.rstrip() in keys or l.startswith("#   ") else l for l in aisdlc.NEW_PROJECT_YAML.split("\n")]
+        doc = loads("\n".join(lines))
+        self.assertEqual(doc["discovery_roots"], ["src", "tests", "README.md"])
+        self.assertEqual(doc["discovery_exclude"], ["node_modules", "dist"])
+        cmds = doc["validation_commands"]
+        self.assertEqual([c["name"] for c in cmds], ["unit-tests", "frontend-tests"])
+        self.assertEqual(cmds[0]["run"], ["python", "-m", "unittest"])
+        self.assertEqual(cmds[0]["count"], r"Ran (\d+) tests")
+        self.assertEqual(cmds[1]["cwd"], "frontend")
 
     def test_agents_md_has_the_markers_and_the_framework_block(self):
         self.new()

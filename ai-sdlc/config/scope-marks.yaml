@@ -1,4 +1,4 @@
-# Scope marks (S1b). framework = reusable in any project. project = specific to ServiceForge.
+# Scope marks (S1b). framework = reusable in any project. project = specific to one project (the rule marks below are ServiceForge's; `scopes --check` ignores a project mark whose file is absent).
 # Agents carry their mark in their own frontmatter. Proposed by the assistant, owner to confirm.
 skills:
   adr-generation-skill: framework
@@ -16,3 +16,6 @@ rules:
   security-baseline: project
   stack-conventions: project
   data-model-conventions: project
+  build-instructions: project
+  coding-standards: project
+  design-patterns: project

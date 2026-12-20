@@ -1,6 +1,6 @@
 # Security baseline
 
-Status: draft, written by the assistant from standard practice (OWASP Top 10 / ASVS, Spring and Angular guidance). The owner has not yet reviewed or adopted it.
+Status: draft, written by the assistant from standard practice (OWASP Top 10 / ASVS and the security guidance of the project's frameworks). The owner has not yet reviewed or adopted it.
 
 This is a training boilerplate with mock data, but the rules below apply to everything built on it. The code review agent checks diffs against them.
 
@@ -13,7 +13,7 @@ This is a training boilerplate with mock data, but the rules below apply to ever
 5. **Access control is explicit.** An endpoint that changes data or returns another user's data states who may call it. Until authentication exists, a new endpoint that changes data must say so in its spec rather than assume it.
 6. **CORS is narrow.** Allowed origins are listed (for example `http://localhost:4200`). No `*` together with credentials.
 7. **No injection paths.** No string-built queries, shell commands or file paths from user input. Use parameterized queries and fixed command arguments if a real store is ever added.
-8. **Frontend output is encoded.** Angular templates use bindings. `innerHTML`, `bypassSecurityTrust*`, `eval` and `document.write` need a recorded reason.
+8. **Frontend output is encoded.** Templates use the framework's bindings, not raw HTML (for example Angular or React templates). `innerHTML`, `bypassSecurityTrust*`, `eval` and `document.write` need a recorded reason.
 9. **Logs hold no sensitive data.** No secrets, tokens or personal data in log lines.
 10. **Dependencies are deliberate.** A new dependency is named in the change summary with its reason. Known-vulnerable or unmaintained packages are flagged.
 11. **No database or external service** without a decision in `sdlc-docs/state/workflows/` (see `AGENTS.md`).
