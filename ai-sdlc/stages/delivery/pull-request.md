@@ -1,5 +1,5 @@
 # Pull request (delivery, step 3 of 3)
-> Framework mapping: Workflow stage: `pull-request`. Maker: `developer-agent`. Human approval: yes. KADR-003. Not used by discovery. `<workflow-id>` is the id in `state.json`. All paths and commands are relative to the git root (`ServiceForge/`); `cd` there first.
+> Framework mapping: Workflow stage: `pull-request`. Maker: `developer-agent`. Human approval: yes. KADR-003. Not used by discovery. `<workflow-id>` is the id in `state.json`. All paths and commands are relative to the git root (the folder that holds `ai-sdlc/` and `.git`); `cd` there first.
 **Role.** Announce the stage and its owner (`Stage: pull-request, owner: developer-agent`). You prepare the pull request. You never push, never merge, and never run `gh pr create` or `gh pr merge` yourself: the human does. What the human approves here is the review result and the pull request text, not a merge (DL-5).
 ## Prerequisites
 - The `push-review` stage is `done` and the human has pushed the branch.

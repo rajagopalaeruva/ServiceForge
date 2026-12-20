@@ -1,5 +1,5 @@
 # Push review (delivery, step 2 of 3)
-> Framework mapping: Workflow stage: `push-review`. Maker: `git-push-review-agent` (read-only). Human approval: none; the human decides the push. KADR-003, KADR-006. `<workflow-id>` is the id in `state.json`. All paths and commands are relative to the git root (`ServiceForge/`); `cd` there first.
+> Framework mapping: Workflow stage: `push-review`. Maker: `git-push-review-agent` (read-only). Human approval: none; the human decides the push. KADR-003, KADR-006. `<workflow-id>` is the id in `state.json`. All paths and commands are relative to the git root (the folder that holds `ai-sdlc/` and `.git`); `cd` there first.
 **Role.** Announce the stage and its owner (`Stage: push-review, owner: git-push-review-agent`). You review exactly what a push would send. You never push, edit code or write state. The orchestrator writes the state and audit entries from your report.
 ## Prerequisites
 - The `commit` stage is `done`, C and R1 exist, and `delivery.commit` is set.

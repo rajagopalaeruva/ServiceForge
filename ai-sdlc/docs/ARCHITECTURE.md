@@ -87,3 +87,15 @@ ADR numbers after ADR-011 in the wave table of ADR-011 are non-binding reservati
 
 ## Project settings (`project.yaml`)
 `sdlc-docs/knowledge/development/project.yaml` holds the values that differ per project. `aisdlc.py init --new` creates it with `tester_write_paths` and the other keys as commented examples. `tester_write_paths` lists the folders the tester-agent may write to. `discovery_roots` and `discovery_exclude` list what `discovery scan` reads and skips. `validation_commands` lists the commands discovery may run (`name`, `run` as a list of words with no shell, optional `cwd`, `timeout`, and `count`, a regex whose first group is the test total); the first word must be an allowed executable. `aisdlc.py migration check-config` reports what is missing or wrong. After you change the file, run `aisdlc.py init` again so the generated agent files pick up the new values.
+
+## Files in `ai-sdlc/` that belong to one project
+`ai-sdlc/VERSION` names the release of the copy; `ai-sdlc/CHANGELOG.md` lists what each release changed. Edit the framework only in its home repository, never in a copy. When you replace a copy with a newer release, keep your own version of these files (restore them from git after the copy):
+
+| File | Why it is yours |
+|---|---|
+| `config/product-tokens.txt` | product names that must not appear under `ai-sdlc/` (the check of ADR-012 D4); list your own |
+| `config/product-exclusions.txt` | folders exempt from that check, with a reason each |
+| `config/scope-marks.yaml` | `framework` marks come with the release; the `project` marks name rule files of one project (a missing file is ignored) |
+| `config/security-baseline.md` | the default security baseline; adapt it to your stack and keep the edit |
+
+The other files in `config/` (`paths.json`, `path-map.txt`, `path-allowlist.txt`, `policies.yaml`) were not reviewed for other projects.

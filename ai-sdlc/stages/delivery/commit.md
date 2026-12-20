@@ -1,5 +1,5 @@
 # Commit (delivery, step 1 of 3)
-> Framework mapping: Workflow stage: `commit`. Maker: `developer-agent`. Checker: none. Human approval: yes. KADR-003. `<workflow-id>` is the id in `state.json`, for example `feature-003`. All paths and commands are relative to the git root (`ServiceForge/`); `cd` there first.
+> Framework mapping: Workflow stage: `commit`. Maker: `developer-agent`. Checker: none. Human approval: yes. KADR-003. `<workflow-id>` is the id in `state.json`, for example `feature-003`. All paths and commands are relative to the git root (the folder that holds `ai-sdlc/` and `.git`); `cd` there first.
 **Role.** Announce the stage and its owner (`Stage: commit, owner: developer-agent`), name the responsibility in one sentence (put the reviewed change into one commit and record it), and drop assumptions from the previous stage. You never push and never merge.
 ## Prerequisites
 - The previous stage is `done` (`review` for feature, `verify` for bug and tech-debt, `validation` for migration, `baseline-approval` for discovery). Check with `python ai-sdlc/scripts/aisdlc.py state check <workflow-id> --root .` (exit 0).
