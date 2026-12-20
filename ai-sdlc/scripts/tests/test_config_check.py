@@ -96,6 +96,33 @@ class CheckConfig(unittest.TestCase):
         self.assertIn("not an allowed executable", out)
         self.assertIn("discovery_roots: 'nowhere' does not exist", out)
 
+    def test_uv_and_other_runners_are_allowed_by_default(self):
+        for tool in ("uv", "poetry", "pnpm", "yarn"):
+            d, root = make(GOOD.replace('"mvn"', '"%s"' % tool))
+            with d:
+                code, out = run_cli(root)
+            self.assertEqual((code, "CONFIG OK" in out), (0, True), tool)
+
+    def test_project_can_add_executables(self):
+        d, root = make("validation_executables:\n  - mytool\n" + GOOD.replace('"mvn"', '"mytool"'))
+        with d:
+            code, out = run_cli(root)
+        self.assertEqual(code, 0, out)
+        d, root = make(GOOD.replace('"mvn"', '"mytool"'))  # not listed: refused
+        with d:
+            code, out = run_cli(root)
+        self.assertEqual(code, 1)
+        self.assertIn("'mytool' is not an allowed executable", out)
+
+    def test_shells_and_paths_are_refused_in_the_extension(self):
+        for bad, why in (("bash", "never allowed"), ("PowerShell.exe", "never allowed"), ("env", "never allowed"),
+                         ("./run.sh", "plain executable name"), ("C:\\\\tools\\\\x", "plain executable name"), ("a b", "plain executable name")):
+            d, root = make("validation_executables:\n  - '%s'\n" % bad + GOOD)
+            with d:
+                code, out = run_cli(root)
+            self.assertEqual(code, 1, bad)
+            self.assertIn(why, out, bad)
+
     def test_untracked_output_not_ignored_is_a_warning(self):  # F5-18
         d, root = make(GOOD)
         with d:

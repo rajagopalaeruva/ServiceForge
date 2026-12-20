@@ -54,6 +54,11 @@ def check_config(root):
         return [str(e)], []
     if not pv:
         return ["%s is missing or empty" % dc.PROJECT_FILE], []
+    try:
+        allowed = dc.allowed_exes(pv)
+    except dc.DiscoveryError as e:
+        errs.append(str(e))
+        allowed = dc.ALLOWED_EXE
     cmds = pv.get("validation_commands")
     if not isinstance(cmds, list) or not cmds:
         errs.append("validation_commands: needs a non-empty list")
@@ -64,7 +69,7 @@ def check_config(root):
             errs.append("validation_commands: each entry needs name and run (a list of words), got %r" % (c,))
             continue
         n = c["name"]
-        if c["run"][0] not in dc.ALLOWED_EXE:
+        if c["run"][0] not in allowed:
             errs.append("validation command %s: %r is not an allowed executable" % (n, c["run"][0]))
         cwd = str(c.get("cwd", "."))
         if cwd != "." and not dc.safe_path(cwd):

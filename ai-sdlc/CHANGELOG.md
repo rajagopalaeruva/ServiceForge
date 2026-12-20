@@ -1,6 +1,11 @@
 # Framework changelog
 One entry per frozen release, newest first. The release name is a git tag and is also the single line of `ai-sdlc/VERSION`. A copy of this folder tells you which release it is by that file. Earlier changes (waves S0 to S4, run fix loops) are in the git history under the tags `pre-S0` to `fw-exp1`.
 
+## fw-final10 (2026-12-20)
+- Validation commands: the default executable list now includes `uv`, `poetry`, `pip`, `pnpm`, `yarn`, `bun`, `tox` and `nox`; a project can add tools with `validation_executables` in `project.yaml` (shells, `env`, `xargs` and anything with a path are refused; read from the committed file, checked by `migration check-config` and `discovery run-commands`).
+- New `aisdlc.py project detect [--out FILE]`: proposes a `project.yaml` from the build files (Maven, Gradle, npm with Vitest, Jest or Playwright, Python with uv, Poetry or pip, Go, Cargo, .NET). It prints a draft, or writes a new file, and never writes `project.yaml` itself.
+- Docs: `docs/INSTALL.md` explains the virtual environment and the allowed first words; `docs/ARCHITECTURE.md` describes the two additions.
+
 ## fw-final9 (2026-12-20)
 - Portability to other stacks: `scopes --check` ignores a `project` mark whose rule file is absent; `init --new` writes a `project.yaml` with commented `discovery_roots`, `discovery_exclude` and `validation_commands` examples; `discovery scan` names the dependencies in `requirements.txt` and `pyproject.toml`; `state init` without a number prints a usage line; stack words in the security baseline and the core steering are now examples.
 - Docs: "Project settings" in `docs/ARCHITECTURE.md`, with the list of files in `config/` that belong to one project; this changelog and `VERSION`; `docs/INSTALL.md` (install and update guide). Product names removed from the delivery and migration assessment guides (`paths --check` passes).

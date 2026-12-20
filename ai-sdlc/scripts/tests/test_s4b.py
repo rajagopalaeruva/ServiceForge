@@ -754,6 +754,21 @@ class TestRunCommands(Repo):
             with self.assertRaises(D.DiscoveryError, msg=why):
                 D.run_commands(self.root)
 
+    def test_project_extension_is_read_from_the_committed_file(self):
+        text = "validation_commands:\n  - name: tool\n    run: [\"zz-not-installed\"]\n"
+        write(self.root, D.PROJECT_FILE, text)
+        commit(self.root)
+        with self.assertRaises(D.DiscoveryError):  # not on the list
+            D.run_commands(self.root)
+        write(self.root, D.PROJECT_FILE, "validation_executables:\n  - zz-not-installed\n" + text)
+        commit(self.root)
+        row = D.run_commands(self.root, at="2026-12-09T10:00:00Z")["results"][0]
+        self.assertTrue(row.get("unavailable"))  # accepted, then not found on PATH
+        write(self.root, D.PROJECT_FILE, "validation_executables:\n  - bash\n" + text.replace("zz-not-installed", "bash"))
+        commit(self.root)
+        with self.assertRaises(D.DiscoveryError):
+            D.run_commands(self.root)
+
     def test_uncommitted_project_file_is_refused(self):
         write(self.root, D.PROJECT_FILE, PROJECT + "# edited\n")
         with self.assertRaises(D.DiscoveryError) as cm:

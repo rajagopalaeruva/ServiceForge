@@ -28,7 +28,25 @@ PROJECT_FILE = KNOW + "/development/project.yaml"
 MEMORY = "sdlc-docs/memory/memory_store.json"
 HISTORY = DDIR + "/history"
 # Executables a validation command may start (the list in project.yaml is read from the committed version, then checked against this).
-ALLOWED_EXE = ("mvn", "mvnw", "gradle", "gradlew", "npm", "npx", "node", "python", "py", "pytest", "dotnet", "go", "cargo", "make")
+ALLOWED_EXE = ("mvn", "mvnw", "gradle", "gradlew", "npm", "npx", "node", "python", "py", "pytest", "dotnet", "go", "cargo", "make",
+               "uv", "poetry", "pip", "pnpm", "yarn", "bun", "tox", "nox")
+# A project may add its own tools with `validation_executables` in project.yaml; shells and command runners never.
+SHELL_EXE = ("sh", "bash", "zsh", "dash", "fish", "csh", "ksh", "cmd", "powershell", "pwsh", "env", "xargs")
+
+
+def allowed_exes(pv):
+    """The default allowlist plus the project's `validation_executables` (plain names only; a shell or a path is refused)."""
+    extra = (pv or {}).get("validation_executables")
+    if extra is None:
+        return ALLOWED_EXE
+    if not isinstance(extra, list) or not all(isinstance(x, str) for x in extra):
+        raise DiscoveryError("%s: 'validation_executables' must be a list of executable names" % PROJECT_FILE)
+    for x in extra:
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]*", x):
+            raise DiscoveryError("%s: validation_executables: %r is not a plain executable name (no path, no spaces)" % (PROJECT_FILE, x))
+        if re.sub(r"\.(exe|cmd|bat|com)$", "", x.lower()) in SHELL_EXE:
+            raise DiscoveryError("%s: validation_executables: %r is a shell or command runner and is never allowed" % (PROJECT_FILE, x))
+    return ALLOWED_EXE + tuple(x for x in extra if x not in ALLOWED_EXE)
 
 MAKER_STATUS = ("Discovered", "Inferred", "Unknown")
 EFFECTIVE = ("Human Approved", "Validated", "Discovered", "Inferred", "Unknown")
@@ -961,9 +979,11 @@ def run_commands(root, at=None, out=None):
     if not blob:
         raise DiscoveryError("%s is not committed; commands are read from the committed version only" % PROJECT_FILE)
     try:
-        cmds = (loads(blob[1].decode("utf-8-sig")) or {}).get("validation_commands")
+        committed = loads(blob[1].decode("utf-8-sig")) or {}
     except YamlError as e:
         raise DiscoveryError("%s: %s" % (PROJECT_FILE, e))
+    cmds = committed.get("validation_commands")
+    allowed = allowed_exes(committed)  # committed version only, like the commands
     if not isinstance(cmds, list) or not cmds:
         raise DiscoveryError("%s needs a non-empty list 'validation_commands'" % PROJECT_FILE)
     dirty = [ln for ln in git(root, "status", "--porcelain").stdout.splitlines()
@@ -984,8 +1004,8 @@ def run_commands(root, at=None, out=None):
         if not isinstance(c, dict) or not isinstance(c.get("run"), list) or not c["run"] or not all(isinstance(x, str) for x in c["run"]) or not c.get("name"):
             raise DiscoveryError("each validation command needs name and run (a list of words), got %r" % (c,))
         exe = c["run"][0]
-        if exe not in ALLOWED_EXE:
-            raise DiscoveryError("validation command %s: %r is not an allowed executable %s" % (c["name"], exe, list(ALLOWED_EXE)))
+        if exe not in allowed:
+            raise DiscoveryError("validation command %s: %r is not an allowed executable %s (a project can add tools with validation_executables in project.yaml)" % (c["name"], exe, list(allowed)))
         cwd = str(c.get("cwd", "."))
         if cwd != "." and not safe_path(cwd):
             raise DiscoveryError("validation command %s: cwd %r is not project-relative" % (c["name"], cwd))

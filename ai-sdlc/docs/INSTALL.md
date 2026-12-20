@@ -31,6 +31,7 @@ Run from the repo root (the folder that holds `ai-sdlc/` and `.git`):
 ## 5. Settings outside the framework folder
 - Run `git config core.hooksPath .githooks` once per clone to turn on the pre-push scan.
 - Add to `.gitignore`: `/sdlc-docs/usage-log.md` and `/sdlc-docs/.usage-log-*.tmp` (written by the usage hook every turn) and `/ai-sdlc/tools/memory_pipeline/node_modules/`.
+- Python projects with a virtual environment: `validation_commands` start `python`, `npm` and so on from PATH, with no shell. Activate the environment (for example `backend\.venv\Scripts\Activate.ps1`) in the terminal or IDE session before an agent runs `discovery run-commands` or the tests, or the commands use the wrong Python. The first word must be on the allowed list (`python`, `pytest`, `npm`, `npx`, `node`, `mvn`, `mvnw`, `gradle`, `gradlew`, `dotnet`, `go`, `cargo`, `make`, `py`); tools such as `uv run` or `poetry run` are refused, so call `python -m pytest`.
 - Copilot: check once that the guard hook fires (the path to `pipeline.py` is in `.github/hooks`).
 - `ai-sdlc/config/product-tokens.txt`, `product-exclusions.txt` and `scope-marks.yaml` hold values of one project (the first project's, in the copy you take). Edit them for your project or empty them before the first push; `scopes --check` ignores a project mark whose rule file is absent. The list of files that are yours is in `ai-sdlc/docs/ARCHITECTURE.md`, section "Files in `ai-sdlc/` that belong to one project".
 

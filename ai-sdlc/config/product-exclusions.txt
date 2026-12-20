@@ -9,6 +9,7 @@ ai-sdlc/config/*   # the check's own config lists the product tokens and the pro
 ai-sdlc/stages/migration/targets/*   # target guides name the first project's source files as examples (java-21, spring-boot-4, react)
 ai-sdlc/scripts/pipeline_tools/traceability.py   # the default test folders of the first project; project.yaml tester_write_paths adds the project's own
 ai-sdlc/scripts/tests/test_pipeline_tools.py   # test fixture paths
+ai-sdlc/scripts/tests/test_detect.py   # fixture repositories with typical folder names
 ai-sdlc/scripts/tests/test_score_arm.py   # test fixture ids from the replay data
 ai-sdlc/tools/memory_pipeline/demo/*   # demo text from the replay data
 ai-sdlc/docs/path-map.md   # history of moves

@@ -7,6 +7,7 @@
   python ai-sdlc/scripts/aisdlc.py stages --check
   python ai-sdlc/scripts/aisdlc.py discovery check|status|scan|approve|baseline|impact|run-commands [--root DIR]   (KADR-002)
        python ai-sdlc/scripts/aisdlc.py migration check-config [--root DIR]   (F5-9, F5-18, F5-23)
+  python ai-sdlc/scripts/aisdlc.py project detect [--root DIR] [--out FILE]   propose a project.yaml from the build files (a draft, never written over project.yaml)
   python ai-sdlc/scripts/aisdlc.py state <command> [id] --root DIR   (ADR-015; commands in the ADR, D-6)
 
 Optional --kit DIR points at another ai-sdlc folder (used by the tests).
@@ -27,6 +28,7 @@ from aisdlc_lib import state as st  # noqa: E402
 from aisdlc_lib import discovery as dc  # noqa: E402
 from aisdlc_lib import card as cd  # noqa: E402
 from aisdlc_lib import config_check as cc  # noqa: E402
+from aisdlc_lib import detect as dt  # noqa: E402
 from aisdlc_lib.miniyaml import YamlError, loads  # noqa: E402
 from pipeline_tools import trace as tr  # noqa: E402  (trace of a run, fix loop 2 group G; standard library only)
 
@@ -1005,6 +1007,28 @@ def cmd_migration(args, kit):
     return 1 if errs else 0
 
 
+def cmd_project(args, kit):
+    """project detect: print a proposed project.yaml, or write it to --out (never to project.yaml, never over an existing file)."""
+    root = Path(args.root).resolve()
+    text, notes = dt.detect(root)
+    if args.out:
+        target = (root / args.out) if not Path(args.out).is_absolute() else Path(args.out)
+        if target.resolve() == (root / dc.PROJECT_FILE).resolve():
+            print("project detect: --out may not be project.yaml itself; write a draft, review it, then save it as project.yaml")
+            return 1
+        if target.exists():
+            print(f"project detect: {target} exists; it is never overwritten")
+            return 1
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8", newline="\n")
+        print(f"project detect: wrote {target}")
+    else:
+        print(text, end="")
+    for n in notes:
+        print("note: " + n, file=sys.stderr if not args.out else sys.stdout)
+    return 0
+
+
 def check_policy(pol, wfs):
     errs = []
     if not isinstance(pol, dict) or pol.get("version") != 1:
@@ -1119,11 +1143,15 @@ def main(argv=None):
     m = sub.add_parser("migration")
     m.add_argument("command", choices=["check-config"])
     m.add_argument("--root", default=".")
+    j = sub.add_parser("project")
+    j.add_argument("command", choices=["detect"])
+    j.add_argument("--root", default=".")
+    j.add_argument("--out")
     args = ap.parse_args(argv)
     kit = Path(args.kit)
     return {"init": cmd_init, "policy": cmd_policy, "scopes": cmd_scopes,
             "workflows": cmd_workflows, "state": cmd_state, "stages": cmd_stages,
-            "discovery": cmd_discovery, "migration": cmd_migration}[args.cmd](args, kit)
+            "discovery": cmd_discovery, "migration": cmd_migration, "project": cmd_project}[args.cmd](args, kit)
 
 
 if __name__ == "__main__":
