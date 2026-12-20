@@ -8,6 +8,7 @@
            untracked files under a build or test output folder that .gitignore does not cover (F5-18).
 Exit 1 on an error, 0 otherwise (warnings are printed, not blocking).
 """
+import re
 import subprocess
 from pathlib import Path
 
@@ -76,6 +77,17 @@ def check_config(root):
             errs.append("validation command %s: cwd %r is not project-relative" % (n, cwd))
         elif not (root / cwd).is_dir():
             errs.append("validation command %s: cwd folder %r does not exist (stale after the migration? F5-23)" % (n, cwd))
+    for c in cmds:  # a `count` pattern needs the named groups, or run-commands records no totals and says nothing
+        if isinstance(c, dict) and c.get("count") is not None and c.get("name"):
+            try:
+                groups = re.compile(str(c["count"]), re.M).groupindex
+            except re.error as e:
+                errs.append("validation command %s: invalid count pattern (%s)" % (c["name"], e))
+                continue
+            missing = [g for g in dc.COUNT_GROUPS if g not in groups]
+            if missing:
+                warns.append("validation command %s: count has no named group %s; no test totals are recorded (use (?P<tests>..), (?P<failures>..), (?P<skipped>..))"
+                             % (c["name"], ", ".join(missing)))
     for n in quiet_without_count(cmds):
         warns.append("validation command %s: -q hides the totals line and there is no `count` pattern; remove -q or add `count` (F5-9)" % n)
     try:

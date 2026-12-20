@@ -82,7 +82,7 @@ class CheckConfig(unittest.TestCase):
         self.assertIn("CONFIG OK (1 warning)", out)
 
     def test_count_pattern_silences_quiet_warning(self):
-        d, root = make(GOOD.replace('"-B", "test"', '"-q", "-B", "test"') + "    count: 'x'\n")
+        d, root = make(GOOD.replace('"-B", "test"', '"-q", "-B", "test"') + "    count: '(?P<tests>\\d+) (?P<failures>\\d+) (?P<skipped>\\d+)'\n")
         with d:
             code, out = run_cli(root)
         self.assertEqual(code, 0)
@@ -95,6 +95,24 @@ class CheckConfig(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("not an allowed executable", out)
         self.assertIn("discovery_roots: 'nowhere' does not exist", out)
+
+    def test_count_pattern_needs_the_three_named_groups(self):
+        good = r"'Tests run: (?P<tests>\d+), Failures: (?P<failures>\d+), Errors: \d+, Skipped: (?P<skipped>\d+)$'"
+        for count, expect in ((r"'(\d+) passed'", "no named group tests, failures, skipped"),
+                              (r"'(?P<tests>\d+) passed'", "no named group failures, skipped"), (good, None)):
+            d, root = make(GOOD + "    count: " + count + "\n")
+            with d:
+                code, out = run_cli(root)
+            self.assertEqual(code, 0, out)
+            if expect:
+                self.assertIn(expect, out)
+            else:
+                self.assertNotIn("warning", out)
+        d, root = make(GOOD + "    count: '(unclosed'\n")
+        with d:
+            code, out = run_cli(root)
+        self.assertEqual(code, 1)
+        self.assertIn("invalid count pattern", out)
 
     def test_uv_and_other_runners_are_allowed_by_default(self):
         for tool in ("uv", "poetry", "pnpm", "yarn"):

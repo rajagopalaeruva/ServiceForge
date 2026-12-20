@@ -15,6 +15,9 @@ SKIP_TOP = {"ai-sdlc", "sdlc-docs", ".git", ".github", ".githooks", ".kiro", ".c
 OUTPUT_DIRS = ("node_modules", "dist", "build", "target", ".venv", "venv", "test-results", "playwright-report", ".angular")
 TEST_FILE = re.compile(r"(\.(spec|test)\.[jt]sx?$)|((^|/)test_[^/]*\.py$)|(_test\.py$)|(Test\.java$)|(_test\.go$)")
 TEST_DIR = {"test", "tests", "__tests__", "e2e", "spec", "specs"}
+# `count` needs the named groups tests, failures and skipped (discovery.COUNT_GROUPS), or no counts are recorded. Only the Maven
+# surefire summary line has a fixed shape with all three, so it is the only pattern proposed.
+MAVEN_COUNT = r"Tests run: (?P<tests>\d+), Failures: (?P<failures>\d+), Errors: \d+, Skipped: (?P<skipped>\d+)$"
 
 
 def _files(root):
@@ -43,10 +46,9 @@ def _node_commands(root, d, label):
     out = []
     pw = "@playwright/test" in deps or "playwright" in deps
     if pw:
-        out.append({"name": label + "-playwright", "cwd": d, "run": ["npx", "playwright", "test"], "timeout": 900, "count": r"(\d+) passed"})
+        out.append({"name": label + "-playwright", "cwd": d, "run": ["npx", "playwright", "test"], "timeout": 900, "count": None})
     elif "test" in scripts:
-        count = r"Tests\s+(\d+) passed" if "vitest" in deps else (r"Tests:\s+(\d+) passed" if "jest" in deps else None)
-        out.append({"name": label + "-tests", "cwd": d, "run": ["npm", "test"], "timeout": 600, "count": count})
+        out.append({"name": label + "-tests", "cwd": d, "run": ["npm", "test"], "timeout": 600, "count": None})
     if "build" in scripts and not pw:
         out.append({"name": label + "-build", "cwd": d, "run": ["npm", "run", "build"], "timeout": 600})
     return out
@@ -64,7 +66,7 @@ def _python_commands(root, d, label, files):
         run = ["poetry", "run", "pytest"]
     else:
         run = ["python", "-m", "pytest"]
-    return [{"name": label + "-tests", "cwd": d, "run": run, "timeout": 600, "count": r"(\d+) passed"}]
+    return [{"name": label + "-tests", "cwd": d, "run": run, "timeout": 600, "count": None}]
 
 
 def detect(root):
@@ -83,7 +85,7 @@ def detect(root):
     for d, bases in sorted(dirs.items()):
         label = (d.replace("/", "-") or "app")
         if "pom.xml" in bases:
-            cmds.append({"name": label + "-tests", "cwd": d, "run": ["mvn", "-B", "test"], "timeout": 1200, "count": None})
+            cmds.append({"name": label + "-tests", "cwd": d, "run": ["mvn", "-B", "test"], "timeout": 1200, "count": MAVEN_COUNT})
         if bases & {"build.gradle", "build.gradle.kts"}:
             cmds.append({"name": label + "-tests", "cwd": d, "run": ["gradle", "test"], "timeout": 1200, "count": None})
         if "package.json" in bases:
@@ -143,7 +145,9 @@ def detect(root):
     if extra:
         out += ["", "# These tools are not on the default list, so they are named here (shells are never allowed)."]
         out += ["validation_executables:"] + ["  - " + e for e in extra]
-    out += ["", "validation_commands:"]
+    out += ["", "# A command may carry `count`: a regex with the named groups (?P<tests>..), (?P<failures>..) and (?P<skipped>..) that matches the tool's",
+            "# summary line, so the test totals are recorded. None is proposed here unless the tool's line has a fixed shape (Maven)."]
+    out += ["validation_commands:"]
     for c in cmds:
         out.append("  - name: " + c["name"])
         if c["cwd"]:

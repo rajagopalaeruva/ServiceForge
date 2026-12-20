@@ -9,6 +9,7 @@ The effective status of a fact (Validated, Human Approved) is computed from the 
 """
 import calendar
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -1015,7 +1016,8 @@ def run_commands(root, at=None, out=None):
             if not found:
                 raise FileNotFoundError(exe)
             p = subprocess.run([found] + c["run"][1:], cwd=str(root / cwd), capture_output=True, text=True, encoding="utf-8", errors="replace",
-                               stdin=subprocess.DEVNULL, timeout=int(c.get("timeout", 900)))
+                               stdin=subprocess.DEVNULL, timeout=int(c.get("timeout", 900)),
+                               env={**{k: v for k, v in os.environ.items() if k != "FORCE_COLOR"}, "NO_COLOR": "1"})  # no ANSI colour codes in the recorded tail
             row = {"name": c["name"], "command": c["run"], "cwd": cwd, "exit_code": p.returncode, "seconds": round(time.time() - t0, 1),
                    "tail": (p.stdout + p.stderr).strip().splitlines()[-20:]}
             if c["name"] in patterns:

@@ -797,6 +797,12 @@ class TestRunCommandsCounts(Repo):
         doc = D.run_commands(self.root)
         self.assertEqual(doc["results"][0]["counts"], {"tests": 5, "failures": 1, "skipped": 2})
 
+    def test_commands_run_with_no_color_so_the_tail_has_no_escape_codes(self):
+        self.project()
+        write(self.root, "server/fake_maven.py", "import os\nprint(os.environ.get('NO_COLOR'), os.environ.get('FORCE_COLOR'))\n")
+        commit(self.root)
+        self.assertEqual(D.run_commands(self.root)["results"][0]["tail"], ["1 None"])
+
     def test_no_pattern_no_counts_key(self):
         self.project()
         self.assertNotIn("counts", D.run_commands(self.root)["results"][0])

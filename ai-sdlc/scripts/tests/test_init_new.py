@@ -52,7 +52,7 @@ class InitNew(unittest.TestCase):
         cmds = doc["validation_commands"]
         self.assertEqual([c["name"] for c in cmds], ["unit-tests", "frontend-tests"])
         self.assertEqual(cmds[0]["run"], ["python", "-m", "unittest"])
-        self.assertEqual(cmds[0]["count"], r"Ran (\d+) tests")
+        self.assertEqual(cmds[0]["timeout"], 600)
         self.assertEqual(cmds[1]["cwd"], "frontend")
 
     def test_agents_md_has_the_markers_and_the_framework_block(self):

@@ -1,6 +1,10 @@
 # Framework changelog
 One entry per frozen release, newest first. The release name is a git tag and is also the single line of `ai-sdlc/VERSION`. A copy of this folder tells you which release it is by that file. Earlier changes (waves S0 to S4, run fix loops) are in the git history under the tags `pre-S0` to `fw-exp1`.
 
+## fw-final11 (2026-12-20)
+- `count` patterns: `migration check-config` now warns when a `count` regex lacks one of the named groups `tests`, `failures`, `skipped` (without all three `run-commands` records no totals and said nothing) and errors on an invalid regex. The `init --new` template and `docs/ARCHITECTURE.md` describe the named groups (they said "first group", which was wrong). `project detect` proposes a `count` only for Maven.
+- `discovery run-commands` runs each command with `NO_COLOR=1` and without `FORCE_COLOR`, so the recorded output tail has no ANSI escape codes.
+
 ## fw-final10 (2026-12-20)
 - Validation commands: the default executable list now includes `uv`, `poetry`, `pip`, `pnpm`, `yarn`, `bun`, `tox` and `nox`; a project can add tools with `validation_executables` in `project.yaml` (shells, `env`, `xargs` and anything with a path are refused; read from the committed file, checked by `migration check-config` and `discovery run-commands`).
 - New `aisdlc.py project detect [--out FILE]`: proposes a `project.yaml` from the build files (Maven, Gradle, npm with Vitest, Jest or Playwright, Python with uv, Poetry or pip, Go, Cargo, .NET). It prints a draft, or writes a new file, and never writes `project.yaml` itself.

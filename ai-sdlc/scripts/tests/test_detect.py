@@ -1,6 +1,7 @@
 """project detect: a proposed project.yaml from the build files, and the `validation_executables` extension is tested in test_config_check and test_s4b."""
 import contextlib
 import io
+import re
 import subprocess
 import sys
 import tempfile
@@ -50,9 +51,9 @@ class Detect(unittest.TestCase):
             by = {c["name"]: c for c in doc["validation_commands"]}
             self.assertEqual(by["backend-tests"]["run"], ["uv", "run", "pytest"])
             self.assertEqual(by["backend-tests"]["cwd"], "backend")
-            self.assertEqual(by["backend-tests"]["count"], r"(\d+) passed")
+            self.assertNotIn("count", by["backend-tests"])  # no pattern with the three named groups can be proposed for pytest
             self.assertEqual(by["frontend-tests"]["run"], ["npm", "test"])
-            self.assertEqual(by["frontend-tests"]["count"], r"Tests\s+(\d+) passed")
+            self.assertNotIn("count", by["frontend-tests"])
             self.assertEqual(by["frontend-build"]["run"], ["npm", "run", "build"])
             self.assertEqual(by["e2e-playwright"]["run"], ["npx", "playwright", "test"])
             self.assertEqual(sorted(doc["tester_write_paths"]), ["backend/tests", "e2e", "frontend/src"])
@@ -81,7 +82,10 @@ class Detect(unittest.TestCase):
             doc = loads(dt.detect(root)[0])
             by = {c["name"]: c for c in doc["validation_commands"]}
             self.assertEqual(by["backend-tests"]["run"], ["mvn", "-B", "test"])
-            self.assertEqual(by["frontend-tests"]["count"], r"Tests:\s+(\d+) passed")
+            self.assertNotIn("count", by["frontend-tests"])
+            count = by["backend-tests"]["count"]  # Maven: the surefire summary line, all three named groups
+            self.assertEqual(sorted(re.compile(count).groupindex), ["failures", "skipped", "tests"])
+            self.assertEqual(re.search(count, "Tests run: 5, Failures: 1, Errors: 0, Skipped: 2", re.M).groupdict(), {"tests": "5", "failures": "1", "skipped": "2"})
             self.assertIn("backend/src/test", doc["tester_write_paths"])
 
     def test_output_folders_are_excluded_and_framework_folders_skipped(self):
