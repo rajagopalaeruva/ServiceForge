@@ -90,6 +90,32 @@ class InitNew(unittest.TestCase):
         self.assertIn("created nothing", out)
         self.assertIn("0 written", out)
 
+    def test_starter_pushscan_allow_is_written_and_valid(self):  # R-9
+        from pipeline_tools import push
+        code, out = self.new()
+        self.assertEqual(code, 0, out)
+        data = (self.root / ".pushscan-allow").read_bytes()
+        self.assertEqual(data, aisdlc.NEW_PUSHSCAN_ALLOW.encode("utf-8"))
+        entries, globs = push.parse_allow(data)
+        self.assertEqual(entries, {})
+        self.assertEqual(len(globs), 5)
+        self.assertIn("ai-sdlc/tools/memory_pipeline/test/*", globs)
+
+    def test_starter_pushscan_allow_lines_are_in_the_home_repository_file(self):  # R-9: one list, not two
+        home = (REPO / ".pushscan-allow").read_text(encoding="utf-8").split("\n") if (REPO / ".pushscan-allow").is_file() else None
+        if home is None:
+            self.skipTest("no .pushscan-allow in this checkout")
+        for line in aisdlc.NEW_PUSHSCAN_ALLOW.split("\n"):
+            if line and not line.startswith("#"):
+                self.assertIn(line, [h.strip() for h in home], line)
+
+    def test_existing_pushscan_allow_is_kept(self):  # R-9
+        (self.root / ".pushscan-allow").write_bytes(b"# mine\n")
+        code, out = self.new()
+        self.assertEqual(code, 0, out)
+        self.assertEqual((self.root / ".pushscan-allow").read_bytes(), b"# mine\n")
+        self.assertIn(".pushscan-allow", out.split("kept existing")[1])
+
     def test_init_check_passes_after_new(self):
         self.new()
         code, out = run("init", "--check", "--root", str(self.root))

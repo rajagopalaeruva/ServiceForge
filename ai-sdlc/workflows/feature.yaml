@@ -4,6 +4,7 @@
 # 0.4.0 (KADR-003): delivery stages commit, push-review, pull-request after review.
 # 0.5.0 (loop 2, A1): stage key `findings:` names the files the gate card reads for review rows (folder-relative paths, or adr).
 # Run 7 (F7-2, F7-5), no version bump (a reading hint only): the review stage reads plan.md (where the reviewer writes its rows, section 6) and the optional review/code-review.md.
+# fw-final12 (F11-15), no version bump: the test stage reads test-report.md (the tester's defect table, ids RV-n) besides spec.md, the host of its test-evidence section (a `findings:` key replaces the host, so spec.md is named again).
 id: feature
 version: 0.5.0
 status: active
@@ -113,6 +114,9 @@ stages:
     checker: null
     gate: "gate --role Tester"
     approval: true
+    findings:
+      - spec.md
+      - test-report.md
     guides:
       - testing/build-and-test.md
     outputs:

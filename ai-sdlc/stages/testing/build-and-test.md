@@ -35,7 +35,10 @@ Create under `sdlc-docs/state/workflows/<workflow-id>/testing/`:
 
 ### Step 4: Report verification honestly
 State what passed, what failed and was fixed, and anything that could not be
-verified (e.g. missing environment or dependencies).
+verified (e.g. missing environment or dependencies). In a feature workflow the
+defects go in `test-report.md` of the workflow folder as a table with the columns
+`ID`, `Severity`, `Item`, `Comment` and `Status` and ids `RV-n`; the gate card of the
+`test` stage reads that file and counts only `RV-n` and `DR-n` rows.
 
 ### Step 5: Update state
 Mark Build and Test complete in the workflow's `state.json` (the orchestrator records it with `aisdlc.py state ...`; a maker reports the result instead).

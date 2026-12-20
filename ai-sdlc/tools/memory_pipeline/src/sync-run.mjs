@@ -20,6 +20,9 @@ function log(line) {
   } catch { /* logging must not fail the run */ }
 }
 
+// F11-10: memory is not set up in this repo (no sources file): do nothing, take no lock, write no log, create no folder.
+if (!fs.existsSync(EXTRACT_SOURCES_FILE)) process.exit(0);
+
 const started = Date.now();
 const lockToken = takeLock(SYNC_LOCK_FILE, { maxAgeMs: SYNC_LOCK_MAX_AGE_MS, onStale: age => log(`removed stale lock (${Math.round(age / 1000)} s old)`) });
 if (!lockToken) {

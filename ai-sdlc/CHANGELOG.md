@@ -1,6 +1,13 @@
 # Framework changelog
 One entry per frozen release, newest first. The release name is a git tag and is also the single line of `ai-sdlc/VERSION`. A copy of this folder tells you which release it is by that file. Earlier changes (waves S0 to S4, run fix loops) are in the git history under the tags `pre-S0` to `fw-exp1`.
 
+## fw-final12 (2026-12-20)
+- `init --new` also writes a starter `.pushscan-allow` (the five framework fixture paths; an existing file is kept), so the first push of a new install is not blocked by the framework's own fake secrets (R-9). `docs/INSTALL.md` says so and adds the `origin` and `origin/HEAD` requirement of the delivery stages (R-10).
+- `state approve` is refused while a plan task of that stage is `Todo` or `Doing`, because a task set `Built` afterwards is never `Verified` (F11-17); `--accept-open-tasks "<reason>"` (15 characters or more) overrides it and writes the reason to `audit.md`. The orchestrator text says to set tasks `Built` before the approve. `tester-agent.md` no longer tells the tester to set tasks `Verified`.
+- Gate card: at `requirements` it lists the AC and EC ids of `spec.md` (F11-2). The `test` stage now has `findings: [test-report.md]` (no workflow version bump) and the tester writes its defect table there with `RV-n` ids, so the test card counts open Majors (F11-15).
+- The memory-sync hook worker exits at once, without a lock, log line or folder, when the memory sources file does not exist (F11-10).
+- Guides: `pull-request.md` gives a `gh` command only when `origin` is a GitHub URL (F11-21) and allows `metrics.md` and untracked run files in `git status` (F11-22); `state-and-audit.md` and the metrics example say where the `Sub-agents` line is written (F11-6).
+
 ## fw-final11 (2026-12-20)
 - `count` patterns: `migration check-config` now warns when a `count` regex lacks one of the named groups `tests`, `failures`, `skipped` (without all three `run-commands` records no totals and said nothing) and errors on an invalid regex. The `init --new` template and `docs/ARCHITECTURE.md` describe the named groups (they said "first group", which was wrong). `project detect` proposes a `count` only for Maven.
 - `discovery run-commands` runs each command with `NO_COLOR=1` and without `FORCE_COLOR`, so the recorded output tail has no ANSI escape codes.

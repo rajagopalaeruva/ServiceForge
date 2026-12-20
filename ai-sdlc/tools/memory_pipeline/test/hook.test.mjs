@@ -55,6 +55,18 @@ async function waitFor(cond, ms = 25000) {
 
 const results = log => log.split("\n").filter(l => / json: /.test(l));
 
+describe("F11-10: memory not set up", () => {
+  it("does nothing when the sources file is missing: no log, no lock, no folder", () => {
+    const s = newState();
+    const dir = path.join(s.dir, "never-created");
+    const r = spawnSync(process.execPath, [path.join(PIPELINE_DIR, "src", "sync-run.mjs")], {
+      env: { ...process.env, MEMORY_STATE_DIR: dir, MEMORY_SOURCES_FILE: path.join(s.dir, "no-such-sources.json") }, timeout: 15000,
+    });
+    assert.equal(r.status, 0);
+    assert.ok(!fs.existsSync(dir), "the memory folder must not be created");
+  });
+});
+
 describe("M-9: Stop hook (background sync)", () => {
   it("returns at once even when the writer is slow, then the writer finishes on its own", async () => {
     const s = newState();
@@ -113,7 +125,9 @@ describe("M-9: Stop hook (background sync)", () => {
 
   it("a failing writer cannot fail the hook: it exits 0, logs the error and releases the lock", async () => {
     const s = newState();
-    const r = launch(s, { MEMORY_SOURCES_FILE: path.join(s.dir, "does-not-exist.json") });
+    const broken = path.join(s.dir, "broken-sources.json");   // present but not JSON: the writer fails (a missing file is F11-10: nothing to do)
+    fs.writeFileSync(broken, "{ not json");
+    const r = launch(s, { MEMORY_SOURCES_FILE: broken });
     assert.equal(r.status, 0);
     assert.ok(await waitFor(() => /ERROR/.test(s.log())), s.log());
     assert.ok(await waitFor(() => !fs.existsSync(s.lock)), "lock was left behind after an error");

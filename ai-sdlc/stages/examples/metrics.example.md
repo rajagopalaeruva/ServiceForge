@@ -15,7 +15,7 @@ Never treat these sample values as benchmark evidence. Replace with measurements
 - Credits: 3.42 (from usage-log at 2026-12-12 15:31:00 UTC, 4 sessions)
 - Index status: fresh
 ```
-The `Credits` line is read from `sdlc-docs/usage-log.md` when the block is written and can be stale (later turns, rework). It is `unavailable` when there is no log or no row for the stage. Run `python ai-sdlc/scripts/pipeline.py usage-log` by hand first for a fresh number.
+The `Credits` line is read from `sdlc-docs/usage-log.md` when the block is written and can be stale (later turns, rework). It is `unavailable` when there is no log or no row for the stage. Run `python ai-sdlc/scripts/pipeline.py usage-log` by hand first for a fresh number. The stage blocks hold no sub-agent line: `Sub-agents: n, delegated credits x` is written once, in the `## Trace summary` block, when the workflow is `done`.
 
 ## Measurement rules
 

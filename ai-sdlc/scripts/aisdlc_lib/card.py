@@ -273,6 +273,27 @@ def _foreign_id_notes(findings, optional=()):
     return notes
 
 
+SPEC_ID_ROW = re.compile(r"^\|\s*(AC|EC)-(\d+)\s*\|", re.I)  # the same row shape traceability reads
+
+
+def _spec_id_lines(folder, stage_id):
+    """F11-2: at requirements the card names the AC and EC ids of spec.md, so the owner sees what the gate covers.
+    Returns [] at other stages or when the spec is missing or has no such rows."""
+    p = Path(folder) / "spec.md"
+    if stage_id != "requirements" or not p.is_file():
+        return []
+    ids = {"AC": [], "EC": []}
+    for line in _text(p).split("\n"):
+        m = SPEC_ID_ROW.match(line)
+        if m and int(m.group(2)) not in ids[m.group(1).upper()]:
+            ids[m.group(1).upper()].append(int(m.group(2)))
+    out = []
+    for kind, label in (("AC", "Acceptance criteria"), ("EC", "Edge cases")):
+        n = sorted(ids[kind])
+        out.append(f"{label} in spec.md ({len(n)}): " + (", ".join(f"{kind}-{i}" for i in n) if n else "none found"))
+    return out
+
+
 def _short(text, n=110):
     t = re.sub(r"\s+", " ", text.replace("\\|", "|")).strip()
     return t if len(t) <= n else t[: n - 3] + "..."
@@ -404,6 +425,7 @@ def _card(args, kit, root, adr_dir, folder, s):
         if n_rev == 0 and prior:
             line = f"Review of this version: STALE, the artifact changed after v{prior[-1]['k']} was reviewed; counts below may be from the older version"
         out.append(line)
+    out += _spec_id_lines(folder, stage_id)
     if not found_table:
         out.append("Findings: not checked (no RV or DR review table found)")
     for k in ("blocker", "major", "question"):

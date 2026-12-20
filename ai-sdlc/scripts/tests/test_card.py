@@ -231,7 +231,7 @@ class Sources(CardBase):
             _, out = self.card("test")
         self.assertIn("not tracked", out)
         self.assertIn("Open Majors (1):", out)
-        self.assertIn("no snapshot", out)
+        # fw-final12: the test stage names spec.md in `findings:`, so the "lives in spec.md" note is no longer printed; no snapshot is the point
         self.assertFalse((self.folder / "gates" / "ledger.json").exists())
 
     def test_product_stage_is_not_tracked(self):
@@ -517,6 +517,43 @@ class Safety(CardBase):
         self.spec("a\nb\n")
         self.card("requirements", "--dry-run")
         self.assertFalse((self.folder / "gates" / "requirements-2.diff").exists())
+
+
+class Fw12Cards(CardBase):
+    def test_f11_2_requirements_card_lists_the_ac_and_ec_ids(self):
+        self.spec("# Spec\n| ID | Criterion |\n|---|---|\n| AC-1 | a |\n| AC-2 | b |\n| AC-10 | c |\n| AC-2 | dup |\n| EC-1 | e |\n| FR-1 | not a criterion |\n")
+        _, out = self.card("requirements")
+        self.assertIn("Acceptance criteria in spec.md (3): AC-1, AC-2, AC-10", out)
+        self.assertIn("Edge cases in spec.md (1): EC-1", out)
+
+    def test_f11_2_ids_are_listed_only_at_requirements_and_a_spec_without_rows_says_so(self):
+        self.spec("# Spec\n| AC-1 | a |\n")
+        _, out = self.card("test")
+        self.assertNotIn("Acceptance criteria in spec.md", out)
+        self.spec("# Spec\nno rows\n")
+        _, out = self.card("requirements")
+        self.assertIn("Acceptance criteria in spec.md (0): none found", out)
+        self.assertIn("Edge cases in spec.md (0): none found", out)
+
+    def test_f11_15_test_card_reads_the_defect_table_in_test_report(self):
+        (self.folder / "test-report.md").write_text("# Test report\n" + HEAD + row("RV-1", "Major", "Open", "Lock proof")
+                                                    + row("RV-2", "Minor", "Resolved"), encoding="utf-8")
+        _, out = self.card("test")
+        self.assertIn("Open Majors (1):", out)
+        self.assertIn("RV-1", out)
+        self.assertNotIn("Result: NOT CHECKED", out)
+
+    def test_f11_15_a_missing_test_report_is_not_checked_not_a_parse_problem(self):
+        _, out = self.card("test")
+        self.assertIn("Findings: not checked (no RV or DR review table found)", out)
+        self.assertNotIn("file missing", out)
+        self.assertNotIn("Parse problem", out)
+
+    def test_f11_15_other_ids_in_test_report_are_named_as_not_counted(self):
+        (self.folder / "test-report.md").write_text("# Test report\n" + HEAD + row("D-1", "Major", "Open"), encoding="utf-8")
+        _, out = self.card("test")
+        self.assertIn("NOT counted", out)
+        self.assertIn("D-1", out)
 
 
 if __name__ == "__main__":

@@ -18,6 +18,7 @@ from aisdlc_lib import state as S  # noqa: E402
 KIT = HERE.parents[1]  # ai-sdlc/
 T0 = "2026-12-13T10:00:00Z"
 T1 = "2026-12-13T11:00:00Z"
+OT = "owner accepts the open test task for this fixture"  # F11-17: approve needs a reason while a task of the stage is not Built
 NR = "fixture has no tests; the card is NOT READY and is not under test here"  # F6-5: approve needs a reason on a NOT READY card
 
 PLAN_HEAD = ("| ID | Task | Covers | Depends on | Owner | Inputs | Output | Done check | Human gate | Status | Stage |\n"
@@ -293,7 +294,7 @@ class A2TaskStatus(Base):
         self.advance_to("test")
         from unittest import mock
         with mock.patch.object(S, "verify_tasks", side_effect=OSError("locked")):
-            code, out = self.state("approve", "--stage", "test", "--by", "Owner", "--accept-not-ready", NR)
+            code, out = self.state("approve", "--stage", "test", "--by", "Owner", "--accept-not-ready", NR, "--accept-open-tasks", OT)
         self.assertEqual(code, 0, out)
         self.assertIn("WARNING: the approval is recorded", out)
         self.assertEqual(next(x for x in self.load()["stages"] if x["id"] == "test")["status"], "done")
@@ -321,7 +322,7 @@ class A2TaskStatus(Base):
     def test_approve_of_test_verifies_built_tasks_of_that_stage_only(self):
         p = self.plan(self.ROWS + "| T-3 | f | FR-3 | none | Dev | x | y | z | no | Built | build |\n")
         self.advance_to("test")
-        code, out = self.state("approve", "--stage", "test", "--by", "Owner", "--accept-not-ready", NR)
+        code, out = self.state("approve", "--stage", "test", "--by", "Owner", "--accept-not-ready", NR, "--accept-open-tasks", OT)
         self.assertEqual(code, 0, out)
         self.assertIn("tasks Verified by this approval: T-7", out)
         self.assertIn("not Built, left as they are: T-8", out)
@@ -352,9 +353,41 @@ class A2TaskStatus(Base):
         head = "| ID | Task | Covers | Depends on | Owner | Inputs | Output | Done check | Human gate | Status |\n|---|---|---|---|---|---|---|---|---|---|\n"
         p = self.plan("| T-1 | a | FR-1 | none | Dev | x | y | z | no | Built |\n| T-2 | b | FR-2 | none | Dev | x | y | z | no | Todo |\n", head)
         self.advance_to("test")
-        code, out = self.state("approve", "--stage", "test", "--by", "Owner", "--accept-not-ready", NR)
+        code, out = self.state("approve", "--stage", "test", "--by", "Owner", "--accept-not-ready", NR, "--accept-open-tasks", OT)
         self.assertEqual(code, 0, out)
         self.assertEqual({t[0]: t[1] for t in S._tasks(p)}, {"T-1": "Verified", "T-2": "Todo"})
+
+    def test_f11_17_approve_is_refused_while_a_task_of_the_stage_is_not_built(self):
+        p = self.plan(self.ROWS)
+        self.advance_to("test")
+        before = p.read_bytes()
+        code, out = self.state("approve", "--stage", "test", "--by", "Owner", "--accept-not-ready", NR)
+        self.assertEqual(code, 1, out)
+        self.assertIn("tasks of stage test are not Built: T-8", out)
+        self.assertNotIn("T-1", out.split("not Built:")[1].split(".")[0])  # T-1 is a build task: not this stage's
+        self.assertEqual(p.read_bytes(), before)
+        self.assertNotEqual(next(x for x in self.load()["stages"] if x["id"] == "test")["status"], "done")
+        code, out = self.state("approve", "--stage", "test", "--by", "Owner", "--accept-not-ready", NR, "--accept-open-tasks", "too short")
+        self.assertEqual(code, 1, out)  # fewer than 15 characters
+
+    def test_f11_17_with_a_reason_the_approve_is_recorded_in_audit_and_the_task_stays_open(self):
+        p = self.plan(self.ROWS)
+        self.advance_to("test")
+        code, out = self.state("approve", "--stage", "test", "--by", "Owner", "--accept-not-ready", NR, "--accept-open-tasks", OT)
+        self.assertEqual(code, 0, out)
+        self.assertIn("approved with tasks not Built (T-8)", out)
+        audit = (self.folder / "audit.md").read_text(encoding="utf-8")
+        self.assertIn(OT, audit)
+        self.assertIn("tasks were not Built", audit)
+        self.assertEqual({t[0]: t[1] for t in S._tasks(p)}["T-8"], "Todo")
+
+    def test_f11_17_built_tasks_need_no_reason(self):
+        p = self.plan(self.ROWS.replace("| Todo | test |", "| Built | test |"))
+        self.advance_to("test")
+        self.assertEqual(S.open_tasks(p, "test"), [])
+        self.assertEqual(S.open_tasks(p, "review"), [])
+        self.assertEqual(S.open_tasks(self.folder / "no-plan.md", "test"), [])
+        self.assertEqual(self.state("approve", "--stage", "test", "--by", "Owner", "--accept-not-ready", NR)[0], 0)
 
     def test_approve_without_a_plan_still_works(self):
         self.advance_to("requirements")

@@ -452,6 +452,24 @@ def set_task_status(plan, task, new):
     return seen[0], new
 
 
+def open_tasks(plan, stage):
+    """F11-17: ids of the tasks of `stage` that are not Built or Verified (same ownership rule as verify_tasks), read
+    only. `approve` refuses while this list is not empty, because a task set Built afterwards is never Verified."""
+    if not Path(plan).is_file():
+        return []
+    rows = _tasks(plan)
+    legacy = not any(t[2] for t in rows)
+    left = []
+
+    def edit(tid, old, row_stage):
+        mine = (stage == "test") if legacy else ((row_stage or "build") == stage)
+        if mine and old not in ("Built", "Verified"):
+            left.append(tid)
+        return None
+    _edit_tasks(plan, edit)
+    return left
+
+
 def verify_tasks(plan, stage):
     """A2: approving a human gate marks the Built tasks of that stage Verified. A task whose Stage cell is empty
     belongs to build; in a plan with no Stage cell at all the tasks belong to build and test. Returns (verified, left open)."""
