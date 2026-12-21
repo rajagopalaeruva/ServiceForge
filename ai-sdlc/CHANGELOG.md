@@ -1,6 +1,9 @@
 # Framework changelog
 One entry per frozen release, newest first. The release name is a git tag and is also the single line of `ai-sdlc/VERSION`. A copy of this folder tells you which release it is by that file. Earlier changes (waves S0 to S4, run fix loops) are in the git history under the tags `pre-S0` to `fw-exp1`.
 
+## fw-final13 (2026-12-21)
+- Memory hook settings: `memory-project.json` accepts `syncStores` (the stores the Stop hook writes to, in order; default `["json"]`) and `extractedCollection` (the Qdrant or Chroma collection; default `memory_extracted`), so projects can share one server without sharing a collection. The environment variables `MEMORY_SYNC_STORES` and the new `MEMORY_COLLECTION` still override both. Two tests in `hook.test.mjs`.
+- `docs/INSTALL.md` section 9 "Optional: turn on memory" (Node packages, the two project files, the settings, Qdrant, the check). Checked with HabitTracker (JSON file and Qdrant, 22 records) and with the hook tests on Windows and in WSL Ubuntu (Node 26).
 ## fw-final12 (2026-12-20)
 - `init --new` also writes a starter `.pushscan-allow` (the five framework fixture paths; an existing file is kept), so the first push of a new install is not blocked by the framework's own fake secrets (R-9). `docs/INSTALL.md` says so and adds the `origin` and `origin/HEAD` requirement of the delivery stages (R-10).
 - `state approve` is refused while a plan task of that stage is `Todo` or `Doing`, because a task set `Built` afterwards is never `Verified` (F11-17); `--accept-open-tasks "<reason>"` (15 characters or more) overrides it and writes the reason to `audit.md`. The orchestrator text says to set tasks `Built` before the approve. `tester-agent.md` no longer tells the tester to set tasks `Verified`.
