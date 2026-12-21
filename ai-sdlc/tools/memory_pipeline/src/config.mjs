@@ -28,7 +28,13 @@ export const EXTRACT_SOURCES_FILE = process.env.MEMORY_SOURCES_FILE ?? path.reso
 export const STATE_DIR = process.env.MEMORY_STATE_DIR ?? MEMORY_DIR;
 // Extracted records live apart from the hand-written replay seed, so the two never mix.
 export const EXTRACTED_STORE_FILE = path.join(STATE_DIR, "memory_store.extracted.json");
-export const EXTRACTED_COLLECTION = "memory_extracted";
+// The vector collection is per project, so two projects on one Qdrant or Chroma server do not share a collection:
+// env MEMORY_COLLECTION, else "extractedCollection" in memory-project.json, else "memory_extracted".
+export const EXTRACTED_COLLECTION = process.env.MEMORY_COLLECTION ?? PROJECT.extractedCollection ?? "memory_extracted";
+// Stores the Stop hook writes to, in order: env MEMORY_SYNC_STORES (comma list), else "syncStores" (array) in memory-project.json, else "json".
+// The JSON file is the local copy; add "qdrant" or "chroma" only when that server is running.
+export const SYNC_STORES = (process.env.MEMORY_SYNC_STORES ?? (Array.isArray(PROJECT.syncStores) ? PROJECT.syncStores.join(",") : "json"))
+  .split(",").map(s => s.trim()).filter(Boolean);
 // Background sync (the Stop hook): log, lock, and how long a lock is trusted.
 export const SYNC_LOG_FILE = path.join(STATE_DIR, "sync.log");
 export const SYNC_LOCK_FILE = path.join(STATE_DIR, ".sync.lock");

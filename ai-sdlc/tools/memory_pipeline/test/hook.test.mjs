@@ -6,6 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 import { REPO_ROOT, PIPELINE_DIR, EXTRACT_SOURCES_FILE } from "../src/config.mjs";
 import { extractAll } from "../src/extract.mjs";
 
@@ -67,6 +68,33 @@ describe("F11-10: memory not set up", () => {
   });
 });
 
+describe("memory-project.json settings: syncStores and extractedCollection", () => {
+  const projectEnv = (s, project) => {
+    const file = path.join(s.dir, "memory-project.json");
+    fs.writeFileSync(file, JSON.stringify(project));
+    const env = { ...process.env, MEMORY_STATE_DIR: s.dir, MEMORY_PROJECT_FILE: file };
+    delete env.MEMORY_SYNC_STORES; delete env.MEMORY_COLLECTION;
+    return env;
+  };
+  it("the worker writes to every store listed in syncStores, in order, and one failing store does not stop the next", () => {
+    const s = newState();
+    const env = projectEnv(s, { syncStores: ["json", "nosuchstore"] });
+    const r = spawnSync(process.execPath, [path.join(PIPELINE_DIR, "src", "sync-run.mjs")], { env, timeout: 20000 });
+    assert.equal(r.status, 0);
+    assert.match(s.log(), /json: added \d+/);
+    assert.match(s.log(), /nosuchstore: ERROR unknown store/);
+    assert.ok(s.log().indexOf("json:") < s.log().indexOf("nosuchstore:"));
+  });
+  it("the collection name comes from extractedCollection, and the environment overrides it", () => {
+    const s = newState();
+    const probe = "import { EXTRACTED_COLLECTION, SYNC_STORES } from " + JSON.stringify(pathToFileURL(path.join(PIPELINE_DIR, "src", "config.mjs")).href) + "; console.log(JSON.stringify([EXTRACTED_COLLECTION, SYNC_STORES]));";
+    const run = env => JSON.parse(String(spawnSync(process.execPath, ["--input-type=module", "-e", probe], { env, timeout: 15000 }).stdout));
+    const env = projectEnv(s, { extractedCollection: "habittracker_extracted", syncStores: ["json", "qdrant"] });
+    assert.deepEqual(run(env), ["habittracker_extracted", ["json", "qdrant"]]);
+    assert.deepEqual(run({ ...env, MEMORY_COLLECTION: "other", MEMORY_SYNC_STORES: "json" }), ["other", ["json"]]);
+    assert.deepEqual(run(projectEnv(s, {})), ["memory_extracted", ["json"]]);
+  });
+});
 describe("M-9: Stop hook (background sync)", () => {
   it("returns at once even when the writer is slow, then the writer finishes on its own", async () => {
     const s = newState();

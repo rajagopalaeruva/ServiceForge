@@ -1,10 +1,11 @@
 // The detached worker started by hook-launch.mjs. Runs `sync` for the extracted store and logs one line.
 // Safe to run on every turn: it is idempotent, skips when another run holds the lock, and never throws to the caller.
-//   MEMORY_SYNC_STORES   comma list, default "json" (chroma/qdrant need their containers up)
+//   MEMORY_SYNC_STORES   comma list; else "syncStores" in memory-project.json; default "json" (chroma/qdrant need their containers up)
+//   MEMORY_COLLECTION    collection name for chroma/qdrant; else "extractedCollection" in memory-project.json; default "memory_extracted"
 //   MEMORY_SYNC_DELAY_MS test only: pretend the writer is slow
 import fs from "node:fs";
 import path from "node:path";
-import { REPO_ROOT, EXTRACT_SOURCES_FILE, SYNC_LOG_FILE, SYNC_LOCK_FILE, SYNC_LOCK_MAX_AGE_MS, EXTRACTED_STORE_FILE, EXTRACTED_COLLECTION } from "./config.mjs";
+import { REPO_ROOT, EXTRACT_SOURCES_FILE, SYNC_LOG_FILE, SYNC_LOCK_FILE, SYNC_LOCK_MAX_AGE_MS, EXTRACTED_STORE_FILE, EXTRACTED_COLLECTION, SYNC_STORES } from "./config.mjs";
 import { extractAll } from "./extract.mjs";
 import { sync, hasDrift } from "./sync.mjs";
 import { openStore } from "./open-store.mjs";
@@ -34,7 +35,7 @@ try {
   if (process.env.MEMORY_SYNC_DELAY_MS) await new Promise(r => setTimeout(r, Number(process.env.MEMORY_SYNC_DELAY_MS)));
   const config = JSON.parse(fs.readFileSync(EXTRACT_SOURCES_FILE, "utf8"));
   const { candidates } = extractAll(config, { repoRoot: REPO_ROOT });
-  for (const kind of (process.env.MEMORY_SYNC_STORES ?? "json").split(",").map(s => s.trim()).filter(Boolean)) {
+  for (const kind of SYNC_STORES) {
     try {
       const store = await openStore(kind, { file: EXTRACTED_STORE_FILE, collection: EXTRACTED_COLLECTION });
       const r = await sync(store, candidates, { repoRoot: REPO_ROOT, namespace: config.namespace });
