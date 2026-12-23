@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "stage": "assessment",
+      "k": 1,
+      "at": "2026-12-13T20:50:24Z",
+      "files": {
+        "assessment.md": "6ef9dc454a42f8eb685073696e333fc960b719d54530b3ee9c0ba81dc13d7754",
+        "compatibility-report.md": "117cd265ced34881ece4fb7ce2878eb795dfe26389880a371979f2d2467fb26c"
+      },
+      "reviews": 1,
+      "reviewed_at": "2026-12-13T20:50:29Z"
+    },
+    {
+      "stage": "poc",
+      "k": 1,
+      "at": "2026-12-13T21:43:21Z",
+      "files": {
+        "poc-result.md": "7d3ad84710a43866b3c47d55511fa09eab9ede7763be0d522877e1ed66300702",
+        "rollback.md": "1a0b9ae13ba85d867b5d65b1d38b353d18cce66cda5cc407925fde659c8ebbce"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "poc",
+      "k": 2,
+      "at": "2026-12-13T21:46:37Z",
+      "files": {
+        "poc-result.md": "c233d5549f9008627f6da5914bc731780c22cd9ced880be70999d5af2e28003b",
+        "rollback.md": "6bcd00247de343488eb08d8f81d3a1667adf11c608a3c623a55edbb4894013a9"
+      },
+      "reviews": 1,
+      "reviewed_at": "2026-12-13T21:46:41Z"
+    },
+    {
+      "stage": "validation",
+      "k": 1,
+      "at": "2026-12-13T22:14:32Z",
+      "files": {
+        "regression-evidence.md": "161ce84fc466193f4d5a49ee8d41ed53c3e296f13591297320fa12c13146f32d"
+      },
+      "reviews": 0
+    },
+    {
+      "stage": "cutover",
+      "k": 1,
+      "at": "2026-12-13T22:50:46Z",
+      "files": {
+        "migration-record.md": "e3ecdc7c95cc44fbe4a6cfe45cf127c3366e0a6fa3421cdb326163136f17680d"
+      },
+      "reviews": 0
+    }
+  ]
+}

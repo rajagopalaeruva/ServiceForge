@@ -1,0 +1,157 @@
+{
+  "schema_version": 2,
+  "id": "migration-002",
+  "type": "migration",
+  "number": 2,
+  "slug": "spring-boot-4",
+  "workflow": {
+    "id": "migration",
+    "version": "0.3.0"
+  },
+  "status": "done",
+  "created": "2026-12-13T19:17:22Z",
+  "updated": "2026-12-13T20:33:22Z",
+  "current_stage": null,
+  "stages": [
+    {
+      "id": "assessment",
+      "phase": "assessment",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T19:31:00Z"
+      },
+      "note": "",
+      "started": "2026-12-13T19:17:25Z",
+      "first_started": "2026-12-13T19:17:25Z",
+      "completed": "2026-12-13T19:31:00Z"
+    },
+    {
+      "id": "poc",
+      "phase": "poc",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T19:39:46Z"
+      },
+      "note": "",
+      "started": "2026-12-13T19:31:10Z",
+      "first_started": "2026-12-13T19:31:10Z",
+      "completed": "2026-12-13T19:39:46Z"
+    },
+    {
+      "id": "transformation",
+      "phase": "transformation",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "started": "2026-12-13T19:41:08Z",
+      "first_started": "2026-12-13T19:41:08Z",
+      "completed": "2026-12-13T20:14:42Z"
+    },
+    {
+      "id": "validation",
+      "phase": "validation",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T20:20:12Z"
+      },
+      "note": "",
+      "started": "2026-12-13T20:15:36Z",
+      "first_started": "2026-12-13T20:15:36Z",
+      "completed": "2026-12-13T20:20:12Z"
+    },
+    {
+      "id": "commit",
+      "phase": "delivery",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T20:24:35Z"
+      },
+      "note": "",
+      "started": "2026-12-13T20:21:57Z",
+      "first_started": "2026-12-13T20:21:57Z",
+      "completed": "2026-12-13T20:24:35Z"
+    },
+    {
+      "id": "push-review",
+      "phase": "delivery",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "not_required"
+      },
+      "note": "",
+      "started": "2026-12-13T20:24:52Z",
+      "first_started": "2026-12-13T20:24:52Z",
+      "completed": "2026-12-13T20:26:35Z"
+    },
+    {
+      "id": "pull-request",
+      "phase": "delivery",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T20:31:01Z"
+      },
+      "note": "",
+      "started": "2026-12-13T20:26:40Z",
+      "first_started": "2026-12-13T20:26:40Z",
+      "completed": "2026-12-13T20:31:01Z"
+    },
+    {
+      "id": "cutover",
+      "phase": "cutover",
+      "status": "done",
+      "attempts": 1,
+      "rework_cycles": 0,
+      "approval": {
+        "state": "approved",
+        "by": "Rajagopal Aeruva",
+        "at": "2026-12-13T20:33:22Z"
+      },
+      "note": "",
+      "started": "2026-12-13T20:32:39Z",
+      "first_started": "2026-12-13T20:32:39Z",
+      "completed": "2026-12-13T20:33:22Z"
+    }
+  ],
+  "checkpoint": {
+    "stage": "cutover",
+    "step": "auto: after audit",
+    "at": "2026-12-13T20:32:59Z",
+    "commit": "16efc38"
+  },
+  "migrated_from": null,
+  "delivery": {
+    "commit": "577b4c5fbf5dac5cf78f46564c6efe14dac9f436",
+    "branch": "demo/migration-boot4",
+    "base": "demo/migration-java21",
+    "pr": {
+      "status": "opened",
+      "url": "https://github.com/rajagopalaeruva/ServiceForge/pull/6"
+    }
+  }
+}

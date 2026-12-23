@@ -1,7 +1,7 @@
 package com.serviceforge.controller;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.serviceforge.data.MockDataStore;
 import com.serviceforge.model.Job;
 import com.serviceforge.model.JobStatus;
@@ -84,7 +84,7 @@ abstract class Feature3HttpSupport {
     }
 
     protected String statusOf(long technicianId, long jobId) throws Exception {
-        return jobFromListing(technicianId, jobId).path("status").asText();
+        return jobFromListing(technicianId, jobId).path("status").asString();
     }
 
     protected int totalJobs() throws Exception {
@@ -115,7 +115,7 @@ abstract class Feature3HttpSupport {
     }
 
     protected String message(MvcResult r) throws Exception {
-        return body(r).path("message").asText();
+        return body(r).path("message").asString();
     }
 
     // ---------------------------------------------------------------- assertions on errors

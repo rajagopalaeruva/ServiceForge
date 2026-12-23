@@ -1,0 +1,7 @@
+.stock-view {
+  display: block;
+}
+
+.stock-view .error {
+  color: #b00020;
+}

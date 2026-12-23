@@ -1,0 +1,96 @@
+--- v1/spec.md
++++ now/spec.md
+@@ -8,5 +8,5 @@
+ | **Depends on** | Feature 1 job model (`Job`, `JobStatus`, booking `POST /api/jobs`, `GET /api/technicians/{id}/jobs`); Feature 3 `PATCH /api/jobs/{jobId}/status` and its rules (`sdlc-docs/state/workflows/feature-003/spec.md`, ADR-016 status change under the existing service lock, ADR-017 hand validation that names the field); ADR-004 (every 400 is an `ApiError`, mapped in one place); `sdlc-docs/knowledge/development/api-error-contract.md`. See section 3. |
+-| **In scope** | Optional `priority` (P1, P2, P3) on booking, default P3, fixed after booking. `createdAt` (booking time from an injectable clock). `slaDueAt` for each priority (P1 around the clock, P2 business hours, P3 business days). `slaState` (MET, BREACHED, AT_RISK, ON_TRACK, NOT_APPLICABLE) computed when the job is read. `closedAt` stored when a job is closed. The new fields in the booking response, the technician job listing and the status-change response. Mock jobs get `priority` P3 and `createdAt`. Calendar badge, due time, and a priority select in the booking form. Backend and frontend tests. |
++| **In scope** | Optional `priority` (P1, P2, P3) on booking, default P3, fixed after booking. `createdAt` (booking time, from a time source that tests can fix). `slaDueAt` for each priority (P1 around the clock, P2 business hours, P3 business days). `slaState` (MET, BREACHED, AT_RISK, ON_TRACK, NOT_APPLICABLE) computed when the job is read. `closedAt` stored when a job is closed. The new fields in the booking response, the technician job listing and the status-change response. Mock jobs get `priority` P3 and `createdAt`. Calendar badge, due time, and a priority select in the booking form. Backend and frontend tests. |
+ | **Out of scope** | **SLA reports and notifications** (the next obvious feature). Also out: holidays, time zones, pausing or stopping the clock, changing the priority after booking, a new page, persistence beyond the in-memory data, changing the Feature 3 status rules. |
+-| **Definition of Done** | Every `Must` acceptance criterion (AC-1 to AC-32) passes by automated test; every `Must` edge case behaves as specified; the Feature 1, 2 and 3 backend and frontend test suites pass unchanged except the Feature 3 assertions that name the exact response body, which are updated for the new fields (AC-28); no `Must` requirement remains `Proposed`; each criterion is traced to a test in section 11. |
++| **Definition of Done** | Every `Must` acceptance criterion (AC-1 to AC-32) passes by automated test; every `Must` edge case behaves as specified; the Feature 1, 2 and 3 backend and frontend test suites pass unchanged except an assertion that compares the whole job body of a booking, listing or status-change response, which is updated for the new fields (AC-28); no `Must` requirement remains `Proposed`; each criterion is traced to a test in section 11. |
+ 
+@@ -26,3 +26,3 @@
+ | Closed job | A job whose status is `COMPLETED` or `CANCELLED`. |
+-| Now | The time given by the injectable clock when a job is read. |
++| Now | The server time, from the same fixable time source, when a job is read. |
+ 
+@@ -34,3 +34,3 @@
+ | A-4 | Boundaries: exactly 25 percent left is ON_TRACK; `now` equal to `slaDueAt` for a `SCHEDULED` job is AT_RISK; a job closed exactly at `slaDueAt` is MET (Q-4). | Confirmed |
+-| A-5 | A 400 for an invalid `priority` is reported like any other body validation failure: before a 404 or 409, and no job is created. When another body field is also invalid, the existing field error is reported first (AC-31). | Proposed (RV-1) |
++| A-5 | A 400 for an invalid `priority` is reported like any other body validation failure: before a 404 or 409, and no job is created. When another body field is also invalid, the existing field error is reported first (AC-31). | Confirmed (owner, RV-1) |
+ 
+@@ -59,5 +59,5 @@
+ | FR-1 | The system shall accept an optional `priority` on `POST /api/jobs` with the text `P1`, `P2` or `P3`, store it with the job, and use `P3` when the key is missing. | US-1 | Must | Confirmed |
+-| FR-2 | The system shall reject any other `priority` value (including `null`, wrong case, non-text, empty text) with HTTP 400 and an `ApiError` whose message names the field `priority` and does not repeat the value; no job is created. | US-1 | Must | Confirmed |
++| FR-2 | The system shall reject any other `priority` value (including `null`, wrong case, non-text, empty text) with HTTP 400 and an `ApiError` whose message is exactly `priority must be P1, P2 or P3` (it names the field and never repeats the sent value); no job is created. | US-1 | Must | Confirmed |
+ | FR-3 | The system shall keep a job's priority unchanged after booking: no endpoint changes it, and a `priority` field in a status-change body is ignored. | US-1 | Must | Confirmed |
+-| FR-4 | The system shall set `createdAt` to the booking time taken from the injectable clock, independent of the job's `startTime`. | US-2 | Must | Confirmed |
++| FR-4 | The system shall set `createdAt` to the booking time taken from a time source that tests can fix, independent of the job's `startTime`. | US-2 | Must | Confirmed |
+ | FR-5 | The system shall compute `slaDueAt` for P1 as `createdAt` plus 4 hours, around the clock. | US-2 | Must | Confirmed |
+@@ -66,3 +66,3 @@
+ | FR-8 | The system shall give each job a `slaState`: `MET` (COMPLETED and `closedAt` at or before `slaDueAt`); `BREACHED` (COMPLETED after `slaDueAt`, or SCHEDULED and now after `slaDueAt`); `AT_RISK` (SCHEDULED, not breached, and less than 25 percent of the SLA window is left); `ON_TRACK` (SCHEDULED and not AT_RISK); `NOT_APPLICABLE` (CANCELLED). | US-3 | Must | Confirmed |
+-| FR-9 | The system shall compute `slaState` each time a job is read, from now, `slaDueAt`, `status` and `closedAt`, so the value always reflects the time of reading (it is not stored). | US-3 | Must | Confirmed |
++| FR-9 | The system shall compute `slaState` each time a job is read, from now, `slaDueAt`, `status` and `closedAt`, so the value always reflects the time of reading, whatever was true at the last write. | US-3 | Must | Confirmed |
+ | FR-10 | The system shall record `closedAt` (clock time) when a job moves to `COMPLETED` or `CANCELLED`, in the same step as the status change; the Feature 3 status rules do not change. A job that is not closed has `closedAt` null. | US-3 | Must | Confirmed |
+@@ -83,3 +83,3 @@
+ | AC-2 | **Given** a booking body without `priority`, **when** it is sent, **then** 201 and `priority` is `P3`. | FR-1 | Must |
+-| AC-3 | **Given** a booking body with `"priority": "P4"`, `"p1"`, `" P1"`, `""`, `null`, `1`, `["P1"]` or `{}`, **when** it is sent, **then** HTTP 400, the body is an `ApiError` whose `message` contains `priority` and does not contain the sent value, and the technician's job list is unchanged. | FR-2 | Must |
++| AC-3 | **Given** a booking body with `"priority": "P4"`, `"p1"`, `" P1"`, `""`, `null`, `1`, `["P1"]` or `{}`, **when** it is sent, **then** HTTP 400, the body is an `ApiError` whose `message` is exactly `priority must be P1, P2 or P3`, and the technician's job list is unchanged. | FR-2 | Must |
+ | AC-4 | **Given** a booked job, **when** `PATCH /api/jobs/{id}/status` is sent with `{"status":"COMPLETED","priority":"P1"}`, **then** the response and later reads still show the original `priority`. | FR-3 | Must |
+@@ -108,7 +108,7 @@
+ | AC-27 | **Given** the form with P1 selected and valid fields, **when** it is submitted, **then** the request body contains `"priority":"P1"`. | FR-16 | Must |
+-| AC-28 | **Given** the Feature 1, 2 and 3 test suites (backend and frontend) as they were before this feature, **then** they pass unchanged, except an assertion that compares the whole job body of a status-change or booking response, which is updated for the five new fields; the six existing fields, their values and all status codes are the same. | FR-17 | Must |
+-| AC-29 | **Given** an invalid `priority` and an unknown technician id in one booking, **then** the response is 400 (naming `priority`), not 404; with a valid priority and an unknown technician id it is still 404. | FR-2 | Must |
++| AC-28 | **Given** the Feature 1, 2 and 3 test suites (backend and frontend) as they were before this feature, **then** they pass unchanged, except an assertion that compares the whole job body of a booking, listing or status-change response, which is updated for the five new fields; the six existing fields, their values and all status codes are the same. | FR-17 | Must |
++| AC-29 | **Given** an invalid `priority` and an unknown technician id in one booking, **then** the response is 400 (naming `priority`), not 404; with a valid priority and an unknown technician id it is still 404. **Given** an invalid `priority` and a slot that conflicts with an existing job, **then** 400 (naming `priority`), not 409, and no job is created. | FR-2 | Must |
++| AC-30 | **Given** a booking whose slot conflicts with an existing job and a valid priority, **then** the Feature 1 conflict response is unchanged (409) and no job is created. | FR-17 | Must |
+ | AC-31 | **Given** a booking with a blank `customerName` and `"priority": "P4"`, **then** HTTP 400 with the existing `customerName` validation message (not the priority message), and no job is created. | FR-2 | Must |
+ | AC-32 | **Given** a SCHEDULED job and two status-change requests sent at the same moment with the clock at T, **then** exactly one gets 200 and one gets 409, and the job's `closedAt` is T and its status is the winner's. | FR-10 | Must |
+-| AC-30 | **Given** a booking whose slot conflicts with an existing job and a valid priority, **then** the Feature 1 conflict response is unchanged (409) and no job is created. | FR-17 | Must |
+ 
+@@ -132,3 +132,3 @@
+ | NFR-1 | The booking time and "now" shall use one time source whose value tests can fix; with a fixed time every response is the same on every run. | Testability | AC-5, AC-12, AC-16 |
+-| NFR-2 | An error message shall not contain a class name, stack trace or the rejected value. | Security | AC-3 |
++| NFR-2 | An error message shall not contain a class name, stack trace or the rejected value (the priority message is the fixed text in FR-2). | Security | AC-3 |
+ | NFR-3 | The badge shall be readable without colour: it has text and a symbol. | Usability (accessibility) | AC-25 |
+@@ -153,3 +153,3 @@
+ | Q-1 to Q-8 | See `planning/requirements-questions.md` | All answered A by the owner | Owner | Resolved |
+-| Q-9 | Order of an invalid `priority` against other errors (A-5) | 400 before 404 and 409; existing field errors first | Owner | Open (RV-1) |
++| Q-9 | Order of an invalid `priority` against other errors (A-5) | 400 before 404 and 409; existing field errors first | Owner | Resolved (owner chose A, RV-1) |
+ 
+@@ -164,5 +164,5 @@
+ |---|---|---|---|---|
+-| US-1 | FR-1, FR-2, FR-3 | AC-1 to AC-4, AC-29 to AC-31, EC-6 | pending | pending |
++| US-1 | FR-1, FR-2, FR-3 | AC-1 to AC-4, AC-29, AC-31, EC-6 | pending | pending |
+ | US-2 | FR-4 to FR-7, FR-11, FR-12 | AC-5 to AC-11, AC-19 to AC-22, EC-1 to EC-5, EC-8 | pending | pending |
+-| US-3 | FR-8, FR-9, FR-10, FR-17 | AC-12 to AC-18, AC-28, AC-32, EC-7, EC-9, EC-10 | pending | pending |
++| US-3 | FR-8, FR-9, FR-10, FR-17 | AC-12 to AC-18, AC-28, AC-30, AC-32, EC-7, EC-9, EC-10 | pending | pending |
+ | US-4 | FR-13, FR-14, FR-15 | AC-23 to AC-25 | pending | pending |
+@@ -173,5 +173,5 @@
+ |---|---|---|---|---|---|---|
+-| RV-1 | A-5, Q-9 | Question | Order of an invalid `priority` against 404, 409 and other 400 errors is not in the owner's text. Proposed: 400 first, existing field errors first (AC-29, AC-31). | BA | Owner to decide at the gate | Open |
+-| RV-2 | DEP-2, FR-10, FR-11, FR-17, AC-28 | Blocker | Feature 3 FR-2, FR-3 and AC-29 say a status change changes only `status` and the response has six fields. Feature 4 adds `closedAt` and five response fields. | Reviewer | DEP-2 now names the amendment; AC-28 allows updating whole-body assertions. Owner to confirm the amendment | Open |
+-| RV-3 | A-5, AC-29, DoD | Blocker | A Must criterion rests on a Proposed assumption. Same issue as RV-1. | Reviewer | Resolved when the owner decides RV-1 | Open |
++| RV-1 | A-5, Q-9 | Question | Order of an invalid `priority` against 404, 409 and other 400 errors is not in the owner's text. Proposed: 400 first, existing field errors first (AC-29, AC-31). | BA | Owner chose A (accept) in chat | Resolved |
++| RV-2 | DEP-2, FR-10, FR-11, FR-17, AC-28 | Blocker | Feature 3 FR-2, FR-3 and AC-29 say a status change changes only `status` and the response has six fields. Feature 4 adds `closedAt` and five response fields. | Reviewer | DEP-2 now names the amendment; AC-28 allows updating whole-body assertions. Owner chose A (confirm the amendment) in chat | Resolved |
++| RV-3 | A-5, AC-29, DoD | Blocker | A Must criterion rests on a Proposed assumption. Same issue as RV-1. | Reviewer | Resolved by the owner's decision on RV-1 | Resolved |
+ | RV-4 | A-5, AC-31 | Major | "Existing field error first" was not testable. | Reviewer | AC-31 added (blank `customerName` plus bad `priority`) | Resolved |
+@@ -181,5 +181,12 @@
+ | RV-8 | AC-3, A-2 | Minor | `" P1"` and `{}` missing from AC-3. | Reviewer | Added | Resolved |
+-| RV-9 | Section 2, NFR-1, FR-9 | Minor | Design wording (injectable clock, not stored). | Reviewer | Reworded as behaviour | Resolved |
+-| RV-10 | A-1, D-1 | Question | Daylight saving not covered. | Reviewer | Recorded out of scope in A-1 and D-1; owner to confirm | Open |
++| RV-9 | Section 2, NFR-1, FR-9 | Minor | Design wording (injectable clock, not stored). | Reviewer | Reworded as behaviour (time source tests can fix; computed at the time of reading). ADR-016 stays cited as a dependency. | Resolved |
++| RV-10 | A-1, D-1 | Question | Daylight saving not covered. | Reviewer | Recorded out of scope in A-1 and D-1; owner chose A (accept) in chat | Resolved |
+ | RV-11 | FR-17, section 11 | Minor | FR-17 mapped only to US-1. | Reviewer | Mapped to US-1 to US-3 | Resolved |
++| RV-12 | AC-3, FR-2, NFR-2 | Major | The no-echo check cannot be applied to inputs such as `" P1"` or `1` when the message lists the allowed values. | Reviewer (run 2) | The message is the fixed text `priority must be P1, P2 or P3` and AC-3 asserts it exactly | Resolved |
++| RV-13 | DoD, AC-28 | Minor | Different wording of which assertions may change. | Reviewer (run 2) | One wording: whole-body assertions of booking, listing or status-change responses | Resolved |
++| RV-14 | FR-4, FR-9, glossary | Minor | Design wording left over. | Reviewer (run 2) | Reworded as behaviour | Resolved |
++| RV-15 | AC-29 | Minor | No invalid-priority-plus-conflict case. | Reviewer (run 2) | Case added to AC-29 | Resolved |
++| RV-16 | Sections 6, 11 | Minor | AC-30 order and matrix mapping. | Reviewer (run 2) | AC-30 moved before AC-31; listed in the US-3 row (FR-17) | Resolved |
++| RV-17 | Section 12 | Minor | No blank line before the sign-off table. | Reviewer (run 2) | Blank line added | Resolved |
++
+ | Role | Name | Decision | Date |
+@@ -192,3 +199,3 @@
+ |---|---|---|---|
+-| 1.0 | 2026-12-17 | BA (product session) | First version from the owner's text and the answers to Q-1 to Q-8, revised once after the reviewer run (RV-1 to RV-11) before approval. |
++| 1.0 | 2026-12-17 | BA (product session) | First version from the owner's text and the answers to Q-1 to Q-8, revised after the reviewer run (RV-1 to RV-11) and the owner's decisions on RV-1, RV-2 and RV-10, before approval. |
+ 
